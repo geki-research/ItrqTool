@@ -37,7 +37,8 @@ These rules must never be broken, even when breaking them would be locally conve
    for logging.
 
 2. **ClosedXML must not appear in `ItrqTool.Tasks`.**
-   Tasks read Excel files via `IExcelReader` from `ItrqTool.Domain`.
+   Tasks read and write Excel files via `ItrqTool.Domain` interfaces (`IExcelStructureReader`,
+   `IExcelTemplateWriter`, …).
    The ClosedXML NuGet package belongs in `ItrqTool.Infrastructure` only.
 
 3. **Tasks must not throw to signal failure.**
@@ -151,7 +152,7 @@ NOT *untouchable*. The one thing frozen forever is each shipped version's behavi
 ```
 ItrqTool.slnx
 ├── src/
-│   ├── ItrqTool.Domain/              No external dependencies whatsoever.
+│   ├── ItrqTool.Domain/              No project references; only M.E.Logging.Abstractions.
 │   ├── ItrqTool.Application/         References: ItrqTool.Domain
 │   ├── ItrqTool.Infrastructure/      References: ItrqTool.Domain
 │   ├── ItrqTool.Tasks/               References: ItrqTool.Domain
@@ -253,17 +254,17 @@ the file. Index of type family → location:
 |---|---|
 | Workflow graph: `WorkflowDefinition`, `TaskNode`, `TaskOutputRef` | `WorkflowDefinition.cs`, `TaskNode.cs`, `TaskOutputRef.cs` |
 | Workflow loading: `IWorkflowLoader`, `WorkflowLoadResult`, `WorkflowLoadFailure` | `IWorkflowLoader.cs`, `WorkflowLoadResult.cs`, `WorkflowLoadFailure.cs` |
-| Excel I/O: `IExcelReader`, `ExcelSheet`, `ExcelCellValue`, `IExcelWriter`, `ExcelWorkbookData`, `ExcelSheetData` | `IExcelReader.cs`, `ExcelSheet.cs`, `ExcelCellValue.cs`, `IExcelWriter.cs` |
-| Excel structure metadata: `IExcelStructureReader`, `ExcelRowStructure`, `ExcelCellStructure` (DV type/formula/operator/formula2, CF operator/type/value/value2); `ResolveDefinedNameValues` resolves a named-range List DV source to its backing-cell values | `IExcelStructureReader.cs` |
+| Excel I/O (legacy; `ClosedXmlExcelReader` is a throwing stub — see "Excel reading"): `IExcelReader`, `ExcelSheet`, `ExcelCellValue`, `IExcelWriter`, `ExcelWorkbookData`, `ExcelSheetData` | `IExcelReader.cs`, `ExcelSheet.cs`, `ExcelCellValue.cs`, `IExcelWriter.cs` |
+| Excel structure metadata (the reader every task uses): `IExcelStructureReader`, `ExcelRowStructure`, `ExcelCellStructure` (text, DV type/formula/operator/formula2, CF operator/type/value/value2, `NativeValue`); `ResolveDefinedNameValues` resolves a named-range List DV source to its backing-cell values | `IExcelStructureReader.cs` |
+| Template writing (inject tasks): `IExcelTemplateWriter`, `CellWriteEntry` | `IExcelTemplateWriter.cs` |
+| Validation output: `ValidationReport`, `ValidationFinding`, `ValidationCheck`, `FindingEvaluation`; checklist: `IFeedbackChecklistWriter`, `FeedbackChecklistRow`, `FeedbackChecklistWriterOptions`, `ChecklistColumn` | `Validation/*.cs` |
 | CLQ/RLQ reporting: `HtmlDiffReportData`, `HtmlDiffQuestion`, `HtmlDiffChangedQuestion`, `HtmlDiffUnchangedQuestion`, `IHtmlReportWriter` | `Reporting/HtmlDiffReportData.cs`, `Reporting/IHtmlReportWriter.cs` |
 | General Data reporting: `HtmlDiffGeneralDataReportData` + `HtmlDiffGeneralData*` members, `IHtmlGeneralDataDiffReportWriter` | `Reporting/HtmlDiffGeneralDataReportData.cs`, `Reporting/IHtmlGeneralDataDiffReportWriter.cs` |
 | Cell-range reporting: `HtmlDiffCellRangeReportData`, `HtmlDiffCellRangeChangedCell`, `HtmlDiffCellRangeUnchangedCell`, `IHtmlCellRangeDiffReportWriter` | `Reporting/HtmlDiffCellRangeReportData.cs`, `Reporting/IHtmlCellRangeDiffReportWriter.cs` |
 
-Semantic notes that are NOT obvious from the signatures (the `WorkflowDefinition`
-group-derivation rules, the `CfChanged` "false when DvType == List" rule, the
-DV/CF capture-and-display rules, and the sheet-order-tabs report behaviour) are
-documented where they apply: group derivation under "Workflow definition format"
-below; DV/CF and sheet-order-tabs in the diff skills (see next note).
+Non-obvious semantics live where they apply: workflow identity/group derivation under "Workflow
+definition format" below; DV/CF capture, display and comparison (no muting — the old List-CF mute is
+gone, despite stale `CfChanged` comments in `HtmlDiffReportData.cs`/`RiskLevelQuestionDiffResult.cs`) and sheet-order tabs in the diff skills.
 
 ### Per-sheet specifics
 
@@ -296,13 +297,11 @@ response (cross-year: question identity), emitting a `ValidationReport` consumed
 `.claude/skills/{clq-validation,clq-validation-v02,rlq-validation}/SKILL.md`.
 
 All validation stacks run on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core: a per-version
-record (`: IAlignmentIdentity`), a config (`: IClqBaselineConfig`), a `…Profile.Build` that composes
-`ClqBaselineChecks` (the 18 CLQ findings) plus declarative extension primitives, and a thin task that calls
-into `ValidationPipeline`, which nests four entry points from full-IO down to pre-aligned:
-`Run` (reads + parses + DV-patches all three workbooks, then calls) → `RunFromParsed` (IO-free,
-thin projection to findings, then calls) → `RunFromParsedGated` (aligns via `AlignmentEngine.Align`,
-then calls) → `RunFromAlignedGated` (the catalogue/gate/baseline/extension chain against an
-already-built `AlignmentResult<T>`). Single-row validators (e.g. CLQ) call `Run`; multi-row
+record (`: IAlignmentIdentity`), a config, a `…Profile.Build` that composes declarative extension
+primitives (CLQ also the 18-finding `ClqBaselineChecks` baseline, config `: IClqBaselineConfig`), and a
+thin task that calls into `ValidationPipeline`, whose entry points nest from full-IO down to pre-aligned:
+`Run` (read + parse + DV-patch ×3) → `RunFromParsed` (IO-free; findings only) → `RunFromParsedGated`
+(`AlignmentEngine.Align`) → `RunFromAlignedGated` (catalogue/gate/baseline/extension chain). Single-row validators (e.g. CLQ) call `Run`; multi-row
 validators that supply their own bespoke parser (RLQ-v01/v02) call `RunFromParsedGated` directly
 (the identity-gate overload, `HaltOnMalformedKeys:true`) after their own read/parse/patch; GD-v01
 calls `RunFromAlignedGated` directly, owning its own alignment.
@@ -311,15 +310,27 @@ calls `RunFromAlignedGated` directly, owning its own alignment.
 - **RLQ-v01/v02** (`RiskLevelQuestionValidation_v01` / `_v02`) — `RlqV01Profile` / `RlqV02Profile`; bespoke
   multi-row parser (`RlqV0xQuestionParser`, equal-XrefId grouping, merged once-per-question cells); task calls
   **`RunFromParsedGated`** (identity gate, `HaltOnMalformedKeys:true`). See the `rlq-validation` skill.
-- **RLQ inject (`RiskLevelQuestionInject_v01_to_v02`)** — reference-only v01→v02 injector (no carry-forward);
-  its v01→v02 read/write pair is a VCP-frozen contract. See the `rlq-validation` skill.
 - **GD-v01** (`GeneralDataValidation_v01`, `GeneralDataValidationV01Task`) — mirrors the RLQ task shape
   (own multi-row parser `GdV01QuestionParser`, own DV patcher `GdDvPatcher`) but owns its own aligner
-  (`GdV01Aligner`) and enters the pipeline at **`RunFromAlignedGated`** directly (not
-  `RunFromParsedGated`) since alignment is already done by the time the task calls in. A GD-local
+  (`GdV01Aligner`, a qid-join) and enters the pipeline at **`RunFromAlignedGated`**. A GD-local
   section-header gate (`GdSectionHeaderGate`) runs pre-align; a mismatch halts the pipeline chain but
   the task still `Succeeds` (a data finding, not a task failure). There is no `gd-validation` skill —
   this entry is GD-v01's complete documented shape.
+
+**Inject tasks** (previous-year response → current-year template; each version pair VCP-frozen):
+`ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
+`RiskLevelQuestionInjectED_v01_to_v02`, `GeneralDataInject_v01_to_v02`, and the parameter-driven
+`CellRangeInject`. See the `inject-tasks` skill.
+
+### Worksheet-structure gate
+
+Every questionnaire validation and inject task first proves each input worksheet IS the expected
+version: `StructureGate.VerifyAll` → `IWorksheetStructureMediator` compares header cells against the
+shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`). Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
+`structure.unexpected-worksheet-structure` finding per workbook (validation: prepended to the report,
+task still succeeds; inject: emitted as Errors, task fails, nothing written); **AssetError** (schema
+missing/unparseable/unsupported `schemaFormatVersion`) → `Succeeded:false`. A new shipped version
+needs its own schema file. `CellRangeInject` and the diff tasks have no gate.
 
 The cheap, supported change is **adding, removing, or altering a within-year input column** on the
 core — see "Implementing an auditor-mandated column change" below. A change affecting **cross-year
@@ -334,58 +345,46 @@ Files live in `/workflows/*.json`. The loader reads all files in that directory 
 
 ```json
 {
-  "id": "invoice-processing",
-  "name": "Invoice Processing Workflow",
+  "hierarchicalPath": "ITRQ RefYear 2025:Stage 0",
+  "name": "RLQ v02 Validation",
   "tasks": [
-    {
-      "id": "extract",
-      "type": "ExtractInvoiceData",
-      "inputs": {},
-      "outputs": { "data": "extracted_data.csv" }
-    },
-    {
-      "id": "validate",
-      "type": "ValidateInvoice",
-      "inputs": { "data": "extract.data" },
-      "outputs": { "report": "validation_report.json" }
-    },
-    {
-      "id": "enrich",
-      "type": "EnrichWithSupplierData",
-      "inputs": { "data": "extract.data" },
-      "outputs": { "enriched": "enriched_data.csv" }
-    },
-    {
-      "id": "generate",
-      "type": "GenerateOutput",
-      "inputs": {
-        "validated": "validate.report",
-        "enriched":  "enrich.enriched"
-      },
-      "outputs": { "result": "final_output.xlsx" }
-    }
+    { "id": "load-current", "type": "StaticFileSource", "inputs": {},
+      "outputs": { "output": "current.xlsx" },
+      "parameters": { "sourcePath": "trial-workbooks/rlq-v02/current.xlsx" } },
+    { "id": "validate", "type": "RiskLevelQuestionValidation_v02",
+      "inputs": { "currentResponse": "load-current.output", "…": "…" },
+      "outputs": { "report": "rlq-v02-validation-report.json" },
+      "parameters": { "configurationFullFilename": "configs/rlq-v02-validation-config.json" } }
   ]
 }
 ```
 
+`inputs`/`outputs` are required (may be `{}`); `parameters` is optional, string-valued, and
+case-insensitively keyed. Output values are file names placed in the working directory. Relative
+`configurationFullFilename`/config paths and `StaticFileSource.sourcePath` resolve against
+`AppContext.BaseDirectory`; diff-task workbook paths are used verbatim.
+
 **Input reference syntax:** `"taskId.outputKey"` — the loader splits on the first `.`.
 A task with no inputs declares `"inputs": {}`.
-Circular references and missing upstream keys are detected at load time and throw
-`WorkflowDefinitionException` before any task runs.
+Circular references and missing upstream keys are detected at load time (`WorkflowGraph` throws
+`WorkflowDefinitionException`); `JsonWorkflowLoader` records the file as a `WorkflowLoadFailure`.
 
-**Hierarchical workflow IDs and group derivation:**
-A workflow `id` may contain `:` separators (e.g. `"ITRQ RefYear 2025:Stage 0:task"`).
-Each segment must be non-empty and must not contain `/` or `\`.
+**Workflow identity (`hierarchicalPath` + `name`, both required):**
+The legacy top-level `"id"` field is rejected with a rename message. `hierarchicalPath` may contain
+`:` separators (e.g. `"ITRQ RefYear 2025:Stage 0"`); every path segment and the `name` must be a
+filesystem-legal Windows folder name (no `<>:"/\|?*` or control chars, no trailing `.`/space, no
+reserved device name). Identity = (`hierarchicalPath`, `name`): `IdentitySegments` = path segments +
+`name`, `IdentityKey` joins them with `/`; a duplicate identity is a load failure, as is a resolved
+working-directory path over 199 chars (259 minus a 60-char budget for output file names).
 
-`JsonWorkflowLoader` derives `Group` from `id` when the JSON `"group"` field is absent or `null`:
-- id contains `:` → derived Group = **full id** (all segments form the group hierarchy).
-  Example: id `"A:B:task"` → Group `"A:B:task"` → TreeView renders A → B → task → leaf.
-- id has no `:` → derived Group = `null` (workflow appears under "Ungrouped").
+`JsonWorkflowLoader` derives `Group` from `hierarchicalPath` when the JSON `"group"` field is absent or `null`:
+- path contains `:` → derived Group = **full path** (all segments form the group hierarchy).
+  Example: path `"A:B"` → Group `"A:B"` → TreeView renders A → B → leaf.
+- path has no `:` → derived Group = `null` (workflow appears under "Ungrouped").
 - Explicit `"group"` field always wins; derivation is skipped.
 
-**Leaf label fallback:** `WorkflowListViewModel` uses `WorkflowDefinition.Name` as the
-TreeView leaf label. If `Name` is null or whitespace, the label falls back to the last
-segment of `id` (i.e. `id.Split(':').Last()`).
+**Leaf label:** `WorkflowListViewModel` uses `WorkflowDefinition.Name` as the TreeView leaf label,
+falling back to `hierarchicalPath.Split(':').Last()` if `Name` is blank.
 
 ---
 
@@ -405,13 +404,13 @@ WorkflowSessionStatus values:
 
 **Execution sequence (per task):**
 1. Resolve `InputPaths` from the completed tasks' recorded `OutputPaths`.
-2. Resolve `OutputPaths` into the workflow's working directory (`<workflowDataRoot>/<workflow.Id>`).
+2. Resolve `OutputPaths` into the workflow's working directory (`<workflowDataRoot>/<IdentitySegments…>`).
 3. Call `task.ExecuteAsync(context, ct)`.
 4. If `result.Succeeded` is false → set status to `Failed`, stop.
 5. Record the result. Advance `CurrentIndex`. Set status to `AwaitingReview` or `Completed`.
 
 Each workflow has a dedicated, persistent working directory at
-`<workflowDataRoot>/<workflow.Id>`. `workflowDataRoot` is configured
+`<workflowDataRoot>/<path segment>/…/<name>` (one folder per `IdentitySegments` entry). `workflowDataRoot` is configured
 in appsettings.json under `ItrqTool:WorkflowDataRoot`, supports
 Windows environment-variable expansion, and falls back to
 `%USERPROFILE%\Documents\ItrqTool` if missing or empty.
@@ -419,21 +418,13 @@ Windows environment-variable expansion, and falls back to
 exposes it via the `WorkingDirectory` property. The directory is
 NOT created in the factory.
 
-Files persist between tasks within a session. On the first task
-execution of a fresh session, `WorkflowSession` wipes the directory's
-contents before running the task — stale files from a prior run
-never bleed into a new one. Subsequent task executions within the
-same session do NOT wipe.
+Files persist between tasks within a session. The first task execution of a fresh session wipes the
+directory's contents first (stale files never bleed into a new run); later executions do NOT wipe. The
+app never cleans working directories on close or startup — users collect deliverables when they choose.
 
-The application does NOT clean up working directories on close or
-startup. Users grab their deliverables from the workflow's folder
-whenever they choose.
-
-If the wipe fails (e.g. an output file is locked by Excel), the
-session sets `Status = Failed` and returns a `TaskResult` with one
-`Error` message describing the wipe failure. The internal "first
-execution" flag flips only on a successful wipe, so the user can
-close Excel and re-run.
+If the wipe fails (e.g. a file locked by Excel), the session sets `Status = Failed` and returns one
+`Error` message; the "first execution" flag flips only on a successful wipe, so the user can close
+Excel and re-run.
 
 ---
 
@@ -441,17 +432,14 @@ close Excel and re-run.
 
 Follow these steps exactly when adding a new task type.
 
-**Step 1 — Create the class in `ItrqTool.Tasks`:**
+**Step 1 — Create the class in `ItrqTool.Tasks`** (`Tasks/{TaskType}Task.cs`):
 
 ```csharp
-// Namespace: ItrqTool.Tasks
-// File: Tasks/{TaskType}Task.cs
-
 public sealed class MyNewTask : IWorkflowTask
 {
-    // Inject only interfaces from ItrqTool.Domain (e.g. IExcelReader).
-    // Never inject ClosedXML types, Infrastructure types, or Presentation types.
-    public MyNewTask(/* domain interfaces only */) { }
+    // Domain interfaces (e.g. IExcelStructureReader), Tasks-internal services (e.g.
+    // IWorksheetStructureMediator), ILogger<T>. Never ClosedXML/Infrastructure/Presentation types.
+    public MyNewTask(/* see comment above */) { }
 
     public string TaskType => "MyNew";  // ← must match "type" field in JSON exactly
 
@@ -459,23 +447,13 @@ public sealed class MyNewTask : IWorkflowTask
     {
         var messages = new List<TaskMessage>();
         var sw = Stopwatch.StartNew();
-
         try
         {
-            // Use ctx.InputPaths["key"] to get resolved input file paths.
-            // Use ctx.OutputPaths["key"] to get resolved output file paths.
-            // Log progress via messages, not ctx.Logger (ctx.Logger is for infra-level events).
-
-            messages.Add(new(MessageSeverity.Info, "Started processing", DateTimeOffset.Now));
-
-            // ... business logic ...
-
+            // ctx.InputPaths["key"] / ctx.OutputPaths["key"] / ctx.Parameters["key"]
+            // ... business logic; a business-rule failure RETURNS Succeeded:false ...
             return new TaskResult(Succeeded: true, messages, sw.Elapsed);
         }
-        catch (OperationCanceledException)
-        {
-            throw; // always rethrow cancellation
-        }
+        catch (OperationCanceledException) { throw; }   // always rethrow cancellation
         catch (Exception ex)
         {
             messages.Add(new(MessageSeverity.Error, ex.Message, DateTimeOffset.Now));
@@ -491,10 +469,7 @@ The `"type"` value must equal the `TaskType` property string.
 **Step 3 — Write tests** in `ItrqTool.Tasks.Tests`.
 At minimum: success path, failure path (bad input), cancellation respected.
 
-**Step 4 — Verify architecture tests still pass:**
-```
-dotnet test tests/ItrqTool.Architecture.Tests
-```
+**Step 4 — Verify architecture tests still pass:** `dotnet test tests/ItrqTool.Architecture.Tests`.
 
 No manual DI registration is needed. Scrutor scans `ItrqTool.Tasks` on startup
 and registers all `IWorkflowTask` implementations automatically.
@@ -503,47 +478,23 @@ and registers all `IWorkflowTask` implementations automatically.
 
 ## Excel reading
 
-Tasks that process xlsx files inject `IExcelReader` from `ItrqTool.Domain`.
+Tasks that process xlsx files inject **`IExcelStructureReader`** from `ItrqTool.Domain`
+(implemented by `ClosedXmlExcelStructureReader`). Do NOT use `IExcelReader`: its
+`ClosedXmlExcelReader` implementation is an unimplemented stub (every method throws).
 
-```csharp
-public sealed class MyExcelTask : IWorkflowTask
-{
-    private readonly IExcelReader _excel;
+- `ReadRows(file, sheet)` — every row with at least one non-blank cell, cells keyed by column letter.
+- `ReadCells(file, sheet, a1Ranges)` — every address in the ranges, INCLUDING blank cells and cells
+  that carry only DV/CF (the blank-safe read used for DV patching and header checks).
+- `ResolveDefinedNameValues` / `GetWorksheetNames` — named-range List DV vocabulary; diagnostics.
 
-    public MyExcelTask(IExcelReader excel) => _excel = excel;
-
-    public string TaskType => "MyExcel";
-
-    public async Task<TaskResult> ExecuteAsync(TaskExecutionContext ctx, CancellationToken ct)
-    {
-        var messages = new List<TaskMessage>();
-        var sw = Stopwatch.StartNew();
-
-        var path = ctx.InputPaths["source"];
-        var sheets = _excel.GetSheetNames(path);
-        messages.Add(new(MessageSeverity.Info, $"Found sheets: {string.Join(", ", sheets)}", DateTimeOffset.Now));
-
-        var sheet = _excel.ReadSheet(path, sheets[0]);
-        messages.Add(new(MessageSeverity.Info, $"Read {sheet.Rows.Count} rows from '{sheet.Name}'", DateTimeOffset.Now));
-
-        // Access typed values:
-        // sheet.Headers            → IReadOnlyList<string>
-        // sheet.Rows[r][c].As<double>()
-        // sheet.Rows[r][c].As<DateTime>()
-        // sheet.Rows[r][c].As<string>()
-        // sheet.Rows[r][c].Value   → raw object?, null if blank
-
-        return new TaskResult(Succeeded: true, messages, sw.Elapsed);
-    }
-}
-```
+Each `ExcelCellStructure` carries the cell text, the DV and CF rule fields, and `NativeValue` (the
+locale-safe CLR value — a `double` for numbers — used for typed inject writes and numeric
+comparisons; never re-stringify it into the text). Inject tasks write through
+`IExcelTemplateWriter.Populate`, which preserves the template's effective cell formatting.
+A missing sheet throws `ArgumentException` (the task converts it to `Succeeded:false`).
 
 **Never reference ClosedXML in `ItrqTool.Tasks`.** This will be caught by the architecture tests.
-
-Raw cell content plus Excel structural metadata (data-validation type/formula,
-conditional-formatting operator) that `IExcelReader` does not expose is read via
-`IExcelStructureReader` — used by the diff tasks. See the diff skills for the
-DV/CF capture, display, and comparison rules.
+See the diff skills for the DV/CF capture, display, and comparison rules.
 
 ---
 
@@ -564,14 +515,9 @@ workflowDataRoot)` in `ItrqTool.Presentation` is the **single source of truth fo
 production object graph** — never duplicate registrations elsewhere. App.OnStartup and the
 integration tests both call it.
 
-The shell pattern (event-based navigation via `ShellViewModel.CurrentViewModel` +
-`MainWindow` DataTemplates), `WorkflowRunViewModel` responsibilities (per-row
-`TaskRowItem` status derivation, `RunTaskCommand`, the `SelectedTask` configuration
-viewer, result-to-log translation that enforces rule 5, `RunButtonLabel` /
-`BackCommand` / `OpenWorkingFolderCommand` behaviour), and `WorkflowListViewModel`
-load-failure banner behaviour are documented in the `presentation-conventions` skill,
-loaded on demand: `.claude/skills/presentation-conventions/SKILL.md`. Force-load it by
-name when working on any view model, XAML view, UI-model record, or navigation.
+The shell/navigation pattern, `WorkflowRunViewModel` and `WorkflowListViewModel` behaviour
+are documented in the `presentation-conventions` skill — force-load it by name when working
+on any view model, XAML view, UI-model record, or navigation.
 
 ---
 
@@ -622,15 +568,11 @@ Use `NetArchTest.Rules` with `FluentAssertions`.
   output path placement in working directory, hard stop on `Succeeded = false`,
   cancellation propagation, `Completed` state after last task succeeds,
   wipe-on-first-execution (pre-populated stale files deleted before first task's output written).
-- Wipe-on-first-execution: pre-populate the working directory with stale files; assert they
-  are deleted before the first task's output is written.
 
 ### Infrastructure tests (`ItrqTool.Infrastructure.Tests`)
-- `JsonWorkflowLoader`: empty directory, valid file with empty task list,
-  valid file with tasks, malformed JSON, missing required field, workflow
-  with cycle, workflow with missing reference, mix of valid and invalid
-  files, non-JSON files ignored, directory does not exist (throws
-  DirectoryNotFoundException).
+- `JsonWorkflowLoader`: empty dir, empty/valid task lists, malformed JSON, missing required field,
+  cycle, missing reference, identity/segment/path-length rejections, mixed valid+invalid files,
+  non-JSON ignored, missing directory (throws `DirectoryNotFoundException`).
 
 ### Task tests (`ItrqTool.Tasks.Tests`)
 Each task implementation must have:
@@ -646,71 +588,37 @@ Architecture 14, Domain 13, Application 12, Tasks 1377, Infrastructure 154, Inte
 — **1744 total**.
 
 ### Integration tests (`ItrqTool.Integration.Tests`)
-- Full end-to-end execution: writes `smoketest.json` into a temp workflows
-  directory, calls `CompositionRoot.AddItrqToolServices`, builds the
-  ServiceProvider, resolves `IWorkflowLoader` and `WorkflowSessionFactory`,
-  loads the workflow, runs every task through to `Completed`, asserts
-  every declared output file exists and the recorded `TaskResult`s are
-  all `Succeeded`.
-- DI smoke: asserts every `IWorkflowTask` discovered by Scrutor is
-  resolvable through `ITaskRegistry.FindTask(task.TaskType)`.
-- Second session run: run a workflow to completion, write a stale file into the
-  working directory, create a fresh session for the same workflow, run one task,
-  assert the stale file is gone and the first output file is freshly written.
+The workflow-level tests build the real object graph via `CompositionRoot.AddItrqToolServices`.
+- Smoke: a temp workflow runs to `Completed`; every declared output exists, every result `Succeeded`.
+- DI smoke: every Scrutor-discovered `IWorkflowTask` resolves via `ITaskRegistry.FindTask`.
+- Second session: a fresh session for the same workflow wipes a planted stale file on its first task.
+- Per-stack trials (`ClqV01/`, `RlqV02/`, `RlqEDInject/`, …): exact-set perturbation + end-to-end runs
+  of the committed trial workflows (see the stack's skill).
 
 ---
 
 ## DI registration (composition root in `ItrqTool.Presentation`)
 
-```csharp
-// App.xaml.cs — configure Log.Logger (Serilog) BEFORE calling AddItrqToolServices.
-// Then:
-services.AddItrqToolServices(workflowsDirectoryPath, workflowDataRoot);
+`App.OnStartup` configures `Log.Logger` (Serilog) BEFORE calling
+`services.AddItrqToolServices(workflowsDirectoryPath, workflowDataRoot)`. The source,
+`src/ItrqTool.Presentation/CompositionRoot.cs`, is authoritative; in summary it registers:
 
-// Inside AddItrqToolServices (single-param implementation):
-services.AddLogging(b => { b.SetMinimumLevel(LogLevel.Information); b.AddSerilog(Log.Logger, dispose: false); });
-services.AddSingleton<IUiLogSink>(_ => new UiLogSink(Application.Current?.Dispatcher));
-services.AddSingleton<ILoggerProvider>(sp => new UiLogSinkProvider(sp.GetRequiredService<IUiLogSink>()));
-
-services.AddSingleton<IExcelReader, ClosedXmlExcelReader>();
-services.AddSingleton<IWorkflowLoader, JsonWorkflowLoader>(...);
-
-// Tasks — automatic registration via Scrutor
-services.Scan(scan => scan
-    .FromAssemblyOf<IWorkflowTaskMarker>()
-    .AddClasses(c => c.AssignableTo<IWorkflowTask>())
-    .AsImplementedInterfaces()
-    .WithTransientLifetime());
-
-services.AddSingleton<ITaskRegistry, DependencyInjectionTaskRegistry>();
-services.AddSingleton<WorkflowSessionFactory>(sp =>
-    new WorkflowSessionFactory(
-        workflowDataRoot,
-        sp.GetRequiredService<ITaskRegistry>(),
-        sp.GetRequiredService<ILogger<WorkflowSession>>()));
-
-services.AddSingleton<WorkflowListViewModel>();
-services.AddSingleton<WorkflowRunViewModel>();    // DI resolves (WorkflowSessionFactory, IUiLogSink)
-services.AddSingleton<ShellViewModel>();
-services.AddSingleton<MainWindow>();
-```
+logging (Serilog + `UiLogSinkProvider`); every Domain Excel/report/checklist writer interface and
+`IWorkflowLoader` as singletons; the worksheet-structure gate (`IWorksheetStructureMediator`, schemas
+base dir = `AppContext.BaseDirectory`); every `IWorkflowTask` via a Scrutor scan (transient — no
+manual registration); `ITaskRegistry`, `WorkflowSessionFactory`, and the view models + `MainWindow`
+as singletons.
 
 `IWorkflowTaskMarker` is an empty marker interface in `ItrqTool.Tasks` used solely
 to give Scrutor an assembly anchor. It has no members.
-
-The diff-report writers (`IHtmlReportWriter`, `IHtmlGeneralDataDiffReportWriter`,
-`IHtmlCellRangeDiffReportWriter`) are also registered here as singletons — see the diff skills.
 
 ---
 
 ## Adding new capabilities — checklists
 
 ### Adding a new task type
-1. Create `{Name}Task.cs` in `ItrqTool.Tasks/Tasks/`.
-2. Implement `IWorkflowTask`. Set `TaskType` to the exact string.
-3. Add the task entry to the relevant workflow JSON in `/workflows/`.
-4. Write tests in `ItrqTool.Tasks.Tests`.
-5. Run architecture tests.
+Follow the "Task authoring checklist" above. Single-class tasks live in `ItrqTool.Tasks/Tasks/`;
+a task with its own config/parser/mapper lives in its family folder (e.g. `RiskLevelQuestionInjectED/`).
 
 ### Adding a new workflow
 1. Create `{name}.json` in `/workflows/`.
@@ -776,7 +684,7 @@ This codebase uses Claude Code's layered documentation model:
   force-load it. Sheet-specific specs and infrequent task guides (publishing) live
   here. Current skills: `diff-task-conventions`, `clq-diff`, `rlq-diff`, `gd-diff`,
   `cell-range-diff`, `clq-validation`, `clq-validation-v02`, `rlq-validation`,
-  `auditor-change-runbook`, `presentation-conventions`, `deployment`.
+  `inject-tasks`, `auditor-change-runbook`, `presentation-conventions`, `deployment`.
 
 **Hard constraints never move to a skill.** Every non-negotiable rule, the
 conservative-input posture, and the detect-everything principle stay in CLAUDE.md
@@ -800,14 +708,9 @@ changes (a config format, a parser detail, a report shape, publish flags). Add a
 new skill when a new sheet or lifecycle step arrives; keep its `description`
 concrete and keyword-rich so it triggers reliably.
 
-`CLAUDE.md` is read at the start of every session. If it is out of date,
-subsequent sessions will drift from the established architecture.
-
-Per-developer artifacts not in version control:
-  - `.claude/settings.local.json` — Claude Code's per-machine permission
-    state. Accumulates as new tool permissions are granted; review it
-    directly on the developer's machine when auditing what Claude Code
-    can do. Not tracked in git.
+Keep this file **under 40,000 characters** (the always-on limit): move reference detail to a
+skill rather than growing it. `.claude/settings.local.json` (per-machine Claude Code permission
+state) is deliberately untracked; audit it on the developer's machine.
 
 ### Report & diagnostics paths (nested repo)
 The git root is the OUTER dir; the project is the INNER `<root>/ItrqTool` (holds the slnx, src/, tests/,

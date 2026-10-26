@@ -51,7 +51,7 @@ for signatures.
 
 ```json
 {
-  "id": "general-data-diff",
+  "hierarchicalPath": "general-data-diff",
   "name": "General Data Diff",
   "tasks": [
     {

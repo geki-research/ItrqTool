@@ -1,6 +1,6 @@
 ---
 name: clq-diff
-description: Control Level Questions sheet diff task (ControlLevelQuestionDiffTask, TaskType "ControlLevelQuestionDiff"). The CLQ config-file format (ControlLevelQuestionsConfig, sectionRows "<sectionRow>:<first>-<last>" format, example JSON), the AuditQuestion record semantics (prefix-strip / ExtractNumber), parser specifics, the DiffResult / ChangedQuestion / UnchangedQuestion record shapes, the five task parameters, and the report shape (shares HtmlQuestionDiffReportWriter with RLQ). Load when working on the Control Level Questions diff, its config, parser, or records. See also diff-task-conventions for the shared matching/DV/CF machinery.
+description: Control Level Questions sheet diff task (ControlLevelQuestionDiffTask, TaskType "ControlLevelQuestionDiff"). The CLQ config-file format (ControlLevelQuestionsConfig, sectionRows "<sectionRow>:<first>-<last>" format, example JSON), the AuditQuestion record semantics (prefix-strip / ExtractNumber), parser specifics, the DiffResult / ChangedQuestion / UnchangedQuestion record shapes, the four required task parameters plus optional reportTitle, and the report shape (shares HtmlQuestionDiffReportWriter with RLQ). Load when working on the Control Level Questions diff, its config, parser, or records. See also diff-task-conventions for the shared matching/DV/CF machinery.
 ---
 
 # CLQ — Control Level Questions diff
@@ -13,7 +13,7 @@ the `diff-task-conventions` skill.
 
 ## Parameters
 
-Four task parameters:
+Four required task parameters plus one optional:
 
 | Parameter | Description |
 |---|---|
@@ -21,6 +21,7 @@ Four task parameters:
 | `currentWorkbookFullFilename` | Absolute path to the current-year auditor-questionnaire workbook |
 | `previousConfigurationFullFilename` | Absolute path to the CLQ config JSON for the previous workbook |
 | `currentConfigurationFullFilename` | Absolute path to the CLQ config JSON for the current workbook |
+| `reportTitle` *(optional)* | Report title; blank/absent → the task's default title |
 
 Each config file is deserialized independently and applied only to its own
 workbook, allowing the two workbooks to have different sheet structures (e.g.

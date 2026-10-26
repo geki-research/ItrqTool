@@ -1,6 +1,6 @@
 ---
 name: clq-validation-v02
-description: CLQ_v02 validation task (ControlLevelQuestionValidationV02Task, TaskType "ControlLevelQuestionValidation_v02"), the first production consumer of the version-neutral QuestionnaireValidation core. Within-year checks (structure, frozen values/constraints, input validity) plus cross-year identity against the previous-year response, reproducing v01's 18-finding CLQ baseline catalogue PLUS three new answer-stability findings on the inserted column K. Config shape (columns D/E/F/H/I/J/K/N/O — K inserted, provided-by shifted to N, xref-id to O vs v01's M/N; AllowedAnswers, AllowedStabilityAnswers, sectionRows, DeviationThreshold, SeverityOverrides), the generic core surfaces it composes (ValidationPipeline.Run<T>, ClqV02Profile, DvPatcher, AlignmentEngine<T>, ClqBaselineChecks, RequiredInputCell/FrozenConstraintCell extension primitives, the FindingCatalogue, LayoutParser), the five-node trial workflow, and the synthetic trial (193-question corpus, baseline-zero + 3-finding stability exact-set + end-to-end). Load when working on the CLQ_v02 validation task, the generic questionnaire-validation core, or extending a validator with a new within-year input column.
+description: CLQ_v02 validation task (ControlLevelQuestionValidationV02Task, TaskType "ControlLevelQuestionValidation_v02"), the first production consumer of the version-neutral QuestionnaireValidation core. Within-year checks (structure, frozen values/constraints, input validity) plus cross-year identity against the previous-year response, reproducing v01's 18-finding CLQ baseline catalogue PLUS three new answer-stability findings on the inserted column K. Config shape (columns D/E/F/G/H/I/J/K/N/O — K inserted, provided-by shifted to N, xref-id to O vs v01's M/N; AllowedAnswers, AllowedStabilityAnswers, sectionRows, DeviationThreshold, SeverityOverrides), the generic core surfaces it composes (ValidationPipeline.Run<T>, ClqV02Profile, DvPatcher, AlignmentEngine<T>, ClqBaselineChecks, RequiredInputCell/FrozenConstraintCell extension primitives, the FindingCatalogue, LayoutParser), the five-node trial workflow, and the synthetic trial (193-question corpus, baseline-zero + 3-finding stability exact-set + end-to-end). Load when working on the CLQ_v02 validation task, the generic questionnaire-validation core, or extending a validator with a new within-year input column.
 ---
 
 # CLQ_v02 — Control-Level-Question validation (first citizen of the generic core)
@@ -53,7 +53,7 @@ finding is data in the report — it does NOT fail the task. Ctor injects `IExce
 
 ## Config (`ControlLevelQuestionValidationV02Config : IClqBaselineConfig`)
 
-One config governs all three workbooks. Fields: `SheetName`; 9 column letters; `ChapterRows`
+One config governs all three workbooks. Fields: `SheetName`; 10 column letters (incl. `AnswerStabilityColumn`); `ChapterRows`
 (`IReadOnlyList<string>` — string, unlike v01's int); `SectionRows` (`"<sectionRow>:<first>-<last>"`,
 parsed at RUN by `LayoutParser` → `FormatException` on bad format, caught → `Succeeded:false`; there is
 **no `ParsedSections`** computed property; sections derive at run via `LayoutParser`); `AllowedAnswers`; `AllowedStabilityAnswers`;
@@ -66,6 +66,7 @@ happens later, in `ValidationPipeline.Run`.
 | role | column |
 |---|---|
 | text / guidance / previous-answer | D / E / F |
+| previous-explanation (config-validated only — no code reads the v02 G; CLQ inject writes the v01 template's G from v02 I/J) | G |
 | answer / strengths / weaknesses | H / I / J |
 | **answer-stability** (new in v02) | **K** |
 | provided-by | **N** (was M in v01) |
@@ -73,7 +74,7 @@ happens later, in `ValidationPipeline.Run`.
 
 ### Production config (`configs/clq-v02-validation-config.json`)
 
-Sheet `"IT Risk Control Self-Assessment"`; D/E/F/H/I/J + K/N/O; `ChapterRows
+Sheet `"IT Risk Control Self-Assessment"`; D/E/F/G/H/I/J + K/N/O; `ChapterRows
 ["4","51","86","145","177","191","205"]` (quoted strings); 30 `SectionRows`; `AllowedAnswers
 ["1","2","3","4"]`; `AllowedStabilityAnswers ["Yes","No"]`; `DeviationThreshold 2`; `SeverityOverrides {}`.
 Pinned by `ClqV02ProductionConfigAssetTests` (all values + `LayoutParser.Parse(...).Sections.Count == 30`).

@@ -1,6 +1,6 @@
 ---
 name: rlq-validation
-description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02"), both on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 14 (v01) / 17 (v02); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters; relative (fraction) DeviationThreshold. Load when working on the RLQ validation tasks, their configs, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section for the VCP-frozen v01→v02 injector.
+description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02"), both on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 14 (v01) / 17 (v02); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters; relative (fraction) DeviationThreshold. Load when working on the RLQ validation tasks, their configs, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
 ---
 
 # RLQ — Risk-Level-Question validation (v01 + v02)
@@ -207,31 +207,15 @@ Integration trials live under `tests/ItrqTool.Integration.Tests/RlqV01/` and `�
 
 ## RLQ inject (v01 → v02) — pointer
 
-The RLQ stack also ships a cross-version injector — task `RiskLevelQuestionInject_v01_to_v02`
-(`RiskLevelQuestionInjectV01ToV02Task`). It is **reference-injection only — no carry-forward**. On an
-`Agree`-matched question it emits **three** writes into the v02 template:
+The RLQ stack also ships two cross-version injectors, both documented in the **`inject-tasks`** skill:
+`RiskLevelQuestionInject_v01_to_v02` (`RiskLevelQuestionInjectV01ToV02Task`) and the entity-ED clone
+`RiskLevelQuestionInjectED_v01_to_v02` (three answer arms: total, Holding, EBOe). Both are
+**reference-injection only — no carry-forward**, both reuse the RLQ v01/v02 parsers and configs, and on
+an `Agree` match the standard one writes previous answer **H → G** (typed, gated by
+`InjectionValueGuard` against the DV rule of the v02 **current-answer column H** — not G's own DV), explanations **K → J**, provided-by **O → P**;
+column M is never injected.
 
-- **H → G** — the previous answer, written **typed** per the answer type-compatibility policy that keys on
-  the **DV-type category** (NOT the native CLR type — ClosedXML surfaces every numeric as `double`): equal
-  category → write native (no message); WholeNumber → Decimal **widen** (+Warning); Decimal → WholeNumber
-  **narrow**, written as-is/not rounded (+Warning); any other pair → **Error**, skip the G cell, continue;
-  blank source → omit. SOURCE category = source-H DV-type, TARGET = v02-H DV-type, read via **two
-  `ReadCells`** (`BuildSourceHLookup` returns DV-type + native value; `BuildTargetHLookup` returns DV-type).
-- **K → J** — previous current-explanation, per-row position-aligned text (row-count mismatch → write the
-  overlap + ONE Warning).
-- **O → P** — previous provided-by, text, once at the anchor row.
-
-**Column M (how-explanation) is NOT injected.** Ambiguous outcomes (XrefIdConflict / NewXrefIdWithLookalike /
-SameXrefIdTextDiverged) emit ONE Warning and no cells; Neither / NotEvaluatedMalformedKey emit nothing.
-
-Mapper:
-`RlqInjectMapper.Map(CrossFormatAlignmentResult<RlqV02Question, RlqV01Question>, RlqV02Config, IReadOnlyDictionary<int,(string? DvType, object? Native)> sourceHByRow, IReadOnlyDictionary<int,string?> targetHByRow) → (cells, messages)`.
-Config `configs/rlq-inject-config.json` (`CurrentConfigFilename = rlq-v02-validation-config.json`,
-`PreviousConfigFilename = rlq-v01-validation-config.json`). Workflow `workflows/rlq-inject-trial.json`
-(StaticFileSource×2 → inject → StaticFileSink; the task performs NO `File.*`/`SaveAs` — placement is the
-sink's job). Permanent-guardrail end-to-end test `RlqInjectEndToEndWorkflowTests`.
-
-**VCP-frozen.** Per "Version contract permanence" in CLAUDE.md, the v01→v02 inject pair's read/write outputs
+**VCP-frozen.** Per "Version contract permanence" in CLAUDE.md, each inject pair's read/write outputs
 are a permanent contract — implementation may be refactored, but the pair's observable behaviour must not
 change.
 

@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -18,6 +18,7 @@ Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-v
 | clq-validation | `clq-validation/` | CLQ_v01 validation task (within-year and cross-year checks, 18 findings) |
 | clq-validation-v02 | `clq-validation-v02/` | CLQ_v02 validation task on the generic core (18 baseline + 3 stability findings) |
 | rlq-validation | `rlq-validation/` | RLQ validation tasks (v01/v02) — multi-row bespoke parser via RunFromParsedGated; 14/17 findings |
+| inject-tasks | `inject-tasks/` | The five inject tasks (CLQ v02→v01, RLQ v01→v02, RLQ-ED v01→v02, GD v01→v02, CellRangeInject) |
 | auditor-change-runbook | `auditor-change-runbook/` | Runbook for an auditor-mandated questionnaire change (add/remove/move a within-year input column) on a core validator |
 | presentation-conventions | `presentation-conventions/` | WPF/MVVM Presentation-layer reference (view models, UI-model records, shell/navigation, composition root) |
 
@@ -56,7 +57,7 @@ HTML scaffold stay duplicated per-sibling until proven convergent. Also covers t
 `"ControlLevelQuestionDiff"`, namespace `ItrqTool.Tasks.ControlLevelQuestionDiff`.
 
 **Summary:** Compares the Control Level Questions sheet between two reference years and produces an
-interactive HTML diff report. Takes **four task parameters** (previous/current workbook full
+interactive HTML diff report. Takes **four required task parameters** plus an optional `reportTitle` (previous/current workbook full
 filenames + previous/current config JSON full filenames); each config is deserialized independently
 and applied only to its own workbook, so the two workbooks may differ structurally across audit
 years. Documents the **`AuditQuestion`** record (carries parsed question + captured DV/CF fields)
@@ -200,7 +201,7 @@ Built entirely on the generic core: `ValidationPipeline.Run<T>` wires read → p
 a one-time copy of v01's catalogue, shared across CLQ versions) + extension primitives. Two-phase config
 validation (structural at `ConfigLoader.Load`; override-keys in `ValidationPipeline.Run`). The **column map**
 inserts answer-stability at **K**, shifting provided-by to **N** and xref-id to **O** (vs v01's M/N).
-`ControlLevelQuestionValidationV02Config : IClqBaselineConfig` carries 9 columns + `SheetName` +
+`ControlLevelQuestionValidationV02Config : IClqBaselineConfig` carries 10 columns + `SheetName` +
 `ChapterRows` (string, not int) + `SectionRows` + `AllowedAnswers` + `AllowedStabilityAnswers` +
 `DeviationThreshold` + `SeverityOverrides`; **no `ParsedSections`** (sections derive at RUN via `LayoutParser`).
 `ClqV02Profile.Build` declares 2 DV-roles (answer H, stability K) and 2 extension primitives
@@ -244,8 +245,27 @@ HowExplanation **M** + ProvidedBy **P** / XrefId **R**. **DvRoles:** answer → 
 is an *existing baseline* id (DvConformanceCell, Error), not a new-v02 surface. Five-node trial workflows
 (`workflows/rlq-v0x-validation-trial.json`: StaticFileSource×3 → validate → `FeedbackChecklistAssembler`) and
 exact-set perturbation + end-to-end integration trials under `tests/ItrqTool.Integration.Tests/RlqV01|RlqV02/`.
-Includes a pointer to the **VCP-frozen** `RiskLevelQuestionInject_v01_to_v02` injector (reference-only, no
-carry-forward; H→G typed, K→J, O→P; M not injected).
+Includes a pointer to the **VCP-frozen** RLQ injectors `RiskLevelQuestionInject_v01_to_v02` and the ED variant
+`RiskLevelQuestionInjectED_v01_to_v02` (reference-only, no carry-forward; H→G typed and DV-guarded, K→J, O→P;
+M not injected) — fully documented in `inject-tasks`.
+
+---
+
+## inject-tasks
+
+**Scope:** Every inject task — `ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
+`RiskLevelQuestionInjectED_v01_to_v02`, `GeneralDataInject_v01_to_v02`, and the parameter-driven `CellRangeInject`.
+
+**Summary:** An inject task copies previous-year values into a copy of the current-year template (via
+`IExcelTemplateWriter`; placement by a downstream `StaticFileSink`). The four questionnaire injects share one
+contract (`configurationFullFilename`; inputs `previousResponse` / `currentTemplate`; output `output`), reuse the
+validation configs named by their inject config, and run the worksheet-structure gate (a Mismatch fails the
+task). Alignment is `CrossFormatAligner` (CLQ/RLQ/RLQ-ED) or the qid-join `GdInjectAligner` with
+`QidJoinSimilarityThreshold`; only `Agree` writes cells, ambiguous outcomes warn, and a text-drifted `Agree`
+raises one BLG-0079 Warning. Answer writes are gated by `InjectionValueGuard` against a full DV rule — for RLQ/GD/ED the
+template's current-answer column, not the written previous-answer cell (Error/Warning skips, widen Info). Covers the per-task write maps (RLQ H→G/K→J/O→P; ED's three answer arms
+total/Holding/EBOe with collision checks; GD per-answer pairing; CLQ reference F/G/M + carry-forward H/I/J
+on the stability token) and `CellRangeInject`'s `mappings` grammar. Each version pair is VCP-frozen.
 
 ---
 
@@ -307,8 +327,8 @@ machines need Microsoft.WindowsDesktop.App 10.0.x). Documents the canonical publ
 `EnableCompressionInSingleFile false` (compression needs self-contained — **NETSDK1176**),
 `PublishReadyToRun true`, `DebugType embedded` (PDB in the exe), `PublishTrimmed false` (WPF, Scrutor
 reflection, System.Text.Json reflection, and CommunityToolkit.Mvvm source generators are unsafe to
-trim). Describes the **`publish/` output layout** (`ItrqTool.exe`, `appsettings.json`, an empty
-`workflows/`, a generated `README.txt`; the directory is gitignored, zipped, and handed to the user
+trim). Describes the **`publish/` output layout** (`ItrqTool.exe`, `appsettings.json`, `schemas/`,
+`configs/`, an empty `workflows/`, a generated `README.txt`; the directory is gitignored, zipped, and handed to the user
 to extract and run — no installer, no admin rights). **Publishing is driven by `publish.ps1`** at the
 repo root (invokes `dotnet publish` with canonical flags, stages `appsettings.json`, wipes published
 `workflows/` clean, writes the README) — **never invoke `dotnet publish` manually for a release**.

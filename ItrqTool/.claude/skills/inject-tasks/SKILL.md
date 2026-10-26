@@ -1,0 +1,148 @@
+---
+name: inject-tasks
+description: Inject (carry previous-year values into the current-year template) tasks — ControlLevelQuestionInject_v02_to_v01, RiskLevelQuestionInject_v01_to_v02, RiskLevelQuestionInjectED_v01_to_v02 (entity ED, three answer arms total/Holding/EBOe), GeneralDataInject_v01_to_v02, and the parameter-driven CellRangeInject. The shared shape (StaticFileSource ×2 → inject → StaticFileSink, IExcelTemplateWriter, no File.*/SaveAs in the task), the worksheet-structure gate, CrossFormatAligner vs GdInjectAligner (qid-join + QidJoinSimilarityThreshold), the CrossYearOutcome → cells/messages table, InjectionValueGuard (DV-conformance gate for answer writes, widen Info note, skip severities), the BLG-0079 text-drift Warning via DriftMessageFormatter, inject config files (rlq-inject-config, rlq-ed-inject-config + rlq-ed-v0x-columns-config, gd-inject-config, clq-inject-config carry-forward), and CellRangeInject mappings grammar. Load when working on any inject task, mapper, inject config, or inject trial workflow.
+---
+
+# Inject tasks — previous-year values → current-year template
+
+An inject task reads the **previous-year response** and the **current-year (empty) template**,
+decides which previous values belong to which current cells, and writes a populated copy of the
+template to its working-dir `output`. It never writes in place and performs **no `File.*` /
+`SaveAs`** itself: writes go through `IExcelTemplateWriter.Populate` (preserves the template cell's
+alignment and number format; a `CellWriteEntry.TypedValue` is written natively), and final
+placement is the downstream `StaticFileSink`'s job.
+
+Per Version Contract Permanence (CLAUDE.md), each shipped **version pair** (e.g. RLQ v01→v02) is a
+frozen read/write contract: refactor freely, but the pair's cells and messages must not change.
+
+## Task inventory
+
+| TaskType | Class (namespace folder) | Source → target | Config (`configurationFullFilename`) | Schemas checked |
+|---|---|---|---|---|
+| `ControlLevelQuestionInject_v02_to_v01` | `ControlLevelQuestionInjectV02ToV01Task` (`ControlLevelQuestionInject/`) | CLQ v02 → CLQ v01 | `configs/clq-inject-config.json` | `clq-v02` (source), `clq-v01` (target) |
+| `RiskLevelQuestionInject_v01_to_v02` | `RiskLevelQuestionInjectV01ToV02Task` (`RiskLevelQuestionInject/`) | RLQ v01 → RLQ v02 | `configs/rlq-inject-config.json` | `rlq-v01`, `rlq-v02` |
+| `RiskLevelQuestionInjectED_v01_to_v02` | `RiskLevelQuestionInjectEDV01ToV02Task` (`RiskLevelQuestionInjectED/`) | RLQ-ED v01 → RLQ-ED v02 | `configs/rlq-ed-inject-config.json` | `rlq-ed-v01`, `rlq-ed-v02` |
+| `GeneralDataInject_v01_to_v02` | `GeneralDataInjectV01ToV02Task` (`GeneralDataInject/`) | GD v01 → GD v02 | `configs/gd-inject-config.json` | `gd-v01`, `gd-v02` |
+| `CellRangeInject` | `CellRangeInjectTask` (`Tasks/`) | any → any, address-mapped | none (inline parameters) | none |
+
+The four questionnaire injects share one contract: parameter `configurationFullFilename` (absolute,
+or relative to `AppContext.BaseDirectory`); inputs `previousResponse`, `currentTemplate`; output
+`output`. The inject config names the two **validation configs** (`CurrentConfigFilename`,
+`PreviousConfigFilename`), resolved relative to the inject config's own directory; their column
+letters and parse layout are reused, so inject and validation cannot disagree about the sheet. (ED
+is the exception: its `rlq-ed-v0x-columns-config.json` files are standard RLQ config shapes carrying
+ED letters, used only by the inject — there is no ED validation task.)
+
+**`Succeeded:false`** only for: missing parameter/input, missing or invalid config files (incl. ED's
+`CollisionsWith` letter collisions), an inject structure-gate AssetError **or Mismatch** (Mismatch
+findings are emitted as Error messages and nothing is written — unlike validation, where a Mismatch is
+a report finding), a parse Error, or an unexpected exception (e.g. a missing worksheet). Skips, drift
+and ambiguity are **messages**, never failures — a partial deliverable still ships.
+
+Trial workflows (all `StaticFileSource ×2 → inject → StaticFileSink`): `workflows/clq-inject-trial.json`,
+`rlq-inject-trial.json`, `rlq-ed-inject-trial.json`, `gd-inject-trial.json`, `cell-range-inject-trial.json`.
+
+## Alignment → outcomes
+
+RLQ, RLQ-ED and CLQ align with **`CrossFormatAligner.Align<TCur,TPrev>`** — the validation core's
+cross-year matcher (QuestionText similarity + section/number bonuses, Hungarian, threshold 0.50, XrefId
+key-join, locked reconciliation table) lifted to two record types and with no template arm.
+GD aligns with **`GdInjectAligner`**: a pure qid-join (no matcher); same-qid pairs whose texts differ
+are kept as `Agree` iff `TextSimilarity` ≥ `GdInjectConfig.QidJoinSimilarityThreshold` (default 0.50,
+range 0–1), else `SameXrefIdTextDiverged`. GD never yields `XrefIdConflict` / `NewXrefIdWithLookalike`.
+
+| `CrossYearOutcome` | Cells | Messages |
+|---|---|---|
+| `Agree` | the per-task writes below | drift Warning if the texts are not Ordinal-identical |
+| `XrefIdConflict` / `NewXrefIdWithLookalike` / `SameXrefIdTextDiverged` | none | ONE Warning `… ambiguous previous match (<Outcome>) — left untouched.` (GD's `SameXrefIdTextDiverged` gets its own Warning with the score and both excerpts) |
+| `Neither` / `NotEvaluatedMalformedKey` | none | none |
+
+**Drift Warning (BLG-0079 / BLG-0077).** On an `Agree` whose `OriginalText` differs (Ordinal — a
+case- or spacing-only change still counts), the mapper emits exactly one Warning per question, before
+any cell work: `question text changed since the previous year (similarity 0.xxxx) — treated as the
+same question; previous values carried forward`, with both texts excerpted around the drift.
+Rendering is shared in `Shared/DriftMessageFormatter` (four-decimal invariant score, `unknown` when
+null); addressing is per track (`Row {n} (xref …)` for RLQ/CLQ, `Question {xref} (row …)` for GD).
+
+## The answer-write gate — `InjectionValueGuard`
+
+Every answer write goes through `Shared/InjectionValueGuard.Evaluate` against a **full DV rule**
+(`TargetDvInfo`: type, operator, both formulas, resolved List vocabulary — inline parsed, range-ref /
+named-range resolved by `DvRangeRefResolver`). **Which cell's DV** is task-specific and part of each
+VCP contract — do not "correct" it:
+
+| Task | Cell written | DV rule read from |
+|---|---|---|
+| RLQ, GD | previous-answer column G | the template's **current-answer column H** (same row / answer anchor row) |
+| RLQ-ED | G / H / I (per arm) | the current-answer columns J / K / L (see the arm table below) |
+| CLQ carry-forward | answer column H | H itself |
+| CellRangeInject | each mapped target cell | that same cell |
+
+Gate steps:
+
+1. **Blank source → omit**, no message (checked before the guard). *CellRangeInject differs: a
+   blank source is written, clearing the target.*
+2. Category pre-gate: numeric source → Date/Time target, or Date/Time source → numeric target →
+   Skip, **Error**.
+3. `DvConformanceEvaluator` on the source **TextValue** (never a re-stringified native), with the
+   source `NativeValue` as a locale-safe numeric hint: Conformant → **Inject**; NotConformant →
+   Skip, **Error** (`value '…' does not conform to the target data-validation rule (<rule>)`);
+   unresolvable List → Skip, **Warning**; NotCheckable → Inject if the target is a recognised
+   value-typed rule (WholeNumber/Decimal/TextLength/Date/Time), else Skip, **Warning**.
+4. On Inject, a WholeNumber → Decimal pair also emits an **Info** "answer type widened … written as-is".
+
+A skip omits only that cell; the task continues and still succeeds.
+
+## Per-task writes (on `Agree`)
+
+**RLQ v01→v02** (`RlqInjectMapper`, reference-only, no carry-forward): previous answer **H → G**
+(typed native, guarded against H's DV); previous current-explanations **K → J**, per row, position-aligned, text
+(row-count mismatch → overlap written + one Warning); provided-by **O → P**, text, once at the anchor
+row. Column M (how-explanation) is never written.
+
+**RLQ-ED v01→v02** (`RlqEDInjectMapper`, entity ED: three answer columns per version). Column letters
+come from `rlq-ed-v01-columns-config.json` / `rlq-ed-v02-columns-config.json` (standard RLQ config
+shapes with ED letters: answer J, explanations M/N/O, material change P, …) plus the ED-only keys in
+`rlq-ed-inject-config.json`. Three **independent** answer arms (`RlqEDAnswerArm`), each a clone of
+the RLQ H→G arm, each guarded against the DV of its v02 current-answer column (right-hand column); all their messages carry a
+`[answer]` / `[answer (Holding)]` / `[answer (EBOe)]` prefix, and a skip in one arm never blocks another:
+
+| Arm | Source (v01) | Target written (v02) | Target DV read from (v02) |
+|---|---|---|---|
+| Answer | `AnswerColumn` (J) | `PreviousAnswerColumn` (G) | `AnswerColumn` (J) |
+| Holding | `SourceHoldingAnswerColumn` (K) | `TargetHoldingAnswerColumn` (H) | `TargetHoldingDvColumn` (K) |
+| EBOe | `SourceEBOeAnswerColumn` (L) | `TargetEBOeAnswerColumn` (I) | `TargetEBOeDvColumn` (L) |
+
+Then the standard explanation (O → N) and provided-by (S → T) writes. `RlqEDInjectConfig.Validate()`
+requires distinct ED letters, and `CollisionsWith(v01Config, v02Config)` fails the task if any ED
+letter equals a standard-config letter on the same side.
+
+**GD v01→v02** (`GdInjectMapper`, reference-only): per **answer**, not per question — current and
+previous answers are paired by `AnswerId` inside the matched question; an unpaired current answer is
+left untouched. Per pair: previous answer → previous-answer column (typed, guarded against the
+current-answer column's DV at the answer anchor row), current-explanations → previous-explanation column (position-aligned), provided-by
+(once at the answer anchor row). Letters come from the `gd-v0x-validation-config.json` files.
+
+**CLQ v02→v01** (`ClqInjectMapper`): always the **reference** writes into the v01 template — previous
+answer → F, a merged explanation → G (`ExplanationStrengthsPrefix` + strengths and
+`ExplanationWeaknessesPrefix` + weaknesses, joined by `ExplanationMergeSeparator`; `{nl}` in these
+config strings becomes a newline), provided-by → M. **Carry-forward** (only when
+`CarryForwardEnabled` and the previous answer-stability equals `StabilityTriggerToken`, e.g. `"No"` =
+"will not change") additionally writes answer → H (guarded, **untyped string** write), strengths → I,
+weaknesses → J. Every write is non-blank-or-omit.
+
+## CellRangeInject (parameter-driven)
+
+No config file, no alignment, no structure gate. Parameters: `sourceSheetName`, `targetSheetName`,
+`mappings`; inputs `source`, `targetTemplate`; output `output`. `mappings` is a `;`-separated list of
+`SRC->TGT` tokens where each side is a cell or an A1 range (whitespace around `->` allowed), e.g.
+`"B2:B4->G2:G4; D2->I2"`; source and target ranges must have the same dimensions
+(`CellMappingParser`; grammar or dimension errors fail before any IO). Each non-blank source value is
+guarded against its target cell's DV and written natively (`TypedValue`); a skip is reported as
+`<A1>: <reason>`. Missing sheets fail the task, with the available sheet names logged.
+
+## Tests
+
+Unit: `tests/ItrqTool.Tasks.Tests/{ControlLevelQuestionInject,RiskLevelQuestionInject,RiskLevelQuestionInjectED,GeneralDataInject,CellRangeInject}/`
+(mappers, configs, asset tests). End-to-end: `tests/ItrqTool.Integration.Tests/{ClqInject,RlqInject,RlqEDInject,GeneralDataInject,CellRangeInject}/`
+— the permanent VCP guardrails for each pair (incl. ED wrong-version halts and policy arms).
