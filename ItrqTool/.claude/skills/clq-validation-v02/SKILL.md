@@ -39,7 +39,7 @@ validate)` (the validate delegate → `ConfigException`); severity-override-key 
 | | |
 |---|---|
 | **TaskType** | `ControlLevelQuestionValidation_v02` |
-| **Parameter** | `configurationFullFilename` — path to the v02 config JSON (used verbatim; relative paths resolved against CWD, NOT `AppContext.BaseDirectory`) |
+| **Parameter** | `configurationFullFilename` — path to the v02 config JSON (absolute paths used as-is; relative paths resolved against `AppContext.BaseDirectory` via `ConfigPathResolver`) |
 | **Input** `currentResponse` | Current-year response workbook |
 | **Input** `emptyTemplate` | Empty auditor template workbook |
 | **Input** `previousResponse` | Previous-year response workbook |

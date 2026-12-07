@@ -29,7 +29,7 @@ primitives; there is no `ClqBaselineChecks` call (the profile's `RunBaseline` re
 | | |
 |---|---|
 | **TaskType** | `RiskLevelQuestionValidation_v01` / `RiskLevelQuestionValidation_v02` |
-| **Parameter** | `configurationFullFilename` — path to the RLQ config JSON (full path — used verbatim, not CWD/`AppContext.BaseDirectory`-relative) |
+| **Parameter** | `configurationFullFilename` — path to the RLQ config JSON (absolute paths used as-is; relative paths resolved against `AppContext.BaseDirectory` via `ConfigPathResolver`) |
 | **Input** `currentResponse` | Current-year response workbook |
 | **Input** `emptyTemplate` | Empty auditor template workbook |
 | **Input** `previousResponse` | Previous-year response workbook |
@@ -133,7 +133,7 @@ config-overridable via `SeverityOverrides`.
 | 11 | `input-cell.material-change.not-conformant` | InputConformance | Error | `DvConformanceCell` (material-change) |
 | 12 | `input-cell.material-change.dv-vocabulary-unresolvable` | InputConformance | Error | `DvConformanceCell` (material-change) |
 | 13 | `cross-year.answer-deviation` | Deviation | Warning | `CrossYearDeviationCell` (answer) |
-| 14 | `input-cell.explanation.incomplete` | MissingResponse | Error | `ExplanationCompletenessCell` (v01) / `…CellV02` (v02) |
+| 14 | `input-cell.explanation.incomplete` | MissingResponse | Error | `ExplanationCompletenessCell<T>` (both versions) |
 
 **New in v02 (the three exact-set additions):**
 
@@ -148,13 +148,11 @@ config-overridable via `SeverityOverrides`.
 > **Error**), present in BOTH v01 and v02. The genuinely-new v02 ids are #15–#17, and #16/#17 are
 > `config.*` / **ConfigConsistency** / **Fatal** (from `ConfiguredTriggerInDvList`), not `input-cell.*`.
 
-`ExplanationCompletenessCell` (v01, `IExtensionCheck<RlqV01Question>`, wired in `RlqV01Profile`) and
-`ExplanationCompletenessCellV02` (a byte-identical v02 clone — only the generic type argument differs; wired
-in `RlqV02Profile`) both emit #14 `input-cell.explanation.incomplete` at `K{row}` for every row where the
-request (col I) is present but the current explanation (col K) is blank. They skip
-`WithinYearJoin.NotEvaluatedMalformedKey` rows. (The two-class duplication is a deliberate
-genericize-later — the original implements `IExtensionCheck<RlqV01Question>` and cannot drop into a
-`ValidationPipelineProfile<RlqV02Question>`.)
+`ExplanationCompletenessCell<T>` (core, `QuestionnaireValidation/Checks/`) is one generic check, wired in
+`RlqV01Profile` and `RlqV02Profile` (and in the GD profiles). Each profile passes a selector that projects its
+question's per-row I/J/K triplets into `ExplanationRowView`s. It emits #14 `input-cell.explanation.incomplete`
+at `K{row}` for every row where the request (col I) is present but the current explanation (col K) is blank,
+and skips `WithinYearJoin.NotEvaluatedMalformedKey` rows.
 
 ## The two v02 checks — Rule 1 / Rule 2
 
