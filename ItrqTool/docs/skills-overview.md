@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -18,6 +18,7 @@ Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-v
 | clq-validation | `clq-validation/` | CLQ_v01 validation task (within-year and cross-year checks, 18 findings) |
 | clq-validation-v02 | `clq-validation-v02/` | CLQ_v02 validation task on the generic core (18 baseline + 3 stability findings) |
 | rlq-validation | `rlq-validation/` | RLQ validation tasks (v01/v02) — multi-row bespoke parser via RunFromParsedGated; 14/17 findings |
+| gd-validation | `gd-validation/` | GD validation tasks: v01, and v02 with a v01 previous year (lift, XrefId-only matching, column M rules); 16 / 18 findings |
 | inject-tasks | `inject-tasks/` | The five inject tasks (CLQ v02→v01, RLQ v01→v02, RLQ-ED v01→v02, GD v01→v02, CellRangeInject) |
 | auditor-change-runbook | `auditor-change-runbook/` | Runbook for an auditor-mandated questionnaire change (add/remove/move a within-year input column) on a core validator |
 | presentation-conventions | `presentation-conventions/` | WPF/MVVM Presentation-layer reference (view models, UI-model records, shell/navigation, composition root) |
@@ -248,6 +249,27 @@ exact-set perturbation + end-to-end integration trials under `tests/ItrqTool.Int
 Includes a pointer to the **VCP-frozen** RLQ injectors `RiskLevelQuestionInject_v01_to_v02` and the ED variant
 `RiskLevelQuestionInjectED_v01_to_v02` (reference-only, no carry-forward; H→G typed and DV-guarded, K→J, O→P;
 M not injected) — fully documented in `inject-tasks`.
+
+---
+
+## gd-validation
+
+**Scope:** General Data validation — `GeneralDataValidation_v01` (`GeneralDataValidationV01Task`) and
+`GeneralDataValidation_v02_prev_v01` (`GeneralDataValidationV02PrevV01Task`: v02 current response + v02
+empty template, v01 previous response).
+
+**Summary:** GD questions carry N answers (`qid:answerId[:explanationId]` xrefs, per-answer anchor rows), so
+both tasks own their parser, DV patcher and qid-join aligner and enter the pipeline at
+`RunFromAlignedGated`, behind a pre-align section-header gate and the identity gate (both halt; the task still
+succeeds). The v02 task parses and patches the v01 previous with the v01 code, lifts it into v02 records
+(`GdV01ToV02Lift`), and matches across years by XrefId only (reworded questions still match; no text
+finding). Parameters: v01 `configurationFullFilename`; v02 `currentConfigurationFullFilename` +
+`previousConfigurationFullFilename`. Catalogues: v01 16 ids (incl. text-diverged), v02 18 ids (text-diverged
+dropped; Rule 1 — M required when L is a configured trigger, per answer at `M{row}`; Rule 2 — triggers must be
+in L's template list, read from MaterialChangeRequired sections). Malformed keys in the v01 previous are
+addressed at Q. Covers column maps (v02 inserted M: provided-by O→P, xref Q→R), configs
+(`MaterialChangeExplanationTriggers`, `ValidateForValidation`), trial workflows, and the integration fixtures
+(v02 workbooks derived from the v01 writers by inserting column M).
 
 ---
 

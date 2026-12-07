@@ -1,0 +1,125 @@
+---
+name: gd-validation
+description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — v02 matches across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), configs gd-v01/gd-v02-validation-config.json (MaterialChangeExplanationTriggers), parameters (configurationFullFilename vs currentConfigurationFullFilename + previousConfigurationFullFilename), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
+---
+
+# GD — General Data validation (v01, and v02 with a v01 previous year)
+
+Both tasks validate a current-year General Data response against the empty auditor template
+(within-year) and the previous-year response (cross-year), emitting a `ValidationReport` JSON consumed
+by `FeedbackChecklistAssembler`. They run on the version-neutral `QuestionnaireValidation` core but own
+their parser, DV patcher and aligner, and enter the pipeline at **`RunFromAlignedGated`**.
+
+| | GD v01 | GD v02, previous v01 |
+|---|---|---|
+| TaskType | `GeneralDataValidation_v01` | `GeneralDataValidation_v02_prev_v01` |
+| Class | `Tasks/GeneralDataValidationV01Task` | `Tasks/GeneralDataValidationV02PrevV01Task` |
+| Workbooks | current, template, previous: v01 | current, template: **v02**; previous: **v01** |
+| Parameters | `configurationFullFilename` | `currentConfigurationFullFilename` (v02) + `previousConfigurationFullFilename` (v01) |
+| Structure gate | (gd,v01) ×3 | (gd,v02) ×2 + (gd,v01) for previous |
+| Cross-year match | qid + Ordinal text: Agree / SameXrefIdTextDiverged / Neither | **qid only**: Agree / Neither |
+| Catalogue | 16 ids | 18 ids |
+| Trial workflow | `workflows/gd-v01-validation-trial.json` | `workflows/gd-v02-prev-v01-validation-trial.json` |
+
+Inputs `currentResponse` / `emptyTemplate` / `previousResponse`; output `report`. `Succeeded:false`
+only for missing parameters/inputs/files, an invalid config, a schema asset error or an unexpected
+exception (e.g. a missing sheet). Findings — including Fatal and halts — are data; the task succeeds.
+Both versions are VCP-frozen once shipped (CLAUDE.md "Version contract permanence").
+
+## Sheet model and columns
+
+A GD **question has N answers**. The xref cell holds `qid[:answerId[:explanationId]]`; rows with the
+same qid form one question (rows need not be contiguous), rows with the same (qid, answerId) one answer.
+The **answer's first row is its anchor**: G/H/L/(M)/ProvidedBy are read there; I/J/K are read per row
+into `Explanations`. C/D are a running display block reset at each section header. Blank, >3-segment or
+blank-segment xrefs are **Malformed** (row skipped); the same full xref on two rows is **Duplicate**
+(both rows flagged).
+
+| Role | v01 | v02 |
+|---|---|---|
+| number / text / guidance / requested type | C / D / E / F | same |
+| previous answer / answer | G / H | same |
+| requested / previous / current explanation | I / J / K | same |
+| material change | L | L |
+| how-explanation (new) | — | **M** |
+| provided-by | O | **P** |
+| xref | Q | **R** |
+
+v02 inserted M, so every v01 column from M onward moved one to the right; **rows are unchanged**.
+Sections are structured config (`GdSectionSpec`: HeaderRow, FirstDataRow, LastDataRow, ExpectedName,
+MaterialChangeRequired). Production configs: `configs/gd-v01-validation-config.json`,
+`configs/gd-v02-validation-config.json` (5 sections; "Entities in scope/contact details" is the only one
+without the L requirement; v02 adds `MaterialChangeExplanationTriggers: ["Yes"]`).
+
+`GdV02Config.Validate()` is shared with GD inject and ignores the triggers; validation loads the config
+with `ValidateForValidation()` (= `Validate()` + triggers non-empty).
+
+## Pipeline (task body)
+
+1. Load config(s) (strict `ConfigLoader`). v02: the v01 config supplies only the previous file's
+   geometry; its SeverityOverrides are ignored (Warning message), severities and DeviationThreshold come
+   from the v02 config.
+2. `StructureGate.VerifyAll` per file. AssetError → `Succeeded:false`; Mismatch → Fatal
+   `structure.unexpected-worksheet-structure` prepended to the report (not in the catalogue).
+3. Parse each file with its own version's parser and layout.
+4. **Section-header gate** (`GdSectionHeaderGate.Verify`, list overload in v02): a declared header whose
+   column-D text ≠ ExpectedName in ANY workbook → Fatal `structure.section-header-mismatch` per mismatch,
+   report `Halted=true`, nothing else runs.
+5. DV patch per answer (H and L: DV fields, inline List values, H native value; range-ref / named-range
+   Lists resolved): `GdDvPatcher` (v01) / `GdV02DvPatcher` (v02). The v02 task patches the v01 previous
+   with the v01 patcher, then **lifts** it (`GdV01ToV02Lift`: lossless, HowExplanation = null).
+6. Align (`GdV01Aligner` / `GdV02Aligner`), then `RunFromAlignedGated`: the **identity gate**
+   (`structure.xrefid-empty-or-duplicated`, Fatal) halts on any malformed key in any workbook; otherwise
+   the extensions run in profile order.
+
+## Findings
+
+Common to both (ids from `GdV01Profile` / `GdV02Profile`; cells use the answer anchor row):
+
+| id | Default | Check | Cell |
+|---|---|---|---|
+| `structure.section-header-mismatch` (pre-align gate, halts) | Fatal | Structure | `D{headerRow}` |
+| `structure.xrefid-empty-or-duplicated` (identity gate, halts) | Fatal | Structure | xref column of that workbook (v02 task: R current/template, **Q previous** — `GdV02MalformedKeyCheck`) |
+| `input-cell.answer.missing` | Error | MissingResponse | `H`, all sections |
+| `input-cell.material-change.missing` | Error | MissingResponse | `L`, MaterialChangeRequired sections only |
+| `input-cell.answer.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `H` (native value used for numbers) |
+| `input-cell.material-change.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `L` |
+| `constraint.answer-dv.validation-rule-changed` / `constraint.material-change-dv.validation-rule-changed` | Error | FrozenConstraint | `H` / `L` (current vs template DV, answers paired by AnswerId) |
+| `cross-year.answer-deviation` | Warning | Deviation | `H` (template-joined + Agree only; WholeNumber/Decimal; previous ≠ 0; relative ≥ DeviationThreshold; native-first per side) |
+| `input-cell.explanation.incomplete` | Error | MissingResponse | `K{row}` (I present, K blank) |
+| `structure.question-removed` / `-added` / `-row-shifted` | Error | Structure | xref column |
+
+v01 only: `cross-year.same-xrefid-text-diverged` (Warning, Structure, xref column) — same qid, different wording;
+no deviation for that question.
+
+v02 only (mirrors RLQ-v02 Rules 1/2):
+
+| id | Default | Check | Cell |
+|---|---|---|---|
+| `input-cell.material-change-explanation.conditionally-required-missing` | Error | ConditionalRequirement | `M` — L (trimmed, Ordinal) in the triggers and M blank; per answer (`GdV02AnswerConditionalRequirementCell`) |
+| `config.material-change-explanation.trigger-not-in-dv-list` | Fatal | ConfigConsistency | `L` — a trigger missing from L's template list |
+| `config.material-change-explanation.dv-list-unresolvable` | Fatal | ConfigConsistency | `L` — template-aligned questions exist but no L list resolves in any of them within an L-required section (silent when nothing is template-aligned) |
+
+**Not reported (by design):** answer-level added/removed (BLG-0033: answer-grain structure findings, decision deferred); within-year text
+tampering (`TextMismatched` unused in GD); v02 cross-year wording changes (matching is by XrefId only).
+
+## Tests and trials
+
+- Unit: `tests/ItrqTool.Tasks.Tests/GeneralDataValidationV01/`, `…/GeneralDataValidationV02/`
+  (forks, lift, aligner, M rule, malformed-key check, profile catalogue = exact 18 ids, task tests).
+- Integration (exact-set, `GdV01Assert.Exactly`): `tests/ItrqTool.Integration.Tests/GdV01/` and
+  `…/GdV02PrevV01/`. **v02 fixtures are derived** from the v01 fixture writers by inserting a column
+  before M, re-stamping the v02 header and filling M where L = "Yes" (`GdV02PrevV01BaselineFactory`);
+  the previous file stays the v01 baseline. Remember the fixture trap: a current answer with L = "Yes"
+  needs M, or Rule 1 fires.
+- End-to-end: `GdV01EndToEndWorkflowTests`, `GdV02PrevV01EndToEndWorkflowTests` stage the trial
+  workbooks and synthetic configs (`gd-v01-validation-trial-config.json`;
+  `gd-v02-prev-v01-validation-trial-{current,previous}-config.json`) under the test `bin` — they are not
+  committed — and copy artifacts to `trial-output/`.
+
+## Adding versions
+
+An auditor column change inside a version's within-year inputs follows the `auditor-change-runbook`
+skill by analogy (GD uses per-answer forks of the core primitives, e.g. `GdV02AnswerRequiredInputCell`). A v02-previous variant (all three files v02) is a new task (`GeneralDataValidation_v02`); reuse
+`GdV02Profile.Build(config, config.XrefIdColumn)` and `GdV02Aligner`, and do not change
+`GeneralDataValidation_v02_prev_v01`'s contract.

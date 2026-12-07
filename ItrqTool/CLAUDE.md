@@ -294,7 +294,7 @@ Questionnaire **validation** tasks check a current-year response against the emp
 (within-year: structure, frozen values, frozen constraints, input validity) and the previous-year
 response (cross-year: question identity), emitting a `ValidationReport` consumed by
 `FeedbackChecklistAssembler`. They are documented in skills, loaded on demand:
-`.claude/skills/{clq-validation,clq-validation-v02,rlq-validation}/SKILL.md`.
+`.claude/skills/{clq-validation,clq-validation-v02,rlq-validation,gd-validation}/SKILL.md`.
 
 All validation stacks run on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core: a per-version
 record (`: IAlignmentIdentity`), a config, a `…Profile.Build` that composes declarative extension
@@ -303,19 +303,16 @@ thin task that calls into `ValidationPipeline`, whose entry points nest from ful
 `Run` (read + parse + DV-patch ×3) → `RunFromParsed` (IO-free; findings only) → `RunFromParsedGated`
 (`AlignmentEngine.Align`) → `RunFromAlignedGated` (catalogue/gate/baseline/extension chain). Single-row validators (e.g. CLQ) call `Run`; multi-row
 validators that supply their own bespoke parser (RLQ-v01/v02) call `RunFromParsedGated` directly
-(the identity-gate overload, `HaltOnMalformedKeys:true`) after their own read/parse/patch; GD-v01
+(the identity-gate overload, `HaltOnMalformedKeys:true`) after their own read/parse/patch; GD
 calls `RunFromAlignedGated` directly, owning its own alignment.
 - **`clq-validation` (v01)** — `ClqV01Profile`; column map D/E/F/H/I/J/**M**/**N**, no K stability column.
 - **`clq-validation-v02`** — `ClqV02Profile`; inserts answer-stability at **K** (provided-by → N, xref-id → O).
 - **RLQ-v01/v02** (`RiskLevelQuestionValidation_v01` / `_v02`) — `RlqV01Profile` / `RlqV02Profile`; bespoke
   multi-row parser (`RlqV0xQuestionParser`, equal-XrefId grouping, merged once-per-question cells); task calls
   **`RunFromParsedGated`** (identity gate, `HaltOnMalformedKeys:true`). See the `rlq-validation` skill.
-- **GD-v01** (`GeneralDataValidation_v01`, `GeneralDataValidationV01Task`) — mirrors the RLQ task shape
-  (own multi-row parser `GdV01QuestionParser`, own DV patcher `GdDvPatcher`) but owns its own aligner
-  (`GdV01Aligner`, a qid-join) and enters the pipeline at **`RunFromAlignedGated`**. A GD-local
-  section-header gate (`GdSectionHeaderGate`) runs pre-align; a mismatch halts the pipeline chain but
-  the task still `Succeeds` (a data finding, not a task failure). There is no `gd-validation` skill —
-  this entry is GD-v01's complete documented shape.
+- **GD** (`GeneralDataValidation_v01`; `GeneralDataValidation_v02_prev_v01` = v02 current/template with a
+  v01 previous lifted into v02 shape) — own parser, DV patcher and qid-join aligner, enters at
+  **`RunFromAlignedGated`**; a pre-align section-header gate halts (task still succeeds). See `gd-validation`.
 
 **Inject tasks** (previous-year response → current-year template; each version pair VCP-frozen):
 `ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
@@ -683,7 +680,7 @@ This codebase uses Claude Code's layered documentation model:
   judges the task relevant, or when a prompt names the skill explicitly to
   force-load it. Sheet-specific specs and infrequent task guides (publishing) live
   here. Current skills: `diff-task-conventions`, `clq-diff`, `rlq-diff`, `gd-diff`,
-  `cell-range-diff`, `clq-validation`, `clq-validation-v02`, `rlq-validation`,
+  `cell-range-diff`, `clq-validation`, `clq-validation-v02`, `rlq-validation`, `gd-validation`,
   `inject-tasks`, `auditor-change-runbook`, `presentation-conventions`, `deployment`.
 
 **Hard constraints never move to a skill.** Every non-negotiable rule, the
