@@ -402,4 +402,19 @@ public sealed class GdV02QuestionParserTests
         a.HowExplanation.Should().Be("how-text");
         a.Explanations.Should().HaveCount(2);
     }
+
+    [Fact]
+    public void Parse_AnswerNativeValue_IsNullAtParse()
+    {
+        // The native H value is stamped by the validation DV patcher, never by the parser.
+        var result = Parse(
+        [
+            Row(2, ("D", "Staff")),
+            Row(3, ("C", "9"), ("D", "Q text"), ("H", "42"), ("R", "G-ST-09:A-01")),
+        ]);
+
+        result.Questions.Should().ContainSingle()
+            .Which.Answers.Should().ContainSingle()
+            .Which.AnswerNativeValue.Should().BeNull();
+    }
 }

@@ -25,6 +25,8 @@ public sealed class GdV02ProductionConfigAssetTests
         var config = ConfigLoader.Load<GdV02Config>(json, c => c.Validate());
 
         config.Validate().Should().BeEmpty();
+        config.ValidateForValidation().Should().BeEmpty();
+        config.MaterialChangeExplanationTriggers.Should().Equal("Yes");
 
         // Column letters (v02: M added, O→P, Q→R)
         config.QuestionNumberColumn.Should().Be("C");

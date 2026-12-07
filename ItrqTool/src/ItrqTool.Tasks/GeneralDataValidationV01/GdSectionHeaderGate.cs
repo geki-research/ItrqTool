@@ -45,6 +45,28 @@ public static class GdSectionHeaderGate
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(template);
         ArgumentNullException.ThrowIfNull(previous);
+
+        return Verify(
+            current.SectionHeaderMismatches,
+            template.SectionHeaderMismatches,
+            previous.SectionHeaderMismatches,
+            severityOverrides);
+    }
+
+    /// <summary>
+    /// Same gate over the raw mismatch lists, so a composition whose three workbooks parse to
+    /// DIFFERENT result types (GD v02 current/template with a v01 previous) can share it. The
+    /// <see cref="GdV01ParseResult"/> overload delegates here; output and order are identical.
+    /// </summary>
+    public static IReadOnlyList<ValidationFinding> Verify(
+        IReadOnlyList<GdSectionHeaderMismatch> current,
+        IReadOnlyList<GdSectionHeaderMismatch> template,
+        IReadOnlyList<GdSectionHeaderMismatch> previous,
+        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(template);
+        ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(severityOverrides);
 
         var emitter = new FindingEmitter(severityOverrides, new FindingCatalogue([Descriptor]));
@@ -58,9 +80,9 @@ public static class GdSectionHeaderGate
 
     private static void EmitFor(
         List<ValidationFinding> findings, FindingEmitter emitter,
-        GdV01ParseResult parsed, ValidationWorkbook workbook)
+        IReadOnlyList<GdSectionHeaderMismatch> mismatches, ValidationWorkbook workbook)
     {
-        foreach (var m in parsed.SectionHeaderMismatches)
+        foreach (var m in mismatches)
         {
             var cell = $"{m.NameColumn}{m.HeaderRow}";
             var actual = m.ActualName is null ? "blank" : $"'{m.ActualName}'";

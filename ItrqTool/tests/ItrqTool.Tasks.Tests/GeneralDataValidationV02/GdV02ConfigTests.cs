@@ -1,6 +1,7 @@
 using FluentAssertions;
 using ItrqTool.Tasks.GeneralDataValidationV01;
 using ItrqTool.Tasks.GeneralDataValidationV02;
+using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using Xunit;
 
 namespace ItrqTool.Tasks.Tests.GeneralDataValidationV02;
@@ -23,7 +24,8 @@ public sealed class GdV02ConfigTests
         string xrefId = "R",
         string sheetName = "General Data",
         IReadOnlyList<GdSectionSpec>? sections = null,
-        double deviationThreshold = 0.25)
+        double deviationThreshold = 0.25,
+        IReadOnlyList<string>? triggers = null)
         => new()
         {
             QuestionNumberColumn = questionNumber,
@@ -42,6 +44,7 @@ public sealed class GdV02ConfigTests
             SheetName = sheetName,
             Sections = sections ?? [new GdSectionSpec(3, 4, 9, "G-CO", false)],
             DeviationThreshold = deviationThreshold,
+            MaterialChangeExplanationTriggers = triggers ?? ["Yes"],
         };
 
     [Fact]
@@ -155,5 +158,64 @@ public sealed class GdV02ConfigTests
         var errors = MakeConfig(howExplanation: "").Validate();
         errors.Should().ContainSingle()
             .Which.Should().Be("HowExplanationColumn must not be empty.");
+    }
+
+    [Fact]
+    public void ValidateForValidation_ValidConfigWithTriggers_ReturnsNoErrors()
+    {
+        MakeConfig().ValidateForValidation().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ValidateForValidation_EmptyTriggers_ReturnsError()
+    {
+        var errors = MakeConfig(triggers: []).ValidateForValidation();
+        errors.Should().ContainSingle()
+            .Which.Should().Be("MaterialChangeExplanationTriggers must not be empty.");
+    }
+
+    [Fact]
+    public void ValidateForValidation_NullTriggers_ReturnsErrorInsteadOfThrowing()
+    {
+        // An explicit JSON null deserializes to a null list; it must fail validation, not throw.
+        var config = new GdV02Config
+        {
+            QuestionNumberColumn = "C", TextColumn = "D", GuidanceColumn = "E", RequestedTypeColumn = "F",
+            PreviousAnswerColumn = "G", AnswerColumn = "H", RequestedExplanationColumn = "I",
+            PreviousExplanationColumn = "J", CurrentExplanationColumn = "K", MaterialChangeColumn = "L",
+            HowExplanationColumn = "M", ProvidedByColumn = "P", XrefIdColumn = "R", SheetName = "General Data",
+            Sections = [new GdSectionSpec(3, 4, 9, "G-CO", false)],
+            MaterialChangeExplanationTriggers = null!,
+        };
+        config.ValidateForValidation().Should().ContainSingle()
+            .Which.Should().Be("MaterialChangeExplanationTriggers must not be empty.");
+    }
+
+    [Fact]
+    public void Load_JsonWithoutTriggersKey_PassesValidate_InjectContractUnchanged()
+    {
+        // The pre-C1 shape of gd-v02-validation-config.json, as GD inject loads it.
+        const string json = """
+            {
+              "QuestionNumberColumn": "C", "TextColumn": "D", "GuidanceColumn": "E", "RequestedTypeColumn": "F",
+              "PreviousAnswerColumn": "G", "AnswerColumn": "H", "RequestedExplanationColumn": "I",
+              "PreviousExplanationColumn": "J", "CurrentExplanationColumn": "K", "MaterialChangeColumn": "L",
+              "HowExplanationColumn": "M", "ProvidedByColumn": "P", "XrefIdColumn": "R",
+              "SheetName": "General Data",
+              "Sections": [ { "HeaderRow": 3, "FirstDataRow": 4, "LastDataRow": 9, "ExpectedName": "G-CO", "MaterialChangeRequired": false } ],
+              "DeviationThreshold": 0.25, "SeverityOverrides": {}
+            }
+            """;
+
+        var config = ConfigLoader.Load<GdV02Config>(json, c => c.Validate());
+
+        config.MaterialChangeExplanationTriggers.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Validate_EmptyTriggers_IsAllowed_InjectContractUnchanged()
+    {
+        // GD inject loads this config through Validate(); the triggers are a validation-only rule.
+        MakeConfig(triggers: []).Validate().Should().BeEmpty();
     }
 }

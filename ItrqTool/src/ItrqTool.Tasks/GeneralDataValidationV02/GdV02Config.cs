@@ -35,6 +35,22 @@ public sealed class GdV02Config
     public IReadOnlyDictionary<string, FindingEvaluation> SeverityOverrides { get; init; }
         = new Dictionary<string, FindingEvaluation>();
 
+    // The MaterialChange (L) values that make HowExplanation (M) conditionally required (mirrors
+    // RlqV02Config). Read only by v02 validation, which requires it non-empty via
+    // ValidateForValidation(); GD inject loads this same config through Validate(), which does not
+    // look at it, so the inject's contract is unchanged.
+    public IReadOnlyList<string> MaterialChangeExplanationTriggers { get; init; } = [];
+
+    // Validate() plus the rules only v02 validation needs. Empty triggers are invalid: an
+    // auditor-supplied validation config must always declare at least one trigger value.
+    public IReadOnlyList<string> ValidateForValidation()
+    {
+        var errors = new List<string>(Validate());
+        if (MaterialChangeExplanationTriggers is not { Count: > 0 })   // a JSON null counts as empty
+            errors.Add("MaterialChangeExplanationTriggers must not be empty.");
+        return errors;
+    }
+
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();

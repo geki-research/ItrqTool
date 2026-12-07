@@ -51,5 +51,6 @@
     }
   ],
   "DeviationThreshold": 0.25,
+  "MaterialChangeExplanationTriggers": ["Yes"],
   "SeverityOverrides": {}
 }
