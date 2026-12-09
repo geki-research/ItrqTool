@@ -581,8 +581,8 @@ Per-sheet diff-task test specifics are documented in the relevant sheet skill
 (`.claude/skills/{clq-diff,rlq-diff,gd-diff}/`).
 
 **Current test counts (baseline — the always-on verification anchor):**
-Architecture 14, Domain 13, Application 57, Tasks 1590, Infrastructure 178, Integration 283
-— **2135 total**.
+Architecture 14, Domain 13, Application 57, Tasks 1590, Infrastructure 178, Integration 298
+— **2150 total**.
 
 ### Integration tests (`ItrqTool.Integration.Tests`)
 The workflow-level tests build the real object graph via `CompositionRoot.AddItrqToolServices`.
