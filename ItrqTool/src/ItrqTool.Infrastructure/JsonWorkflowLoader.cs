@@ -85,9 +85,27 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
         return new WorkflowLoadResult(workflows, failures);
     }
 
-    private static WorkflowDefinition ParseFile(string filePath)
+    public string? Check(string text, string filePath)
     {
-        var json = File.ReadAllText(filePath);
+        ArgumentNullException.ThrowIfNull(text);
+        try
+        {
+            var definition = ParseText(text, filePath);
+            _ = new WorkflowGraph(definition);
+            ValidateResolvedPathLength(definition, _workflowDataRoot);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    private static WorkflowDefinition ParseFile(string filePath)
+        => ParseText(File.ReadAllText(filePath), filePath);
+
+    private static WorkflowDefinition ParseText(string json, string filePath)
+    {
         var dto = JsonSerializer.Deserialize<WorkflowDto>(json, JsonOptions)
             ?? throw new ArgumentException("JSON deserialized to null.");
 
@@ -146,7 +164,10 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
         }
 
         var effectiveGroup = dto.Group ?? DeriveGroup(dto.HierarchicalPath);
-        return new WorkflowDefinition(dto.HierarchicalPath, dto.Name, effectiveGroup, nodes);
+        return new WorkflowDefinition(dto.HierarchicalPath, dto.Name, effectiveGroup, nodes)
+        {
+            SourceFilePath = filePath
+        };
     }
 
     // Windows-illegal filename characters (superset of the original '/','\','.' check).

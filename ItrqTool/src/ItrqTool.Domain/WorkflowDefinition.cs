@@ -10,4 +10,7 @@ public record WorkflowDefinition(
     public IReadOnlyList<string> IdentitySegments => [.. HierarchicalPath.Split(':'), Name];
 
     public string IdentityKey => string.Join('/', IdentitySegments);
+
+    /// <summary>The file the loader read this definition from; null for a definition built in code.</summary>
+    public string? SourceFilePath { get; init; }
 }
