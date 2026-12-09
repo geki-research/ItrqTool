@@ -122,6 +122,9 @@ previous answers are paired by `AnswerId` inside the matched question; an unpair
 left untouched. Per pair: previous answer → previous-answer column (typed, guarded against the
 current-answer column's DV at the answer anchor row), current-explanations → previous-explanation column (position-aligned), provided-by
 (once at the answer anchor row). Letters come from the `gd-v0x-validation-config.json` files.
+These two files and `schemas/gd-v0x.structure.json` are **legacy, read by GD inject only**: GD validation
+moved to the single structure files `configs/gd-v0x.json` (see `gd-validation`); GD inject keeps the legacy
+pair until it migrates — do not delete or edit them.
 
 **CLQ v02→v01** (`ClqInjectMapper`): always the **reference** writes into the v01 template — previous
 answer → F, a merged explanation → G (`ExplanationStrengthsPrefix` + strengths and

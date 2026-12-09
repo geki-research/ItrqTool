@@ -6,8 +6,10 @@ using Xunit;
 using ItrqTool.Domain;
 using ItrqTool.Domain.Validation;
 using ItrqTool.Infrastructure;
+using ItrqTool.Integration.Tests.GdV01;
 using ItrqTool.Tasks;
 using ItrqTool.Tasks.Validation;
+using ItrqTool.Tasks.WorksheetStructure;
 
 namespace ItrqTool.Integration.Tests.WorksheetStructure;
 
@@ -39,43 +41,10 @@ public sealed class GdWrongVersionTests
         wb.SaveAs(path);
     }
 
-    private static GdV01MinimalConfig MakeMinimalConfig(string configPath)
-    {
-        // Minimal config with a single section — just enough for the task to parse without errors.
-        // The StructureGate fires BEFORE parse, so section content does not matter for this test.
-        var json = """
-            {
-              "QuestionNumberColumn": "C",
-              "TextColumn": "D",
-              "GuidanceColumn": "E",
-              "RequestedTypeColumn": "F",
-              "PreviousAnswerColumn": "G",
-              "AnswerColumn": "H",
-              "RequestedExplanationColumn": "I",
-              "PreviousExplanationColumn": "J",
-              "CurrentExplanationColumn": "K",
-              "MaterialChangeColumn": "L",
-              "ProvidedByColumn": "O",
-              "XrefIdColumn": "Q",
-              "SheetName": "General Data",
-              "Sections": [
-                {
-                  "HeaderRow": 3,
-                  "FirstDataRow": 4,
-                  "LastDataRow": 9,
-                  "ExpectedName": "Section A",
-                  "MaterialChangeRequired": false
-                }
-              ],
-              "DeviationThreshold": 0.25,
-              "SeverityOverrides": {}
-            }
-            """;
-        File.WriteAllText(configPath, json);
-        return new GdV01MinimalConfig(configPath);
-    }
-
-    private sealed record GdV01MinimalConfig(string Path);
+    // The GD v01 structure file (production columns + headers, synthetic sections). The StructureGate
+    // fires BEFORE parse, so section content does not matter for this test.
+    private static void WriteStructureFile(string structurePath) =>
+        File.WriteAllText(structurePath, GdStructureTestJson.WithSyntheticSections("v01"));
 
     [Fact]
     public async Task GdV01Task_CurrentWithBlankHeaders_ExactlyOneStructureFatal_TaskSucceeds()
@@ -87,7 +56,7 @@ public sealed class GdWrongVersionTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "gd-v01.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             // current: blank header row → Mismatch on all non-blank schema columns
@@ -95,13 +64,13 @@ public sealed class GdWrongVersionTests
             // template + previous: correct schema headers → Match
             WriteMinimalGdWorkbook(templatePath, stampHeader: true);
             WriteMinimalGdWorkbook(previousPath, stampHeader: true);
-            MakeMinimalConfig(configPath);
+            WriteStructureFile(structurePath);
 
             var reader = new ClosedXmlExcelStructureReader(
                 NullLogger<ClosedXmlExcelStructureReader>.Instance);
             var task = new GeneralDataValidationV01Task(
                 reader,
-                StructureGateTestSupport.Mediator(reader),
+                [new SchemaVerificationStrategyV1()],
                 NullLogger<GeneralDataValidationV01Task>.Instance);
 
             var ctx = new TaskExecutionContext(
@@ -118,7 +87,8 @@ public sealed class GdWrongVersionTests
             {
                 Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["configurationFullFilename"] = configPath,
+                    ["structureFullFilename"] = structurePath,
+                    ["deviationThreshold"]    = "0.25",
                 }
             };
 

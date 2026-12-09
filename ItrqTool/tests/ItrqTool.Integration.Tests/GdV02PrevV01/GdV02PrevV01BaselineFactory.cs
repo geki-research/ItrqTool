@@ -59,35 +59,14 @@ public static class GdV02PrevV01BaselineFactory
     /// <summary>The v01 config of the previous response (= the GD v01 fixtures' config).</summary>
     public static GdV01Config PreviousConfig() => GdV01WorkbookWriter.Config();
 
-    /// <summary>Synthetic v02 config JSON matching <see cref="Config()"/> (for task-based tests).</summary>
-    public const string SyntheticCurrentConfigJson = """
-        {
-          "QuestionNumberColumn": "C",
-          "TextColumn": "D",
-          "GuidanceColumn": "E",
-          "RequestedTypeColumn": "F",
-          "PreviousAnswerColumn": "G",
-          "AnswerColumn": "H",
-          "RequestedExplanationColumn": "I",
-          "PreviousExplanationColumn": "J",
-          "CurrentExplanationColumn": "K",
-          "MaterialChangeColumn": "L",
-          "HowExplanationColumn": "M",
-          "ProvidedByColumn": "P",
-          "XrefIdColumn": "R",
-          "SheetName": "General Data",
-          "Sections": [
-            { "HeaderRow": 3,  "FirstDataRow": 4,  "LastDataRow": 9,  "ExpectedName": "G-CO", "MaterialChangeRequired": false },
-            { "HeaderRow": 10, "FirstDataRow": 11, "LastDataRow": 43, "ExpectedName": "G-ST", "MaterialChangeRequired": true }
-          ],
-          "DeviationThreshold": 0.25,
-          "MaterialChangeExplanationTriggers": ["Yes"],
-          "SeverityOverrides": {}
-        }
-        """;
+    /// <summary>
+    /// Synthetic GD v02 structure file matching <see cref="Config()"/>'s columns and sections (for
+    /// task-based tests). The task settings (deviationThreshold "0.25", triggers "Yes") are node parameters.
+    /// </summary>
+    public static string SyntheticCurrentStructureJson => GdStructureTestJson.WithSyntheticSections("v02");
 
-    /// <summary>Synthetic v01 config JSON for the previous response (= the GD v01 trial config).</summary>
-    public const string SyntheticPreviousConfigJson = GdV01BaselineFactory.SyntheticConfigJson;
+    /// <summary>Synthetic GD v01 structure file for the previous response (= the GD v01 trial structure).</summary>
+    public static string SyntheticPreviousStructureJson => GdV01BaselineFactory.SyntheticStructureJson;
 
     // ── v02 current / template writers (derived from the v01 writers) ───────────────────────────
 

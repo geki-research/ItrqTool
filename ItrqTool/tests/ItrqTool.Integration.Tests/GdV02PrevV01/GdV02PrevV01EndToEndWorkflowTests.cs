@@ -59,11 +59,11 @@ public sealed class GdV02PrevV01EndToEndWorkflowTests
         var configsOut = Path.Combine(AppContext.BaseDirectory, "configs");
         Directory.CreateDirectory(configsOut);
         await File.WriteAllTextAsync(
-            Path.Combine(configsOut, "gd-v02-prev-v01-validation-trial-current-config.json"),
-            GdV02PrevV01BaselineFactory.SyntheticCurrentConfigJson);
+            Path.Combine(configsOut, "gd-v02-validation-trial-structure.json"),
+            GdV02PrevV01BaselineFactory.SyntheticCurrentStructureJson);
         await File.WriteAllTextAsync(
-            Path.Combine(configsOut, "gd-v02-prev-v01-validation-trial-previous-config.json"),
-            GdV02PrevV01BaselineFactory.SyntheticPreviousConfigJson);
+            Path.Combine(configsOut, "gd-v01-validation-trial-structure.json"),
+            GdV02PrevV01BaselineFactory.SyntheticPreviousStructureJson);
         File.Copy(
             Path.Combine(solutionRoot.FullName, "configs", "feedback-checklist-assembler-config.json"),
             Path.Combine(configsOut, "feedback-checklist-assembler-config.json"), overwrite: true);

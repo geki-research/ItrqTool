@@ -1,6 +1,6 @@
 ---
 name: gd-validation
-description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — v02 matches across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), configs gd-v01/gd-v02-validation-config.json (MaterialChangeExplanationTriggers), parameters (configurationFullFilename vs currentConfigurationFullFilename + previousConfigurationFullFilename), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
+description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — v02 matches across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — GdValidationParameters), file parameters (structureFullFilename vs currentStructureFullFilename + previousStructureFullFilename), the in-memory structure gate (InMemoryWorksheetStructureMediator), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
 ---
 
 # GD — General Data validation (v01, and v02 with a v01 previous year)
@@ -15,14 +15,15 @@ their parser, DV patcher and aligner, and enter the pipeline at **`RunFromAligne
 | TaskType | `GeneralDataValidation_v01` | `GeneralDataValidation_v02_prev_v01` |
 | Class | `Tasks/GeneralDataValidationV01Task` | `Tasks/GeneralDataValidationV02PrevV01Task` |
 | Workbooks | current, template, previous: v01 | current, template: **v02**; previous: **v01** |
-| Parameters | `configurationFullFilename` | `currentConfigurationFullFilename` (v02) + `previousConfigurationFullFilename` (v01) |
+| Structure file(s) | `structureFullFilename` → `configs/gd-v01.json` | `currentStructureFullFilename` → `configs/gd-v02.json` + `previousStructureFullFilename` → `configs/gd-v01.json` |
+| Task settings (node parameters) | `deviationThreshold`, `severityOverrides` | `deviationThreshold`, `materialChangeExplanationTriggers`, `severityOverrides` |
 | Structure gate | (gd,v01) ×3 | (gd,v02) ×2 + (gd,v01) for previous |
 | Cross-year match | qid + Ordinal text: Agree / SameXrefIdTextDiverged / Neither | **qid only**: Agree / Neither |
 | Catalogue | 16 ids | 18 ids |
 | Trial workflow | `workflows/gd-v01-validation-trial.json` | `workflows/gd-v02-prev-v01-validation-trial.json` |
 
 Inputs `currentResponse` / `emptyTemplate` / `previousResponse`; output `report`. `Succeeded:false`
-only for missing parameters/inputs/files, an invalid config, a schema asset error or an unexpected
+only for missing/invalid parameters, missing inputs/files, an invalid structure file, a schema asset error or an unexpected
 exception (e.g. a missing sheet). Findings — including Fatal and halts — are data; the task succeeds.
 Both versions are VCP-frozen once shipped (CLAUDE.md "Version contract permanence").
 
@@ -46,20 +47,48 @@ blank-segment xrefs are **Malformed** (row skipped); the same full xref on two r
 | xref | Q | **R** |
 
 v02 inserted M, so every v01 column from M onward moved one to the right; **rows are unchanged**.
-Sections are structured config (`GdSectionSpec`: HeaderRow, FirstDataRow, LastDataRow, ExpectedName,
-MaterialChangeRequired). Production configs: `configs/gd-v01-validation-config.json`,
-`configs/gd-v02-validation-config.json` (5 sections; "Entities in scope/contact details" is the only one
-without the L requirement; v02 adds `MaterialChangeExplanationTriggers: ["Yes"]`).
+## Structure file and task settings
 
-`GdV02Config.Validate()` is shared with GD inject and ignores the triggers; validation loads the config
-with `ValidateForValidation()` (= `Validate()` + triggers non-empty).
+**Structure lives in one file per GD version; task settings live on the workflow node.**
+
+`configs/gd-v01.json` / `configs/gd-v02.json` (`GeneralData/GdStructure`, loaded strictly by
+`GdStructureLoader.Load(json, expectedVersion)`) state every worksheet fact once — nothing else:
+
+```json
+{ "questionnaire": "gd", "version": "v02", "formatVersion": 1,
+  "sheetName": "General Data", "headerRow": 2,
+  "columns": { "answer": { "column": "H", "header": "↓ Answers ↓" }, "xrefId": { "column": "R", "header": "Erste Group Internal ID" }, … },
+  "sections": [ { "headerRow": 10, "firstDataRow": 11, "lastDataRow": 43, "expectedName": "Staff", "materialChangeRequired": true }, … ] }
+```
+
+- Roles: questionNumber, text, guidance, requestedType, previousAnswer, answer, requestedExplanation,
+  previousExplanation, currentExplanation, materialChange, **howExplanation (v02 only — rejected in v01)**,
+  providedBy, xrefId. Each carries `column` + `header` (the row-2 text the structure gate expects; `""` for a
+  blank cell) and optional `acceptedVariants`. Unknown roles/properties are rejected.
+- `questionnaire` must be `gd` and `version` the version the task expects (exact), `formatVersion` 1.
+- Sections are `GdSectionSpec` (5 in production; "Entities in scope/contact details" is the only one
+  without the L requirement). Section and sheet rules are the ones `GdV01Config`/`GdV02Config.Validate()`
+  always applied.
+- The file maps to the unchanged runtime types: `ToV01Config` / `ToV02Config` (+ task settings) and
+  `ToWorksheetSchema()` (columns ordered by column index). `GdStructureLegacyParityTests` pin that the
+  production files equal the legacy config + schema pair, string for string.
+
+Task settings (`GeneralData/GdValidationParameters`), all strings on the node's `parameters`:
+`deviationThreshold` (required; invariant decimal, finite, ≥ 0), `materialChangeExplanationTriggers`
+(v02 only and required there; `;`-separated, e.g. `"Yes"`), `severityOverrides` (optional;
+`"id=Severity;id=Severity"`, Severity = `FindingEvaluation` name). All problems are reported in one
+`Invalid task parameter(s): …` error; unknown override ids still fail inside the pipeline.
+
+**Legacy:** `configs/gd-v0x-validation-config.json` and `schemas/gd-v0x.structure.json` are no longer read
+by GD validation; GD inject still reads them (see `inject-tasks`) until it migrates.
 
 ## Pipeline (task body)
 
-1. Load config(s) (strict `ConfigLoader`). v02: the v01 config supplies only the previous file's
-   geometry; its SeverityOverrides are ignored (Warning message), severities and DeviationThreshold come
-   from the v02 config.
-2. `StructureGate.VerifyAll` per file. AssetError → `Succeeded:false`; Mismatch → Fatal
+1. Read the task settings, then load the structure file(s). v02: the v01 file supplies only the
+   previous file's geometry (its config gets threshold 0 and no overrides); the settings govern the findings.
+2. `StructureGate.VerifyAll` per file through an `InMemoryWorksheetStructureMediator` holding the
+   schemas built from the structure files (no `schemas/` file is read; same strategy and finding text as
+   the schema-file mediator). AssetError → `Succeeded:false`; Mismatch → Fatal
    `structure.unexpected-worksheet-structure` prepended to the report (not in the catalogue).
 3. Parse each file with its own version's parser and layout.
 4. **Section-header gate** (`GdSectionHeaderGate.Verify`, list overload in v02): a declared header whose
@@ -106,16 +135,19 @@ tampering (`TextMismatched` unused in GD); v02 cross-year wording changes (match
 ## Tests and trials
 
 - Unit: `tests/ItrqTool.Tasks.Tests/GeneralDataValidationV01/`, `…/GeneralDataValidationV02/`
-  (forks, lift, aligner, M rule, malformed-key check, profile catalogue = exact 18 ids, task tests).
+  (forks, lift, aligner, M rule, malformed-key check, profile catalogue = exact 18 ids, task tests for both
+  tasks) and `…/GeneralData/` (structure loader + mapping, task settings, legacy parity).
+- Gate parity (integration): `WorksheetStructure/GdStructureGateParityTests` — the structure-file gate and
+  the legacy schema-file gate give identical results on real workbooks.
 - Integration (exact-set, `GdV01Assert.Exactly`): `tests/ItrqTool.Integration.Tests/GdV01/` and
   `…/GdV02PrevV01/`. **v02 fixtures are derived** from the v01 fixture writers by inserting a column
   before M, re-stamping the v02 header and filling M where L = "Yes" (`GdV02PrevV01BaselineFactory`);
   the previous file stays the v01 baseline. Remember the fixture trap: a current answer with L = "Yes"
   needs M, or Rule 1 fires.
 - End-to-end: `GdV01EndToEndWorkflowTests`, `GdV02PrevV01EndToEndWorkflowTests` stage the trial
-  workbooks and synthetic configs (`gd-v01-validation-trial-config.json`;
-  `gd-v02-prev-v01-validation-trial-{current,previous}-config.json`) under the test `bin` — they are not
-  committed — and copy artifacts to `trial-output/`.
+  workbooks and synthetic structure files (`gd-v01-validation-trial-structure.json`,
+  `gd-v02-validation-trial-structure.json` = the production files with the 2 fixture sections, built by
+  `GdStructureTestJson`) under the test `bin` — they are not committed — and copy artifacts to `trial-output/`.
 
 ## Adding versions
 

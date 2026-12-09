@@ -12,8 +12,10 @@
     "inputs":{"currentResponse":"load-current-response.output","emptyTemplate":"load-empty-template.output",
               "previousResponse":"load-previous-response.output"},
     "outputs":{"report":"gd-v02-prev-v01-validation-report.json"},
-    "parameters":{"currentConfigurationFullFilename":"configs/gd-v02-prev-v01-validation-trial-current-config.json",
-                  "previousConfigurationFullFilename":"configs/gd-v02-prev-v01-validation-trial-previous-config.json"} },
+    "parameters":{"currentStructureFullFilename":"configs/gd-v02-validation-trial-structure.json",
+                  "previousStructureFullFilename":"configs/gd-v01-validation-trial-structure.json",
+                  "deviationThreshold":"0.25",
+                  "materialChangeExplanationTriggers":"Yes"} },
   { "id":"assemble","type":"FeedbackChecklistAssembler","inputs":{"findings01":"validate.report"},
     "outputs":{"checklist":"gd-v02-prev-v01-feedback-checklist.xlsx"},
     "parameters":{"configurationFullFilename":"configs/feedback-checklist-assembler-config.json"} }

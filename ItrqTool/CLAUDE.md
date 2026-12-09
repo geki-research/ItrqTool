@@ -323,7 +323,7 @@ calls `RunFromAlignedGated` directly, owning its own alignment.
 
 Every questionnaire validation and inject task first proves each input worksheet IS the expected
 version: `StructureGate.VerifyAll` → `IWorksheetStructureMediator` compares header cells against the
-shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`). Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
+shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD validation uses the headers of its structure file `configs/gd-vNN.json` instead. Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
 `structure.unexpected-worksheet-structure` finding per workbook (validation: prepended to the report,
 task still succeeds; inject: emitted as Errors, task fails, nothing written); **AssetError** (schema
 missing/unparseable/unsupported `schemaFormatVersion`) → `Succeeded:false`. A new shipped version

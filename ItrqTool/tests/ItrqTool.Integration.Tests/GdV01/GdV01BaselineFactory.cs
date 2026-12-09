@@ -38,34 +38,11 @@ public static class GdV01BaselineFactory
     private const int Q2A02Row = 12;
 
     /// <summary>
-    /// The synthetic config JSON string matching <see cref="Config()"/>. Write to a configs
-    /// directory at test runtime when a task-based test requires a config file on disk.
-    /// Property names match <c>GdV01Config</c> init properties (ConfigLoader is case-insensitive).
-    /// Sections match <c>GdV01WorkbookWriter.Config().Sections</c> exactly.
+    /// The synthetic GD v01 structure file matching <see cref="Config()"/>'s columns and sections.
+    /// Write it to a configs directory at test runtime when a task-based test needs a structure file
+    /// on disk; the task settings (deviationThreshold "0.25", no overrides) are node parameters.
     /// </summary>
-    public const string SyntheticConfigJson = """
-        {
-          "QuestionNumberColumn": "C",
-          "TextColumn": "D",
-          "GuidanceColumn": "E",
-          "RequestedTypeColumn": "F",
-          "PreviousAnswerColumn": "G",
-          "AnswerColumn": "H",
-          "RequestedExplanationColumn": "I",
-          "PreviousExplanationColumn": "J",
-          "CurrentExplanationColumn": "K",
-          "MaterialChangeColumn": "L",
-          "ProvidedByColumn": "O",
-          "XrefIdColumn": "Q",
-          "SheetName": "General Data",
-          "Sections": [
-            { "HeaderRow": 3,  "FirstDataRow": 4,  "LastDataRow": 9,  "ExpectedName": "G-CO", "MaterialChangeRequired": false },
-            { "HeaderRow": 10, "FirstDataRow": 11, "LastDataRow": 43, "ExpectedName": "G-ST", "MaterialChangeRequired": true }
-          ],
-          "DeviationThreshold": 0.25,
-          "SeverityOverrides": {}
-        }
-        """;
+    public static string SyntheticStructureJson => GdStructureTestJson.WithSyntheticSections("v01");
 
     /// <summary>The <see cref="GdV01Config"/> matching the workbooks this factory produces.</summary>
     public static GdV01Config Config() => GdV01WorkbookWriter.Config();

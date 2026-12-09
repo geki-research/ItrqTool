@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -263,12 +263,16 @@ both tasks own their parser, DV patcher and qid-join aligner and enter the pipel
 `RunFromAlignedGated`, behind a pre-align section-header gate and the identity gate (both halt; the task still
 succeeds). The v02 task parses and patches the v01 previous with the v01 code, lifts it into v02 records
 (`GdV01ToV02Lift`), and matches across years by XrefId only (reworded questions still match; no text
-finding). Parameters: v01 `configurationFullFilename`; v02 `currentConfigurationFullFilename` +
-`previousConfigurationFullFilename`. Catalogues: v01 16 ids (incl. text-diverged), v02 18 ids (text-diverged
+finding). Each GD version is described by ONE structure file (`configs/gd-v01.json`, `configs/gd-v02.json`:
+sheet, header row, role → column letter + expected header, sections; structure only), which also feeds the
+structure gate in memory; task settings (`deviationThreshold`, `materialChangeExplanationTriggers`,
+`severityOverrides`) are node parameters. Parameters: v01 `structureFullFilename`; v02
+`currentStructureFullFilename` + `previousStructureFullFilename`. The legacy `gd-v0x-validation-config.json` +
+`schemas/gd-v0x.structure.json` remain for GD inject only. Catalogues: v01 16 ids (incl. text-diverged), v02 18 ids (text-diverged
 dropped; Rule 1 — M required when L is a configured trigger, per answer at `M{row}`; Rule 2 — triggers must be
 in L's template list, read from MaterialChangeRequired sections). Malformed keys in the v01 previous are
-addressed at Q. Covers column maps (v02 inserted M: provided-by O→P, xref Q→R), configs
-(`MaterialChangeExplanationTriggers`, `ValidateForValidation`), trial workflows, and the integration fixtures
+addressed at Q. Covers column maps (v02 inserted M: provided-by O→P, xref Q→R), the structure
+file and task settings, trial workflows, and the integration fixtures
 (v02 workbooks derived from the v01 writers by inserting column M).
 
 ---
