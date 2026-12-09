@@ -28,7 +28,10 @@ namespace ItrqTool.Tasks;
 /// e.g. <c>configs/gd-v01.json</c>; absolute, or relative to the application directory
 /// (AppContext.BaseDirectory)), which supplies the sheet, columns, sections AND the row-2 headers the
 /// structure gate checks; plus the task settings <c>deviationThreshold</c> (required) and
-/// <c>severityOverrides</c> (optional) — see <see cref="GdValidationParameters"/>.
+/// <c>severityOverrides</c> (optional) — see <see cref="GdValidationParameters"/>. Optional
+/// <c>allowedEmptyAnswersFullFilename</c>: a <see cref="GdAllowedEmptyAnswers"/> file (mirroring the
+/// structure file's questionnaire/version) listing answers whose H and L cells may be blank; every
+/// listed answer must exist in the empty template, or the task fails.
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>.
 /// Output: <c>report</c>.
 /// Succeeded semantics: false only on missing/invalid parameters, unreadable/missing files or an
@@ -77,6 +80,11 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
+            // Optional: answers the current response may leave empty (GdAllowedEmptyAnswers).
+            var allowedEmptyPath = TryGetParam(ctx, "allowedEmptyAnswersFullFilename", out var allowedEmptyRaw)
+                ? ConfigPathResolver.Resolve(allowedEmptyRaw)
+                : null;
+
             if (!TryGetInput(ctx, "currentResponse", out var currentPath, messages) ||
                 !TryGetInput(ctx, "emptyTemplate", out var templatePath, messages) ||
                 !TryGetInput(ctx, "previousResponse", out var previousPath, messages))
@@ -88,6 +96,8 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
 
             var missing = new List<string>();
             if (!File.Exists(structurePath)) missing.Add($"structureFullFilename: {structurePath}");
+            if (allowedEmptyPath is not null && !File.Exists(allowedEmptyPath))
+                missing.Add($"allowedEmptyAnswersFullFilename: {allowedEmptyPath}");
             if (!File.Exists(currentPath))   missing.Add($"currentResponse: {currentPath}");
             if (!File.Exists(templatePath))  missing.Add($"emptyTemplate: {templatePath}");
             if (!File.Exists(previousPath))  missing.Add($"previousResponse: {previousPath}");
@@ -115,9 +125,25 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             }
             var config = structure.ToV01Config(settings!.DeviationThreshold, settings.SeverityOverrides);
 
+            GdAllowedEmptyAnswers? allowedEmpty = null;
+            if (allowedEmptyPath is not null)
+            {
+                try
+                {
+                    var allowedEmptyJson = await File.ReadAllTextAsync(allowedEmptyPath, ct);
+                    allowedEmpty = GdAllowedEmptyAnswers.Load(allowedEmptyJson, structure.SchemaRef);
+                }
+                catch (ConfigException ex)
+                {
+                    messages.Add(new(MessageSeverity.Error,
+                        $"Allowed-empty answers file error ({allowedEmptyPath}): {ex.Message}", DateTimeOffset.Now));
+                    return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+                }
+            }
+
             ct.ThrowIfCancellationRequested();
 
-            var profile = GdV01Profile.Build(config);
+            var profile = GdV01Profile.Build(config, allowedEmpty?.Keys);
 
             // The structure gate checks the headers stated in the structure file itself.
             var mediator = new InMemoryWorksheetStructureMediator(
@@ -162,6 +188,22 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             }
             else
             {
+                // Every listed allowed-empty answer must exist in the empty template, so a typo cannot
+                // silently stop protecting an answer. Skipped when the template cannot be trusted (it
+                // failed the structure gate or has malformed keys): that run already reports a Fatal.
+                if (allowedEmpty is not null && gate.StructureFindings.Count == 0 && tmp.Malformed.Count == 0)
+                {
+                    var unknown = allowedEmpty.NotIn(tmp.Questions.SelectMany(q =>
+                        q.Answers.Select(a => GdAllowedEmptyAnswers.AnswerKey(q.XrefId, a.AnswerId))));
+                    if (unknown.Count > 0)
+                    {
+                        messages.Add(new(MessageSeverity.Error,
+                            $"Allowed-empty answers file error ({allowedEmptyPath}): not in the empty template: " +
+                            $"{string.Join(", ", unknown)}.", DateTimeOffset.Now));
+                        return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+                    }
+                }
+
                 // Patch DV fields, then align, then run the gated pipeline.
                 var patchedCurrentQs  = GdDvPatcher.Patch(_structureReader, currentPath,  config.SheetName, config, cur.Questions);
                 var patchedTemplateQs = GdDvPatcher.Patch(_structureReader, templatePath, config.SheetName, config, tmp.Questions);

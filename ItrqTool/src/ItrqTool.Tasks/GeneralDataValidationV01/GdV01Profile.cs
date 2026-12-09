@@ -15,7 +15,7 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 /// </summary>
 public static class GdV01Profile
 {
-    public static ValidationPipelineProfile<GdV01Question> Build(GdV01Config config)
+    public static ValidationPipelineProfile<GdV01Question> Build(GdV01Config config, IReadOnlySet<string>? allowedEmptyAnswers = null)
     {
         var gateCheck = new MalformedKeyCheck<GdV01Question>(config.XrefIdColumn);
 
@@ -55,13 +55,15 @@ public static class GdV01Profile
                     providedBySelector: a => a.ProvidedBy,
                     role:               "answer",
                     column:             config.AnswerColumn,
-                    sectionGate:        GdPerAnswerEmit.AllSections),
+                    sectionGate:        GdPerAnswerEmit.AllSections,
+                    allowedEmptyAnswers: allowedEmptyAnswers),
                 new GdAnswerRequiredInputCell(
                     valueSelector:      a => a.MaterialChange,
                     providedBySelector: a => a.ProvidedBy,
                     role:               "material-change",
                     column:             config.MaterialChangeColumn,
-                    sectionGate:        GdPerAnswerEmit.SectionsIn(materialChangeSections)),
+                    sectionGate:        GdPerAnswerEmit.SectionsIn(materialChangeSections),
+                    allowedEmptyAnswers: allowedEmptyAnswers),
 
                 // ── DV conformance (current value vs current DV, per answer) ───────────
                 new GdAnswerConformanceCell(

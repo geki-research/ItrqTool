@@ -32,7 +32,10 @@ namespace ItrqTool.Tasks;
 /// <see cref="GdStructure"/>); both are absolute, or relative to the application directory
 /// (AppContext.BaseDirectory). Task settings: <c>deviationThreshold</c> and
 /// <c>materialChangeExplanationTriggers</c> (required) and <c>severityOverrides</c> (optional) — see
-/// <see cref="GdValidationParameters"/>.
+/// <see cref="GdValidationParameters"/>. Optional <c>allowedEmptyAnswersFullFilename</c>: a
+/// <see cref="GdAllowedEmptyAnswers"/> file mirroring the CURRENT structure file's questionnaire/version
+/// (it affects current-response checks only), listing answers whose H and L cells may be blank; every
+/// listed answer must exist in the empty template, or the task fails.
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>. Output: <c>report</c>.
 /// Succeeded semantics: false only on missing/invalid parameters, missing inputs/files, an invalid
 /// structure file, a schema asset error, or an unexpected exception. A finding is data, not a failure.
@@ -86,6 +89,11 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
+            // Optional: answers the current response may leave empty (GdAllowedEmptyAnswers).
+            var allowedEmptyPath = TryGetParam(ctx, "allowedEmptyAnswersFullFilename", out var allowedEmptyRaw)
+                ? ConfigPathResolver.Resolve(allowedEmptyRaw)
+                : null;
+
             if (!TryGetInput(ctx, "currentResponse", out var currentPath, messages) ||
                 !TryGetInput(ctx, "emptyTemplate", out var templatePath, messages) ||
                 !TryGetInput(ctx, "previousResponse", out var previousPath, messages))
@@ -98,6 +106,8 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
             var missing = new List<string>();
             if (!File.Exists(currentStructurePath))  missing.Add($"currentStructureFullFilename: {currentStructurePath}");
             if (!File.Exists(previousStructurePath)) missing.Add($"previousStructureFullFilename: {previousStructurePath}");
+            if (allowedEmptyPath is not null && !File.Exists(allowedEmptyPath))
+                missing.Add($"allowedEmptyAnswersFullFilename: {allowedEmptyPath}");
             if (!File.Exists(currentPath))        missing.Add($"currentResponse: {currentPath}");
             if (!File.Exists(templatePath))       missing.Add($"emptyTemplate: {templatePath}");
             if (!File.Exists(previousPath))       missing.Add($"previousResponse: {previousPath}");
@@ -144,9 +154,26 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
             var previousConfig = previousStructure.ToV01Config(
                 0, new Dictionary<string, FindingEvaluation>());
 
+            // The list affects the current response only, so it must mirror the CURRENT structure file.
+            GdAllowedEmptyAnswers? allowedEmpty = null;
+            if (allowedEmptyPath is not null)
+            {
+                try
+                {
+                    var allowedEmptyJson = await File.ReadAllTextAsync(allowedEmptyPath, ct);
+                    allowedEmpty = GdAllowedEmptyAnswers.Load(allowedEmptyJson, structure.SchemaRef);
+                }
+                catch (ConfigException ex)
+                {
+                    messages.Add(new(MessageSeverity.Error,
+                        $"Allowed-empty answers file error ({allowedEmptyPath}): {ex.Message}", DateTimeOffset.Now));
+                    return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+                }
+            }
+
             ct.ThrowIfCancellationRequested();
 
-            var profile        = GdV02Profile.Build(config, previousConfig.XrefIdColumn);
+            var profile        = GdV02Profile.Build(config, previousConfig.XrefIdColumn, allowedEmpty?.Keys);
             // The v01 profile is built only for its Layout, so the previous file's sections are laid out
             // exactly as GD v01 validation lays them out.
             var previousLayout = GdV01Profile.Build(previousConfig).Layout;
@@ -196,6 +223,22 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
             }
             else
             {
+                // Every listed allowed-empty answer must exist in the empty template, so a typo cannot
+                // silently stop protecting an answer. Skipped when the template cannot be trusted (a
+                // structure-gate mismatch or malformed keys): that run already reports a Fatal.
+                if (allowedEmpty is not null && gate.StructureFindings.Count == 0 && tmp.Malformed.Count == 0)
+                {
+                    var unknown = allowedEmpty.NotIn(tmp.Questions.SelectMany(q =>
+                        q.Answers.Select(a => GdAllowedEmptyAnswers.AnswerKey(q.XrefId, a.AnswerId))));
+                    if (unknown.Count > 0)
+                    {
+                        messages.Add(new(MessageSeverity.Error,
+                            $"Allowed-empty answers file error ({allowedEmptyPath}): not in the empty template: " +
+                            $"{string.Join(", ", unknown)}.", DateTimeOffset.Now));
+                        return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+                    }
+                }
+
                 var patchedCurrent = cur with
                 {
                     Questions = GdV02DvPatcher.Patch(_structureReader, currentPath, config.SheetName, config, cur.Questions)

@@ -21,7 +21,7 @@ namespace ItrqTool.Tasks.GeneralDataValidationV02;
 /// </summary>
 public static class GdV02Profile
 {
-    public static ValidationPipelineProfile<GdV02Question> Build(GdV02Config config, string previousXrefIdColumn)
+    public static ValidationPipelineProfile<GdV02Question> Build(GdV02Config config, string previousXrefIdColumn, IReadOnlySet<string>? allowedEmptyAnswers = null)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentException.ThrowIfNullOrWhiteSpace(previousXrefIdColumn);
@@ -59,13 +59,15 @@ public static class GdV02Profile
                     providedBySelector: a => a.ProvidedBy,
                     role:               "answer",
                     column:             config.AnswerColumn,
-                    sectionGate:        GdV02PerAnswerEmit.AllSections),
+                    sectionGate:        GdV02PerAnswerEmit.AllSections,
+                    allowedEmptyAnswers: allowedEmptyAnswers),
                 new GdV02AnswerRequiredInputCell(
                     valueSelector:      a => a.MaterialChange,
                     providedBySelector: a => a.ProvidedBy,
                     role:               "material-change",
                     column:             config.MaterialChangeColumn,
-                    sectionGate:        GdV02PerAnswerEmit.SectionsIn(materialChangeSections)),
+                    sectionGate:        GdV02PerAnswerEmit.SectionsIn(materialChangeSections),
+                    allowedEmptyAnswers: allowedEmptyAnswers),
 
                 // ── DV conformance (current value vs current DV, per answer) ───────────
                 new GdV02AnswerConformanceCell(

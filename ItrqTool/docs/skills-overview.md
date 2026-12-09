@@ -267,7 +267,8 @@ finding). Each GD version is described by ONE structure file (`configs/gd-v01.js
 sheet, header row, role → column letter + expected header, sections; structure only), which also feeds the
 structure gate in memory; task settings (`deviationThreshold`, `materialChangeExplanationTriggers`,
 `severityOverrides`) are node parameters. Parameters: v01 `structureFullFilename`; v02
-`currentStructureFullFilename` + `previousStructureFullFilename`. The legacy `gd-v0x-validation-config.json` +
+`currentStructureFullFilename` + `previousStructureFullFilename`; optional `allowedEmptyAnswersFullFilename` lists answers whose H/L may be
+blank (their missing-input findings are suppressed; listed IDs must exist in the template). The legacy `gd-v0x-validation-config.json` +
 `schemas/gd-v0x.structure.json` remain for GD inject only. Catalogues: v01 16 ids (incl. text-diverged), v02 18 ids (text-diverged
 dropped; Rule 1 — M required when L is a configured trigger, per answer at `M{row}`; Rule 2 — triggers must be
 in L's template list, read from MaterialChangeRequired sections). Malformed keys in the v01 previous are

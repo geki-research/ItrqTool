@@ -56,11 +56,11 @@ public sealed class GeneralDataValidationV02PrevV01TaskTests
 
     // One section (G-ST) with one single-answer question. The v02 files key the xref in R and
     // provided-by in P; the v01 previous file keys them in Q and O.
-    private static IReadOnlyList<ExcelRowStructure> Rows(bool v01, string answer = "5") =>
+    private static IReadOnlyList<ExcelRowStructure> Rows(bool v01, string answer = "5", string header = "G-ST") =>
     [
         new ExcelRowStructure(3, new Dictionary<string, ExcelCellStructure>
         {
-            ["D"] = new("G-ST", null, null, null),
+            ["D"] = new(header, null, null, null),
         }),
         new ExcelRowStructure(4, new Dictionary<string, ExcelCellStructure>
         {
@@ -94,11 +94,11 @@ public sealed class GeneralDataValidationV02PrevV01TaskTests
         return inputs;
     }
 
-    private static IExcelStructureReader Reader(Inputs i, string currentAnswer = "5")
+    private static IExcelStructureReader Reader(Inputs i, string currentAnswer = "5", string templateHeader = "G-ST")
     {
         var reader = Substitute.For<IExcelStructureReader>();
         reader.ReadRows(i.Current,  "General Data").Returns(Rows(v01: false, currentAnswer));
-        reader.ReadRows(i.Template, "General Data").Returns(Rows(v01: false));
+        reader.ReadRows(i.Template, "General Data").Returns(Rows(v01: false, header: templateHeader));
         reader.ReadRows(i.Previous, "General Data").Returns(Rows(v01: true));
         reader.ReadCells(Arg.Any<string>(), "General Data", Arg.Any<IReadOnlyList<string>>()).Returns(DvCells());
         return reader;
@@ -345,5 +345,107 @@ public sealed class GeneralDataValidationV02PrevV01TaskTests
         var act = async () => await MakeTask(Reader(i)).ExecuteAsync(Ctx(dir, i, out _), cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
+    });
+
+    // ── allowed-empty answers (optional allowedEmptyAnswersFullFilename) ─────────────────────────
+
+    private static string AllowedEmptyJson(string version, params string[] answers) =>
+        "{\"questionnaire\":\"gd\",\"version\":\"" + version + "\",\"allowedEmptyAnswers\":[" +
+        string.Join(",", answers.Select(a => "{\"answer\":\"" + a + "\"}")) + "]}";
+
+    private static Dictionary<string, string> SettingsWithList(string listPath) => new()
+    {
+        ["deviationThreshold"] = "0.25",
+        ["materialChangeExplanationTriggers"] = "Yes",
+        ["allowedEmptyAnswersFullFilename"] = listPath,
+    };
+
+    private static async Task<(TaskResult Result, string ReportPath)> RunWithList(
+        string dir, Inputs i, string listJson, IExcelStructureReader reader,
+        IEnumerable<ISchemaVerificationStrategy>? strategies = null)
+    {
+        var listPath = Path.Combine(dir, "allowed-empty.json");
+        await File.WriteAllTextAsync(listPath, listJson);
+        var result = await MakeTask(reader, strategies)
+            .ExecuteAsync(Ctx(dir, i, out var reportPath, settings: SettingsWithList(listPath)), CancellationToken.None);
+        return (result, reportPath);
+    }
+
+    [Fact]
+    public Task ExecuteAsync_ListedAnswerLeftEmpty_IsNotReported() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+
+        var (result, reportPath) = await RunWithList(dir, i, AllowedEmptyJson("v02", "G-ST-01:A-01"),
+            Reader(i, currentAnswer: ""));
+
+        result.Succeeded.Should().BeTrue();
+        var report = ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
+        report.Findings.Should().BeEmpty("the only blank answer is on the allowed-empty list");
+    });
+
+    [Fact]
+    public Task ExecuteAsync_AllowedEmptyListFileMissing_FailsNamingIt() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+
+        var result = await MakeTask(Substitute.For<IExcelStructureReader>()).ExecuteAsync(
+            Ctx(dir, i, out _, settings: SettingsWithList(Path.Combine(dir, "nope.json"))), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .StartWith("File(s) not found: ").And.Contain("allowedEmptyAnswersFullFilename");
+    });
+
+    [Fact]
+    public Task ExecuteAsync_AllowedEmptyListForThePreviousVersion_FailsAsFileError() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+
+        var (result, _) = await RunWithList(dir, i, AllowedEmptyJson("v01", "G-ST-01:A-01"), Reader(i));
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .StartWith("Allowed-empty answers file error (")
+            .And.Contain("version must be 'v02' to match the structure file (found 'v01').");
+    });
+
+    [Fact]
+    public Task ExecuteAsync_ListedAnswerNotInTemplate_FailsNamingIt() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+
+        var (result, _) = await RunWithList(dir, i,
+            AllowedEmptyJson("v02", "G-ST-01:A-01", "G-ST-99:A-01", "G-ST-01"), Reader(i));
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error).Which.Text.Should()
+            .EndWith("not in the empty template: G-ST-99:A-01, G-ST-01.");
+    });
+
+    [Fact]
+    public Task ExecuteAsync_UnknownListedAnswer_IsNotCheckedWhenTheSectionHeaderGateHalts() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+
+        var (result, reportPath) = await RunWithList(dir, i, AllowedEmptyJson("v02", "G-ST-99:A-01"),
+            Reader(i, templateHeader: "Renamed"));
+
+        result.Succeeded.Should().BeTrue("the run halts on the header mismatch before the list is compared");
+        var report = ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
+        report.Halted.Should().BeTrue();
+    });
+
+    [Fact]
+    public Task ExecuteAsync_UnknownListedAnswer_IsNotCheckedWhenTheStructureGateMismatches() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+        var mismatch = new ValidationFinding(ValidationCheck.Structure, FindingEvaluation.Fatal, "R2",
+            null, null, null, null, "structure.unexpected-worksheet-structure: test");
+
+        var (result, _) = await RunWithList(dir, i, AllowedEmptyJson("v02", "G-ST-99:A-01"), Reader(i),
+            [new CapturingStrategy(WorksheetStructureResult.Mismatch([mismatch]))]);
+
+        result.Succeeded.Should().BeTrue("the template failed the structure gate, so the list is not compared");
     });
 }

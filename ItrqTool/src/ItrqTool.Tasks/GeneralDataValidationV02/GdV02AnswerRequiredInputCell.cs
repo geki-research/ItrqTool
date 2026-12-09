@@ -1,4 +1,5 @@
 using ItrqTool.Domain.Validation;
+using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
@@ -18,6 +19,7 @@ public sealed class GdV02AnswerRequiredInputCell : IExtensionCheck<GdV02Question
     private readonly string _column;
     private readonly string _missingId;
     private readonly Func<GdV02Question, bool> _sectionGate;
+    private readonly IReadOnlySet<string>? _allowedEmptyAnswers;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
 
     public GdV02AnswerRequiredInputCell(
@@ -26,7 +28,8 @@ public sealed class GdV02AnswerRequiredInputCell : IExtensionCheck<GdV02Question
         string role,
         string column,
         Func<GdV02Question, bool> sectionGate,
-        FindingEvaluation missingDefault = FindingEvaluation.Error)
+        FindingEvaluation missingDefault = FindingEvaluation.Error,
+        IReadOnlySet<string>? allowedEmptyAnswers = null)
     {
         _value      = valueSelector      ?? throw new ArgumentNullException(nameof(valueSelector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
@@ -35,6 +38,9 @@ public sealed class GdV02AnswerRequiredInputCell : IExtensionCheck<GdV02Question
         _column      = column;
         _sectionGate = sectionGate ?? throw new ArgumentNullException(nameof(sectionGate));
         _missingId   = $"input-cell.{role}.missing";
+        // Answers the allowed-empty list names (GdAllowedEmptyAnswers keys) may leave this cell blank;
+        // null = none (the shipped behaviour).
+        _allowedEmptyAnswers = allowedEmptyAnswers;
         _descriptors = new[]
         {
             new FindingDescriptor(_missingId, missingDefault, ValidationCheck.MissingResponse,
@@ -61,7 +67,8 @@ public sealed class GdV02AnswerRequiredInputCell : IExtensionCheck<GdV02Question
 
             foreach (var answer in cur.Answers)
             {
-                if (string.IsNullOrWhiteSpace(_value(answer)))
+                if (string.IsNullOrWhiteSpace(_value(answer))
+                    && !(_allowedEmptyAnswers?.Contains(GdAllowedEmptyAnswers.AnswerKey(cur.XrefId, answer.AnswerId)) ?? false))
                 {
                     var cell = GdV02PerAnswerEmit.CellAddress(_column, answer);
                     findings.Add(emitter.Emit(_missingId,

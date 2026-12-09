@@ -37,14 +37,14 @@ public sealed class GeneralDataValidationV01TaskTests
     }
     """;
 
-    private static IReadOnlyList<ExcelRowStructure> Rows() =>
+    private static IReadOnlyList<ExcelRowStructure> Rows(string answer = "5") =>
     [
         new ExcelRowStructure(3, new Dictionary<string, ExcelCellStructure> { ["D"] = new("G-ST", null, null, null) }),
         new ExcelRowStructure(4, new Dictionary<string, ExcelCellStructure>
         {
             ["C"] = new("1", null, null, null),
             ["D"] = new("Headcount?", null, null, null),
-            ["H"] = new("5", null, null, null),
+            ["H"] = new(answer, null, null, null),
             ["L"] = new("No", null, null, null),
             ["O"] = new("Unit-A", null, null, null),
             ["Q"] = new("G-ST-01:A-01", null, null, null),
@@ -64,10 +64,12 @@ public sealed class GeneralDataValidationV01TaskTests
         return inputs;
     }
 
-    private static IExcelStructureReader Reader()
+    private static IExcelStructureReader Reader(string? currentPath = null, string currentAnswer = "5")
     {
         var reader = Substitute.For<IExcelStructureReader>();
         reader.ReadRows(Arg.Any<string>(), "General Data").Returns(Rows());
+        if (currentPath is not null)
+            reader.ReadRows(currentPath, "General Data").Returns(Rows(currentAnswer));
         reader.ReadCells(Arg.Any<string>(), "General Data", Arg.Any<IReadOnlyList<string>>())
             .Returns(new Dictionary<string, ExcelCellStructure>
             {
@@ -228,5 +230,64 @@ public sealed class GeneralDataValidationV01TaskTests
         var act = async () => await MakeTask(Reader()).ExecuteAsync(Ctx(dir, i, out _), cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
+    });
+
+    // ── allowed-empty answers (optional allowedEmptyAnswersFullFilename) ─────────────────────────
+
+    private static async Task<(TaskResult Result, string ReportPath)> RunWithList(
+        string dir, Inputs i, string listJson, IExcelStructureReader reader)
+    {
+        var listPath = Path.Combine(dir, "allowed-empty.json");
+        await File.WriteAllTextAsync(listPath, listJson);
+        var settings = new Dictionary<string, string>
+        {
+            ["deviationThreshold"] = "0.25",
+            ["allowedEmptyAnswersFullFilename"] = listPath,
+        };
+        var result = await MakeTask(reader)
+            .ExecuteAsync(Ctx(dir, i, out var reportPath, settings: settings), CancellationToken.None);
+        return (result, reportPath);
+    }
+
+    [Fact]
+    public Task ExecuteAsync_ListedAnswerLeftEmpty_IsNotReported() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+
+        var (result, reportPath) = await RunWithList(dir, i,
+            """{ "questionnaire": "gd", "version": "v01", "allowedEmptyAnswers": [ { "answer": "G-ST-01:A-01" } ] }""",
+            Reader(i.Current, currentAnswer: ""));
+
+        result.Succeeded.Should().BeTrue();
+        var report = ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
+        report.Findings.Should().BeEmpty("the only blank answer is on the allowed-empty list");
+    });
+
+    [Fact]
+    public Task ExecuteAsync_UnlistedAnswerLeftEmpty_IsStillReported() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+
+        var (result, reportPath) = await RunWithList(dir, i,
+            """{ "questionnaire": "gd", "version": "v01", "allowedEmptyAnswers": [] }""",
+            Reader(i.Current, currentAnswer: ""));
+
+        result.Succeeded.Should().BeTrue();
+        var report = ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
+        report.Findings.Should().ContainSingle(f => f.CellAddresses == "H4" && f.Check == ValidationCheck.MissingResponse);
+    });
+
+    [Fact]
+    public Task ExecuteAsync_ListedAnswerNotInTemplate_FailsNamingIt() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+
+        var (result, _) = await RunWithList(dir, i,
+            """{ "questionnaire": "gd", "version": "v01", "allowedEmptyAnswers": [ { "answer": "G-XX-01" } ] }""",
+            Reader());
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error).Which.Text.Should()
+            .StartWith("Allowed-empty answers file error (").And.EndWith("not in the empty template: G-XX-01.");
     });
 }
