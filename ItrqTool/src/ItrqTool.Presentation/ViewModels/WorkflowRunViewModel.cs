@@ -4,8 +4,10 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ItrqTool.Application;
+using ItrqTool.Application.Editing;
 using ItrqTool.Domain;
 using ItrqTool.Presentation.Logging;
+using ItrqTool.Presentation.Services;
 using ItrqTool.Presentation.UIModels;
 using Microsoft.Extensions.Logging;
 
@@ -15,6 +17,7 @@ public partial class WorkflowRunViewModel : ObservableObject
 {
     private readonly WorkflowSessionFactory _sessionFactory;
     private readonly IUiLogSink _logSink;
+    private readonly IFileDialogService? _dialogs;
 
     private WorkflowSession? _session;
     private WorkflowDefinition? _definition;
@@ -54,7 +57,24 @@ public partial class WorkflowRunViewModel : ObservableObject
         SelectedTaskDisplayName = node.Id;
         SelectedTaskParameters.Clear();
         foreach (var kv in node.Parameters.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
-            SelectedTaskParameters.Add(new TaskParameterItem(kv.Key, kv.Value));
+            SelectedTaskParameters.Add(MakeParameterItem(kv.Key, kv.Value));
+    }
+
+    // The value resolved like the tasks resolve a configuration path (relative → application folder); Open folder
+    // shows an existing file (selected in its folder) or an existing folder in Explorer.
+    private static TaskParameterItem MakeParameterItem(string key, string value)
+    {
+        var full = PathReference.TryGetFullPath(value, AppContext.BaseDirectory);
+        var isFile = full is not null && File.Exists(full);
+        var isFolder = full is not null && !isFile && Directory.Exists(full);
+        return new TaskParameterItem(key, value)
+        {
+            FolderTarget = isFile || isFolder ? full! : string.Empty,
+            CanOpenFolder = isFile || isFolder,
+            OpenFolderToolTip = isFile ? $"Open the folder of {Path.GetFileName(full)}"
+                : isFolder ? $"Open {full}"
+                : full is null ? "Not a path" : $"Not found: {full}",
+        };
     }
 
     public IUiLogSink LogSink => _logSink;
@@ -62,10 +82,21 @@ public partial class WorkflowRunViewModel : ObservableObject
 
     public event Action? BackRequested;
 
-    public WorkflowRunViewModel(WorkflowSessionFactory sessionFactory, IUiLogSink logSink)
+    public WorkflowRunViewModel(
+        WorkflowSessionFactory sessionFactory,
+        IUiLogSink logSink,
+        IFileDialogService? dialogs = null)
     {
         _sessionFactory = sessionFactory;
         _logSink = logSink;
+        _dialogs = dialogs;
+    }
+
+    [RelayCommand]
+    private void OpenParameterFolder(TaskParameterItem? item)
+    {
+        if (_dialogs is null || item is null || !item.CanOpenFolder) return;
+        _dialogs.RevealInExplorer(item.FolderTarget);
     }
 
     public void InitializeFor(WorkflowDefinition definition)
@@ -165,6 +196,8 @@ public partial class WorkflowRunViewModel : ObservableObject
         };
 
         AppendResultToLog(result);
+        // Re-select so the parameter rows are rebuilt (a folder created by the step becomes available).
+        SelectedTask = null;
         SelectedTask = Tasks[runningIndex];
 
         SyncFromSession();

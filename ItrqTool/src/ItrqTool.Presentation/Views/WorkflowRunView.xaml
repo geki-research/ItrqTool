@@ -96,6 +96,18 @@
                                                 DisplayMemberBinding="{Binding Key}"/>
                                 <GridViewColumn Header="Value" Width="400"
                                                 DisplayMemberBinding="{Binding Value}"/>
+                                <GridViewColumn Header="Folder" Width="100">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Open folder" Padding="8,0"
+                                                    IsEnabled="{Binding CanOpenFolder}"
+                                                    ToolTip="{Binding OpenFolderToolTip}"
+                                                    ToolTipService.ShowOnDisabled="True"
+                                                    Command="{Binding DataContext.OpenParameterFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
                             </GridView>
                         </ListView.View>
                     </ListView>

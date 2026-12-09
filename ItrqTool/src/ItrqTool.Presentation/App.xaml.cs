@@ -2,6 +2,8 @@ using System.IO;
 using System.Windows;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using ItrqTool.Presentation.Services;
 using ItrqTool.Presentation.Views;
 using Serilog;
 
@@ -35,6 +37,7 @@ public partial class App : System.Windows.Application
                 ? @"%USERPROFILE%\Documents\ItrqTool\logs"
                 : configuredLogs);
 
+        string? logFolder = null;
         try
         {
             Directory.CreateDirectory(logsDirectory);
@@ -50,6 +53,7 @@ public partial class App : System.Windows.Application
                         "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}",
                     flushToDiskInterval: TimeSpan.FromSeconds(1))
                 .CreateLogger();
+            logFolder = logsDirectory;
         }
         catch
         {
@@ -61,7 +65,25 @@ public partial class App : System.Windows.Application
 
         _services = services.BuildServiceProvider();
 
+        // Unexpected errors are logged and shown, and the application keeps running.
+        var errors = new UnexpectedErrorHandler(
+            _services.GetRequiredService<ILoggerFactory>().CreateLogger("ItrqTool.UnexpectedError"),
+            (title, message) => _services.GetRequiredService<IFileDialogService>().ShowMessage(title, message),
+            logFolder);
+        errors.Attach(Dispatcher);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex) errors.LogOnly(ex, "background thread");
+            Log.CloseAndFlush();
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            errors.LogOnly(args.Exception, "unobserved task");
+            args.SetObserved();
+        };
+
         var mainWindow = _services.GetRequiredService<MainWindow>();
+        MainWindow = mainWindow;
         mainWindow.Show();
     }
 

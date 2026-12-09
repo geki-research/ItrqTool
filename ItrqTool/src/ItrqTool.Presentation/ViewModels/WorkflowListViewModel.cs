@@ -68,10 +68,12 @@ public partial class WorkflowListViewModel : ObservableObject
         ShowFailureDetails = false;
     }
 
+    // The parameter is the tree's SelectedItem, which can also be a group node (WPF selects the first node when the list
+    // is reloaded), so it is typed object: a typed command would throw on a group node and end the application.
     [RelayCommand(CanExecute = nameof(CanSelect))]
-    private void SelectCurrent(WorkflowListItem? item)
+    private void SelectCurrent(object? item)
     {
-        var target = item ?? SelectedWorkflow;
+        var target = item as WorkflowListItem ?? SelectedWorkflow;
         if (target is null) return;
         if (_definitionsByIdentity.TryGetValue(target.IdentityKey, out var def))
             WorkflowSelected?.Invoke(def);

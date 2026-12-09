@@ -6,6 +6,7 @@ using ItrqTool.Domain.Reporting;
 using ItrqTool.Infrastructure;
 using ItrqTool.Infrastructure.Reporting;
 using ItrqTool.Presentation.Logging;
+using ItrqTool.Presentation.Services;
 using ItrqTool.Presentation.ViewModels;
 using ItrqTool.Presentation.Views;
 using ItrqTool.Tasks;
@@ -26,6 +27,8 @@ public static class CompositionRoot
             builder.SetMinimumLevel(LogLevel.Information);
             builder.AddSerilog(Log.Logger, dispose: false);
         });
+
+        services.AddSingleton<IFileDialogService, FileDialogService>();
 
         services.AddSingleton<IUiLogSink>(_ =>
             new UiLogSink(System.Windows.Application.Current?.Dispatcher));
