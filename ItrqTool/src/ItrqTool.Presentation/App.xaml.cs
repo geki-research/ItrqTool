@@ -17,6 +17,9 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        // The editor window has no owner; the application ends with the main window (MainWindow asks about unsaved tabs).
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
+
         var config = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)

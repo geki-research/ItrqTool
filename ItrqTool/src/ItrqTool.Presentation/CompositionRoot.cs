@@ -30,6 +30,17 @@ public static class CompositionRoot
 
         services.AddSingleton<IFileDialogService, FileDialogService>();
 
+        // JSON editor: one non-modal window (created on first use), one view model per window instance.
+        services.AddSingleton<IEditableTextFileStore, TextFileStore>();
+        services.AddTransient(sp => new JsonEditorViewModel(
+            sp.GetRequiredService<IEditableTextFileStore>(),
+            sp.GetRequiredService<IWorkflowLoader>(),
+            sp.GetRequiredService<IFileDialogService>(),
+            AppContext.BaseDirectory,
+            () => new DispatcherCheckScheduler()));
+        services.AddSingleton<Func<JsonEditorViewModel>>(sp => () => sp.GetRequiredService<JsonEditorViewModel>());
+        services.AddSingleton<IJsonEditorService, JsonEditorWindowService>();
+
         services.AddSingleton<IUiLogSink>(_ =>
             new UiLogSink(System.Windows.Application.Current?.Dispatcher));
         services.AddSingleton<ILoggerProvider>(sp =>
