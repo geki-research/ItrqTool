@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -22,6 +22,7 @@ Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-v
 | inject-tasks | `inject-tasks/` | The five inject tasks (CLQ v02→v01, RLQ v01→v02, RLQ-ED v01→v02, GD v01→v02, CellRangeInject) |
 | auditor-change-runbook | `auditor-change-runbook/` | Runbook for an auditor-mandated questionnaire change (add/remove/move a within-year input column) on a core validator |
 | presentation-conventions | `presentation-conventions/` | WPF/MVVM Presentation-layer reference (view models, UI-model records, shell/navigation, composition root) |
+| json-editor | `json-editor/` | In-app JSON editor for workflow and config files (syntax-only config check), its entry points and helpers |
 
 ---
 
@@ -339,7 +340,27 @@ Covers `RunButtonLabel`/`CanRun`/`BackCommand`/`OpenWorkingFolderCommand` behavi
 the single source of truth for the production object graph, the **event-based shell/navigation**
 pattern (`ShellViewModel.CurrentViewModel` + `MainWindow` DataTemplates; `WorkflowSelected`/
 `BackRequested` events; no messenger/navigation service), and **`WorkflowListViewModel`** load-failure
-banner behaviour (`Failures`, `ShowFailureDetails`, `ToggleFailureDetailsCommand`).
+banner behaviour (`Failures`, `ShowFailureDetails`, `ToggleFailureDetailsCommand`). Also the Parameters-tab Edit /
+Open folder buttons, the group-node-safe `SelectCurrentCommand`, `IFileDialogService` and the `UnexpectedErrorHandler`.
+
+---
+
+## json-editor
+
+**Scope:** The in-app JSON editor of the fat client, ported from LegacyAssessmentTool. Load when working on
+the editor window or tabs, its entry points in the workflow list and run view, the `Application/Editing`
+helpers, `TextFileStore`, or `IWorkflowLoader.Check`.
+
+**Summary:** One non-modal window with one tab per file (plain `TextBox` per tab, kept alive across tab
+switches). The live check runs strict JSON syntax, then the workflow loader's own per-file check for workflow
+files, then a duplicate-property check for every file; configuration files get **no task-aware validation**
+(the sibling's `IConfigurationFileCheck` was deliberately not ported). Save keeps BOM and newline style,
+writes atomically and asks before overwriting a file changed on disk; Save as, Revert, Insert file/folder path,
+Open referenced file (F12, paths resolved like `ConfigPathResolver`) and Go to problem. Entry points: workflow
+list (Edit workflow file, Edit per load failure, reload and reselect after a save), run view (Edit workflow
+file, saved-file banner, Parameters-tab Edit). Documents the layer map, lifetime/shutdown, the Debug-build
+caveat (the app edits the `bin/` copies), the tests and fakes, and what a future task-aware config check needs
+(keyed by TaskType + parameter, with the known gaps).
 
 ---
 

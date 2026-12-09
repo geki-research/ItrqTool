@@ -252,11 +252,12 @@ the file. Index of type family → location:
 
 | Type family | Source file(s) |
 |---|---|
-| Workflow graph: `WorkflowDefinition`, `TaskNode`, `TaskOutputRef` | `WorkflowDefinition.cs`, `TaskNode.cs`, `TaskOutputRef.cs` |
-| Workflow loading: `IWorkflowLoader`, `WorkflowLoadResult`, `WorkflowLoadFailure` | `IWorkflowLoader.cs`, `WorkflowLoadResult.cs`, `WorkflowLoadFailure.cs` |
+| Workflow graph: `WorkflowDefinition` (+ `SourceFilePath`), `TaskNode`, `TaskOutputRef` | `WorkflowDefinition.cs`, `TaskNode.cs`, `TaskOutputRef.cs` |
+| Workflow loading: `IWorkflowLoader` (+ `Check(text, path)`), `WorkflowLoadResult`, `WorkflowLoadFailure` | `IWorkflowLoader.cs`, `WorkflowLoadResult.cs`, `WorkflowLoadFailure.cs` |
 | Excel I/O (legacy; `ClosedXmlExcelReader` is a throwing stub — see "Excel reading"): `IExcelReader`, `ExcelSheet`, `ExcelCellValue`, `IExcelWriter`, `ExcelWorkbookData`, `ExcelSheetData` | `IExcelReader.cs`, `ExcelSheet.cs`, `ExcelCellValue.cs`, `IExcelWriter.cs` |
 | Excel structure metadata (the reader every task uses): `IExcelStructureReader`, `ExcelRowStructure`, `ExcelCellStructure` (text, DV type/formula/operator/formula2, CF operator/type/value/value2, `NativeValue`); `ResolveDefinedNameValues` resolves a named-range List DV source to its backing-cell values | `IExcelStructureReader.cs` |
 | Template writing (inject tasks): `IExcelTemplateWriter`, `CellWriteEntry` | `IExcelTemplateWriter.cs` |
+| JSON editor file port: `IEditableTextFileStore` (+ `EditableTextFile`, `FileStamp`, …) | `IEditableTextFileStore.cs` |
 | Validation output: `ValidationReport`, `ValidationFinding`, `ValidationCheck`, `FindingEvaluation`; checklist: `IFeedbackChecklistWriter`, `FeedbackChecklistRow`, `FeedbackChecklistWriterOptions`, `ChecklistColumn` | `Validation/*.cs` |
 | CLQ/RLQ reporting: `HtmlDiffReportData`, `HtmlDiffQuestion`, `HtmlDiffChangedQuestion`, `HtmlDiffUnchangedQuestion`, `IHtmlReportWriter` | `Reporting/HtmlDiffReportData.cs`, `Reporting/IHtmlReportWriter.cs` |
 | General Data reporting: `HtmlDiffGeneralDataReportData` + `HtmlDiffGeneralData*` members, `IHtmlGeneralDataDiffReportWriter` | `Reporting/HtmlDiffGeneralDataReportData.cs`, `Reporting/IHtmlGeneralDataDiffReportWriter.cs` |
@@ -407,10 +408,8 @@ WorkflowSessionStatus values:
 5. Record the result. Advance `CurrentIndex`. Set status to `AwaitingReview` or `Completed`.
 
 Each workflow has a dedicated, persistent working directory at
-`<workflowDataRoot>/<path segment>/…/<name>` (one folder per `IdentitySegments` entry). `workflowDataRoot` is configured
-in appsettings.json under `ItrqTool:WorkflowDataRoot`, supports
-Windows environment-variable expansion, and falls back to
-`%USERPROFILE%\Documents\ItrqTool` if missing or empty.
+`<workflowDataRoot>/<path segment>/…/<name>` (one folder per `IdentitySegments` entry). `workflowDataRoot` comes from
+appsettings.json `ItrqTool:WorkflowDataRoot` (env vars expanded; default `%USERPROFILE%\Documents\ItrqTool`).
 `WorkflowSessionFactory.Create` computes the directory; `WorkflowSession`
 exposes it via the `WorkingDirectory` property. The directory is
 NOT created in the factory.
@@ -512,8 +511,9 @@ workflowDataRoot)` in `ItrqTool.Presentation` is the **single source of truth fo
 production object graph** — never duplicate registrations elsewhere. App.OnStartup and the
 integration tests both call it.
 
-The shell/navigation pattern, `WorkflowRunViewModel` and `WorkflowListViewModel` behaviour
-are documented in the `presentation-conventions` skill — force-load it by name when working
+The in-app JSON editor (workflow + config files; config files get a syntax check only) is
+documented in the `json-editor` skill. The shell/navigation pattern, `WorkflowRunViewModel` and
+`WorkflowListViewModel` behaviour are documented in the `presentation-conventions` skill — force-load it by name when working
 on any view model, XAML view, UI-model record, or navigation.
 
 ---
@@ -606,8 +606,7 @@ base dir = `AppContext.BaseDirectory`); every `IWorkflowTask` via a Scrutor scan
 manual registration); `ITaskRegistry`, `WorkflowSessionFactory`, and the view models + `MainWindow`
 as singletons.
 
-`IWorkflowTaskMarker` is an empty marker interface in `ItrqTool.Tasks` used solely
-to give Scrutor an assembly anchor. It has no members.
+`IWorkflowTaskMarker` (`ItrqTool.Tasks`, no members) is only Scrutor's assembly anchor.
 
 ---
 
@@ -681,7 +680,7 @@ This codebase uses Claude Code's layered documentation model:
   force-load it. Sheet-specific specs and infrequent task guides (publishing) live
   here. Current skills: `diff-task-conventions`, `clq-diff`, `rlq-diff`, `gd-diff`,
   `cell-range-diff`, `clq-validation`, `clq-validation-v02`, `rlq-validation`, `gd-validation`,
-  `inject-tasks`, `auditor-change-runbook`, `presentation-conventions`, `deployment`.
+  `inject-tasks`, `auditor-change-runbook`, `presentation-conventions`, `json-editor`, `deployment`.
 
 **Hard constraints never move to a skill.** Every non-negotiable rule, the
 conservative-input posture, and the detect-everything principle stay in CLAUDE.md
