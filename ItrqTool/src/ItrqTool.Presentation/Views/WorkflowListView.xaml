@@ -45,6 +45,7 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="180"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0"
                                        Text="{Binding FileName}"
@@ -53,17 +54,26 @@
                             <TextBlock Grid.Column="1"
                                        Text="{Binding ErrorMessage}"
                                        TextWrapping="Wrap"/>
+                            <Button Grid.Column="2" Content="Edit" Padding="10,0" Margin="8,0,0,0"
+                                    VerticalAlignment="Top"
+                                    Command="{Binding DataContext.EditFailedFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}"/>
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </Border>
 
-        <Button DockPanel.Dock="Bottom" Content="Open"
-                Command="{Binding SelectCurrentCommand}"
-                CommandParameter="{Binding SelectedItem, ElementName=WorkflowTreeView}"
-                HorizontalAlignment="Right" Padding="16,6"
-                IsDefault="True"/>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button Content="Edit workflow file"
+                    Command="{Binding EditWorkflowFileCommand}"
+                    Padding="16,6" Margin="0,0,8,0"/>
+            <Button Content="Open"
+                    Command="{Binding SelectCurrentCommand}"
+                    CommandParameter="{Binding SelectedItem, ElementName=WorkflowTreeView}"
+                    Padding="16,6"
+                    IsDefault="True"/>
+        </StackPanel>
 
         <TreeView x:Name="WorkflowTreeView"
                   ItemsSource="{Binding WorkflowGroups}"

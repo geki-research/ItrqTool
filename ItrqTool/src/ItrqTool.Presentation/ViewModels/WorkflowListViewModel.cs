@@ -2,7 +2,9 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ItrqTool.Application.Editing;
 using ItrqTool.Domain;
+using ItrqTool.Presentation.Services;
 using ItrqTool.Presentation.UIModels;
 
 namespace ItrqTool.Presentation.ViewModels;
@@ -10,6 +12,9 @@ namespace ItrqTool.Presentation.ViewModels;
 public partial class WorkflowListViewModel : ObservableObject
 {
     private readonly IWorkflowLoader _loader;
+    private readonly IJsonEditorService? _editor;
+    private readonly string? _workflowsFolder;
+    private readonly HashSet<string> _workflowFiles = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, WorkflowDefinition> _definitionsByIdentity = new();
 
     [ObservableProperty]
@@ -32,14 +37,59 @@ public partial class WorkflowListViewModel : ObservableObject
 
     public event Action<WorkflowDefinition>? WorkflowSelected;
 
-    public WorkflowListViewModel(IWorkflowLoader loader) => _loader = loader;
+    public WorkflowListViewModel(
+        IWorkflowLoader loader,
+        IJsonEditorService? editor = null,
+        string? workflowsFolder = null)
+    {
+        _loader = loader;
+        _editor = editor;
+        _workflowsFolder = workflowsFolder;
+        if (_editor is not null) _editor.FileSaved += OnEditorFileSaved;
+    }
+
+    // A saved workflow file changes the list, and so does a .json saved into the workflows folder (Save as); a saved
+    // configuration file needs nothing (tasks read it when they run).
+    private void OnEditorFileSaved(string path)
+    {
+        if (!_workflowFiles.Contains(path) && !IsInWorkflowsFolder(path)) return;
+        var previous = SelectedWorkflow?.IdentityKey;
+        Load();
+        if (previous is not null) SelectedWorkflow = FindItem(WorkflowGroups, previous);
+    }
+
+    private bool IsInWorkflowsFolder(string path)
+        => !string.IsNullOrEmpty(_workflowsFolder)
+           && string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase)
+           && string.Equals(
+               Path.GetDirectoryName(Path.GetFullPath(path)),
+               Path.GetFullPath(_workflowsFolder).TrimEnd(Path.DirectorySeparatorChar),
+               StringComparison.OrdinalIgnoreCase);
+
+    private static WorkflowListItem? FindItem(IEnumerable<WorkflowGroupItem> groups, string identityKey)
+    {
+        foreach (var group in groups)
+        {
+            foreach (var child in group.Children)
+            {
+                if (child is WorkflowListItem item && item.IdentityKey == identityKey) return item;
+                if (child is WorkflowGroupItem sub && FindItem([sub], identityKey) is { } found) return found;
+            }
+        }
+
+        return null;
+    }
 
     public void Load()
     {
         _definitionsByIdentity.Clear();
+        _workflowFiles.Clear();
         var result = _loader.LoadAll();
         foreach (var wf in result.Workflows)
+        {
             _definitionsByIdentity[wf.IdentityKey] = wf;
+            if (wf.SourceFilePath is not null) _workflowFiles.Add(wf.SourceFilePath);
+        }
 
         var items = result.Workflows
             .Select(wf => new WorkflowListItem(
@@ -56,7 +106,11 @@ public partial class WorkflowListViewModel : ObservableObject
         {
             Failures.Add(new WorkflowLoadFailureItem(
                 Path.GetFileName(failure.FilePath),
-                failure.ErrorMessage));
+                failure.ErrorMessage)
+            {
+                FilePath = failure.FilePath
+            });
+            _workflowFiles.Add(failure.FilePath);
         }
         HasFailures = Failures.Count > 0;
         FailureSummary = Failures.Count switch
@@ -81,11 +135,32 @@ public partial class WorkflowListViewModel : ObservableObject
 
     private bool CanSelect() => SelectedWorkflow is not null;
 
+    [RelayCommand(CanExecute = nameof(CanEditWorkflowFile))]
+    private void EditWorkflowFile()
+    {
+        if (_editor is null || SelectedWorkflow is null) return;
+        if (_definitionsByIdentity.TryGetValue(SelectedWorkflow.IdentityKey, out var def)
+            && def.SourceFilePath is not null)
+            _editor.Open(def.SourceFilePath, EditorFileRole.Workflow, null);
+    }
+
+    private bool CanEditWorkflowFile() => _editor is not null && SelectedWorkflow is not null;
+
+    [RelayCommand]
+    private void EditFailedFile(WorkflowLoadFailureItem? item)
+    {
+        if (_editor is null || item is null || string.IsNullOrEmpty(item.FilePath)) return;
+        _editor.Open(item.FilePath, EditorFileRole.Workflow, null);
+    }
+
     [RelayCommand]
     private void ToggleFailureDetails() => ShowFailureDetails = !ShowFailureDetails;
 
     partial void OnSelectedWorkflowChanged(WorkflowListItem? value)
-        => SelectCurrentCommand.NotifyCanExecuteChanged();
+    {
+        SelectCurrentCommand.NotifyCanExecuteChanged();
+        EditWorkflowFileCommand.NotifyCanExecuteChanged();
+    }
 
     private static List<WorkflowGroupItem> BuildTree(List<WorkflowListItem> items)
     {

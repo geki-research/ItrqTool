@@ -5,6 +5,7 @@
     <UserControl.Resources>
         <converters:LogLevelShortConverter x:Key="LogLevelShortConverter"/>
         <converters:LogLevelColorConverter x:Key="LogLevelColorConverter"/>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </UserControl.Resources>
 
     <DockPanel Margin="16">
@@ -24,7 +25,19 @@
                     Command="{Binding OpenWorkingFolderCommand}"
                     Padding="12,4"
                     DockPanel.Dock="Right"/>
+            <Button Content="Edit workflow file"
+                    Command="{Binding EditWorkflowFileCommand}"
+                    Padding="12,4" Margin="0,0,8,0"
+                    DockPanel.Dock="Right"/>
         </DockPanel>
+
+        <!-- Banner: the workflow file was saved in the editor -->
+        <Border DockPanel.Dock="Top"
+                Visibility="{Binding HasWorkflowChangedBanner, Converter={StaticResource BoolToVis}}"
+                Background="#FFF6E5" BorderBrush="#E0A100" BorderThickness="1"
+                Padding="12,6" Margin="0,0,0,12">
+            <TextBlock Text="{Binding WorkflowChangedBanner}" TextWrapping="Wrap"/>
+        </Border>
 
         <!-- Run button (bottom) -->
         <Button DockPanel.Dock="Bottom"
@@ -96,6 +109,17 @@
                                                 DisplayMemberBinding="{Binding Key}"/>
                                 <GridViewColumn Header="Value" Width="400"
                                                 DisplayMemberBinding="{Binding Value}"/>
+                                <GridViewColumn Header="Edit" Width="60">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Edit" Padding="8,0"
+                                                    Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}"
+                                                    ToolTip="Open this JSON file in the editor"
+                                                    Command="{Binding DataContext.EditParameterFileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
                                 <GridViewColumn Header="Folder" Width="100">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>

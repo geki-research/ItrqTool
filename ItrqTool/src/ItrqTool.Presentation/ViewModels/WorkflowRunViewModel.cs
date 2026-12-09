@@ -18,6 +18,7 @@ public partial class WorkflowRunViewModel : ObservableObject
     private readonly WorkflowSessionFactory _sessionFactory;
     private readonly IUiLogSink _logSink;
     private readonly IFileDialogService? _dialogs;
+    private readonly IJsonEditorService? _editor;
 
     private WorkflowSession? _session;
     private WorkflowDefinition? _definition;
@@ -26,6 +27,12 @@ public partial class WorkflowRunViewModel : ObservableObject
 
     [ObservableProperty]
     private string _workflowName = string.Empty;
+
+    [ObservableProperty]
+    private string _workflowChangedBanner = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasWorkflowChangedBanner;
 
     [ObservableProperty]
     private ObservableCollection<TaskRowItem> _tasks = new();
@@ -67,8 +74,11 @@ public partial class WorkflowRunViewModel : ObservableObject
         var full = PathReference.TryGetFullPath(value, AppContext.BaseDirectory);
         var isFile = full is not null && File.Exists(full);
         var isFolder = full is not null && !isFile && Directory.Exists(full);
+        var canEdit = isFile && string.Equals(Path.GetExtension(full), ".json", StringComparison.OrdinalIgnoreCase);
         return new TaskParameterItem(key, value)
         {
+            ResolvedPath = canEdit ? full! : string.Empty,
+            CanEdit = canEdit,
             FolderTarget = isFile || isFolder ? full! : string.Empty,
             CanOpenFolder = isFile || isFolder,
             OpenFolderToolTip = isFile ? $"Open the folder of {Path.GetFileName(full)}"
@@ -85,11 +95,40 @@ public partial class WorkflowRunViewModel : ObservableObject
     public WorkflowRunViewModel(
         WorkflowSessionFactory sessionFactory,
         IUiLogSink logSink,
-        IFileDialogService? dialogs = null)
+        IFileDialogService? dialogs = null,
+        IJsonEditorService? editor = null)
     {
         _sessionFactory = sessionFactory;
         _logSink = logSink;
         _dialogs = dialogs;
+        _editor = editor;
+        if (_editor is not null) _editor.FileSaved += OnEditorFileSaved;
+    }
+
+    // The run uses the definition loaded earlier; a saved change to its file is only picked up on the list.
+    private void OnEditorFileSaved(string path)
+    {
+        if (_definition?.SourceFilePath is { } source && string.Equals(source, path, StringComparison.OrdinalIgnoreCase))
+        {
+            WorkflowChangedBanner = "The workflow file was changed. Go back to the list to load it.";
+            HasWorkflowChangedBanner = true;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditWorkflowFile))]
+    private void EditWorkflowFile()
+    {
+        if (_editor is not null && _definition?.SourceFilePath is { } path)
+            _editor.Open(path, EditorFileRole.Workflow, null);
+    }
+
+    private bool CanEditWorkflowFile() => _editor is not null && _definition?.SourceFilePath is not null;
+
+    [RelayCommand]
+    private void EditParameterFile(TaskParameterItem? item)
+    {
+        if (_editor is null || item is null || !item.CanEdit) return;
+        _editor.Open(item.ResolvedPath, EditorFileRole.Config, item.Key);
     }
 
     [RelayCommand]
@@ -103,6 +142,8 @@ public partial class WorkflowRunViewModel : ObservableObject
     {
         _logSink.Clear();
         _definition = definition;
+        WorkflowChangedBanner = string.Empty;
+        HasWorkflowChangedBanner = false;
         WorkflowName = definition.Name;
         _session = _sessionFactory.Create(definition);
         _order = new WorkflowGraph(definition).GetTopologicalOrder();
@@ -134,6 +175,7 @@ public partial class WorkflowRunViewModel : ObservableObject
         }
 
         OpenWorkingFolderCommand.NotifyCanExecuteChanged();
+        EditWorkflowFileCommand.NotifyCanExecuteChanged();
         BackCommand.NotifyCanExecuteChanged();
     }
 

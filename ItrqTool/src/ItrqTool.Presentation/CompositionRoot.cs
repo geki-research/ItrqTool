@@ -83,7 +83,10 @@ public static class CompositionRoot
                 sp.GetRequiredService<ITaskRegistry>(),
                 sp.GetRequiredService<ILogger<WorkflowSession>>()));
 
-        services.AddSingleton<WorkflowListViewModel>();
+        services.AddSingleton(sp => new WorkflowListViewModel(
+            sp.GetRequiredService<IWorkflowLoader>(),
+            sp.GetRequiredService<IJsonEditorService>(),
+            workflowsDirectoryPath));
         services.AddSingleton<WorkflowRunViewModel>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<MainWindow>();

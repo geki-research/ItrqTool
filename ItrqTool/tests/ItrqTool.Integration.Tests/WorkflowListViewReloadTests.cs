@@ -66,6 +66,28 @@ public sealed class WorkflowListViewReloadTests
         => vm.WorkflowGroups.SelectMany(g => g.Children).OfType<WorkflowListItem>().Single(i => i.Name == name);
 
     [Fact]
+    public void ReloadWhileShown_WithAWorkflowSelected_DoesNotThrow_AndSelectsTheWorkflowAgain()
+    {
+        RunOnSta(_ =>
+        {
+            var (window, tree, vm) = ShowList();
+            vm.SelectedWorkflow = Item(vm, "Two");
+            Pump();
+            tree.SelectedItem.Should().Be(Item(vm, "Two"));
+
+            // What a save in the editor does: reload, then select by identity.
+            var key = vm.SelectedWorkflow!.IdentityKey;
+            vm.Load();
+            vm.SelectedWorkflow = Item(vm, "Two");
+            Pump();
+
+            vm.SelectedWorkflow!.IdentityKey.Should().Be(key);
+            tree.SelectedItem.Should().Be(vm.SelectedWorkflow);
+            window.Close();
+        });
+    }
+
+    [Fact]
     public void SelectingAGroupNode_DoesNotThrow_AndOpenIsDisabled()
     {
         RunOnSta(_ =>
