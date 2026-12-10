@@ -64,6 +64,34 @@ public sealed class SchemaVerificationStrategyV1Tests
     }
 
     [Fact]
+    public void Mismatch_TextNamesTheWorkbookByFileNameOnly()
+    {
+        var cells = MatchingCells();
+        cells["H2"] = Cell("Response");
+        var path = Path.Combine(Path.GetTempPath(), "some-run", "previous-response.xlsx");
+
+        var result = Strategy.Verify(Schema(), cells, path);
+
+        result.Findings.Should().ContainSingle().Which.CheckResult.Should().Be(
+            "structure.unexpected-worksheet-structure: worksheet 'Synthetic' in workbook " +
+            "'previous-response.xlsx' does not match the expected syn-v01 structure. " +
+            "1 column header differs: H2 expected [↓ Answer ↓] but found [Response];");
+    }
+
+    [Fact]
+    public void Mismatch_WithoutFilePath_OmitsTheWorkbookClause()
+    {
+        var cells = MatchingCells();
+        cells["H2"] = Cell("Response");
+
+        var result = Strategy.Verify(Schema(), cells, "");
+
+        result.Findings.Should().ContainSingle().Which.CheckResult.Should().StartWith(
+            "structure.unexpected-worksheet-structure: worksheet 'Synthetic' does not match " +
+            "the expected syn-v01 structure.");
+    }
+
+    [Fact]
     public void TwoHeadersDiffer_StillSingleFinding_NamingBothAddresses()
     {
         var cells = MatchingCells();

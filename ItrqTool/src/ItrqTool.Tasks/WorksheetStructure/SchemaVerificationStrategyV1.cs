@@ -10,6 +10,7 @@ namespace ItrqTool.Tasks.WorksheetStructure;
 /// matches iff it equals the normalized CanonicalHeader OR any normalized AcceptedVariant. All non-matching
 /// columns are aggregated into ONE Fatal structure finding per workbook (the conceptual id
 /// <c>structure.unexpected-worksheet-structure</c> leads the CheckResult text — the finding record has no id).
+/// The text names the workbook by its file name, so a task that gates several workbooks says which failed.
 /// </summary>
 public sealed class SchemaVerificationStrategyV1 : ISchemaVerificationStrategy
 {
@@ -38,10 +39,16 @@ public sealed class SchemaVerificationStrategyV1 : ISchemaVerificationStrategy
 
         var addresses = string.Join(", ", offending.Select(o => o.Address));
 
+        // Name the workbook: a task gates several workbooks (current, template, previous), and the
+        // finding is otherwise identical for each, so without it the reader cannot tell which failed.
+        var workbook = Path.GetFileName(filePath);
+
         var sb = new StringBuilder();
         sb.Append(FindingId)
-          .Append(": worksheet '").Append(schema.SheetName)
-          .Append("' does not match the expected ")
+          .Append(": worksheet '").Append(schema.SheetName).Append('\'');
+        if (!string.IsNullOrEmpty(workbook))
+            sb.Append(" in workbook '").Append(workbook).Append('\'');
+        sb.Append(" does not match the expected ")
           .Append(schema.Questionnaire).Append('-').Append(schema.QuestionnaireVersion)
           .Append(" structure. ").Append(offending.Count)
           .Append(offending.Count == 1 ? " column header differs:" : " column headers differ:");

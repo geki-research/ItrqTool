@@ -138,6 +138,9 @@ public sealed class GdV01PreviousStructurePerturbationTests
                 f.Check == ValidationCheck.Structure &&
                 f.Evaluation == FindingEvaluation.Fatal &&
                 f.CheckResult.StartsWith("structure.unexpected-worksheet-structure"));
+            // The finding names the workbook that failed — the previous response, not the current one.
+            report.Findings.Single(f => f.Check == ValidationCheck.Structure).CheckResult
+                .Should().Contain("worksheet 'General Data' in workbook 'previous.xlsx' does not match");
             report.Findings.Should().NotContain(f => f.Check == ValidationCheck.Deviation);
         });
 }
