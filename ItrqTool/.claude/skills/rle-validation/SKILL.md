@@ -77,6 +77,16 @@ shared with GD). Override ids are checked against the catalogue **before** any w
 | `input-cell.explanation.missing` | Error | MissingResponse | `H` (always required) |
 | `cross-year.answer-changed` | **Information** | Deviation | `G` — differs (trimmed text) from last year's G for the same domain; blank either side skipped (`RleAnswerChangedCell`) |
 
+Messages (RLE opts in on the core checks; CLQ/RLQ keep the default texts):
+- both `…missing`: `Missing data.` (`RleV01Profile.MissingData` → `RequiredInputCellAnyValue` `missingMessage`);
+- `not-conformant` (`DvConformanceCell` `describeRules: true`): names the TEMPLATE's rule the value was checked
+  against, e.g. `… is not allowed by the data-validation rule: List: 1 | 2 | 3 | 4.`; when the response's rule
+  differs, `Expected (template): … Actual (response): …`;
+- `validation-rule-changed` (`FrozenConstraintCell` `describeRules: true`): expected and actual rule;
+- `structure.domain-header-mismatch`: one sentence, then `Expected:` / `Actual:` lines with whitespace as glyphs
+  (`Shared/WhitespaceGlyphs`; names are compared exactly after trimming, so a no-break space must show).
+Rule wording: `QuestionnaireValidation/Messages/DvRuleMessages` (shared with GD).
+
 Not checked (user decision): E/F (carried forward), K (finding metadata only), I/J.
 
 ## Tests and trials

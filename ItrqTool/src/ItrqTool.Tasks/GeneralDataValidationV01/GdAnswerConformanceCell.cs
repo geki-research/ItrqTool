@@ -1,5 +1,5 @@
 using ItrqTool.Domain.Validation;
-using ItrqTool.Tasks.GeneralData;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
@@ -13,7 +13,7 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 // tests the value against the RESPONSE's rule (a rule changed in the response is reported
 // separately by GdAnswerFrozenConstraintCell) and emits one finding per offending answer-cell at
 // GdPerAnswerEmit.CellAddress. The template counterpart (GdAnswerJoin) only feeds the message:
-// GdDvMessages shows the response's rule, plus the template's when the two differ.
+// DvRuleMessages shows the response's rule, plus the template's when the two differ.
 //
 // Ungated: no WithinYear filter. DvConformanceEvaluator.Evaluate naturally returns NotCheckable
 // (→ no finding) when the answer carries no DV type or when the constraint cannot be evaluated.
@@ -111,7 +111,7 @@ public sealed class GdAnswerConformanceCell : IExtensionCheck<GdV01Question>
                     findings.Add(emitter.Emit(_notConformantId,
                         cell, cur.QuestionNumber, cur.QuestionText,
                         requestedData: null, providedBy: _providedBy(answer),
-                        GdDvMessages.NotConformant(value!, cell, Rule(answer),
+                        DvRuleMessages.NotConformant(value!, cell, Rule(answer),
                             pair.Counterpart is null ? null : Rule(pair.Counterpart))));
                 }
                 else if (result == DvConformanceResult.UnresolvableList)
@@ -127,6 +127,6 @@ public sealed class GdAnswerConformanceCell : IExtensionCheck<GdV01Question>
         return findings;
     }
 
-    private GdDvRule Rule(GdAnswer answer) =>
+    private DvRule Rule(GdAnswer answer) =>
         new(_dvType(answer), _dvOp(answer), _dvFormula(answer), _dvFormula2(answer), _listValues(answer));
 }

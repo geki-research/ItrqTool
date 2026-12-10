@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace ItrqTool.Tasks.GeneralData;
+namespace ItrqTool.Tasks.Shared;
 
 /// <summary>
 /// Makes the whitespace in a text visible, for findings that print two texts the reader must
@@ -15,7 +15,7 @@ namespace ItrqTool.Tasks.GeneralData;
 /// </list>
 /// Zero-width characters are not whitespace in .NET and are left as they are.
 /// </summary>
-public static class GdWhitespaceGlyphs
+public static class WhitespaceGlyphs
 {
     public const char Space = '·';
     public const char Tab = '→';

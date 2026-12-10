@@ -1,6 +1,7 @@
 namespace ItrqTool.Tasks.QuestionnaireValidation.Checks;
 
 using ItrqTool.Domain.Validation;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
 using ItrqTool.Tasks.Shared;   // DvComparer
@@ -28,6 +29,7 @@ public sealed class FrozenConstraintCell<T> : IExtensionCheck<T> where T : class
     private readonly Func<T, string?> _dvFormula;
     private readonly Func<T, string?> _dvFormula2;
     private readonly Func<T, string?> _providedBy;
+    private readonly bool _describeRules;
     private readonly string _column;
     private readonly string _ruleChangedId;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
@@ -40,13 +42,17 @@ public sealed class FrozenConstraintCell<T> : IExtensionCheck<T> where T : class
         Func<T, string?> providedBySelector,
         string role,
         string column,
-        FindingEvaluation ruleChangedDefault = FindingEvaluation.Error)
+        FindingEvaluation ruleChangedDefault = FindingEvaluation.Error,
+        bool describeRules = false)
     {
         _dvType = dvTypeSelector ?? throw new ArgumentNullException(nameof(dvTypeSelector));
         _dvOp = dvOperatorSelector ?? throw new ArgumentNullException(nameof(dvOperatorSelector));
         _dvFormula = dvFormulaSelector ?? throw new ArgumentNullException(nameof(dvFormulaSelector));
         _dvFormula2 = dvFormula2Selector ?? throw new ArgumentNullException(nameof(dvFormula2Selector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
+        // Optional: the message shows the expected (template) and actual (response) rule via
+        // DvRuleMessages. false keeps the default text (CLQ/RLQ).
+        _describeRules = describeRules;
         if (string.IsNullOrWhiteSpace(role)) throw new ArgumentException("role must be non-empty.", nameof(role));
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column = column;
@@ -84,9 +90,13 @@ public sealed class FrozenConstraintCell<T> : IExtensionCheck<T> where T : class
                 findings.Add(emitter.Emit(_ruleChangedId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
                     requestedData: null, providedBy: _providedBy(cur),
-                    $"Data-validation rule at {_column}{row} differs from the template."));
+                    _describeRules
+                        ? DvRuleMessages.RuleChanged($"{_column}{row}", Rule(cur), Rule(tmpl))
+                        : $"Data-validation rule at {_column}{row} differs from the template."));
             }
         }
         return findings;
     }
+
+    private DvRule Rule(T q) => new(_dvType(q), _dvOp(q), _dvFormula(q), _dvFormula2(q));
 }

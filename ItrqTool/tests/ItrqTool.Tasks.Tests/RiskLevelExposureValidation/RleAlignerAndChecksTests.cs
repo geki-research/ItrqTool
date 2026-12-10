@@ -100,8 +100,21 @@ public sealed class RleAlignerAndChecksTests
             ("D3", FindingEvaluation.Fatal, ValidationCheck.Structure),
             ("D5", FindingEvaluation.Fatal, ValidationCheck.Structure));
         findings[0].CheckResult.Should().Be(
-            "Domain name in the current response at D3 is empty; expected 'IT security risk'. " +
-            "Its answers cannot be attributed to the domain.");
-        findings[1].CheckResult.Should().StartWith("Domain name in the previous response at D5 is 'IT changes'");
+            "Domain name in the current response at D3 does not match; its answers cannot be attributed to the domain." +
+            "\nExpected: IT\u00B7security\u00B7risk\nActual: (empty)");
+        findings[1].CheckResult.Should().StartWith("Domain name in the previous response at D5 does not match")
+            .And.EndWith("\nActual: IT\u00B7changes");
+    }
+
+    [Fact]
+    public void DomainHeaderGate_WhitespaceOnlyDifference_IsVisible()
+    {
+        // A no-break space looks like a space; the glyphs make the mismatch readable.
+        var finding = RleDomainHeaderGate.Verify(
+            [new RleDomainHeaderMismatch(3, "D", Security, "IT\u00A0security risk")], [], [],
+            new Dictionary<string, FindingEvaluation>()).Single();
+
+        finding.CheckResult.Should().EndWith(
+            "\nExpected: IT\u00B7security\u00B7risk\nActual: IT\u00B0security\u00B7risk");
     }
 }

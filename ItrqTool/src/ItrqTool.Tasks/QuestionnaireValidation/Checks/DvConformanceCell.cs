@@ -1,6 +1,7 @@
 namespace ItrqTool.Tasks.QuestionnaireValidation.Checks;
 
 using ItrqTool.Domain.Validation;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
 
@@ -36,6 +37,7 @@ public sealed class DvConformanceCell<T> : IExtensionCheck<T> where T : class, I
     private readonly Func<T, IReadOnlyList<string>?> _listValues;
     private readonly Func<T, string?> _providedBy;
     private readonly Func<T, object?>? _native;
+    private readonly bool _describeRules;
     private readonly string _column;
     private readonly string _notConformantId;
     private readonly string _unresolvableId;
@@ -53,7 +55,8 @@ public sealed class DvConformanceCell<T> : IExtensionCheck<T> where T : class, I
         string column,
         FindingEvaluation notConformantDefault = FindingEvaluation.Error,
         FindingEvaluation unresolvableDefault = FindingEvaluation.Error,
-        Func<T, object?>? nativeSelector = null)
+        Func<T, object?>? nativeSelector = null,
+        bool describeRules = false)
     {
         _value = valueSelector ?? throw new ArgumentNullException(nameof(valueSelector));
         _dvType = dvTypeSelector ?? throw new ArgumentNullException(nameof(dvTypeSelector));
@@ -63,6 +66,9 @@ public sealed class DvConformanceCell<T> : IExtensionCheck<T> where T : class, I
         _listValues = listValuesSelector ?? throw new ArgumentNullException(nameof(listValuesSelector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
         _native = nativeSelector;   // optional — null keeps the invariant text-parse path byte-for-byte
+        // Optional: the not-conformant message names the template's rule (and the response's when it
+        // differs) via DvRuleMessages. false keeps the default text (CLQ/RLQ).
+        _describeRules = describeRules;
         if (string.IsNullOrWhiteSpace(role)) throw new ArgumentException("role must be non-empty.", nameof(role));
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column = column;
@@ -115,7 +121,9 @@ public sealed class DvConformanceCell<T> : IExtensionCheck<T> where T : class, I
                 findings.Add(emitter.Emit(_notConformantId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
                     requestedData: null, providedBy: _providedBy(cur),
-                    $"Value '{value}' at {_column}{row} does not conform to the data-validation rule defined on the empty template."));
+                    _describeRules
+                        ? DvRuleMessages.NotConformant(value!, $"{_column}{row}", Rule(cur), Rule(tmpl), DvRuleBasis.Template)
+                        : $"Value '{value}' at {_column}{row} does not conform to the data-validation rule defined on the empty template."));
             }
             else if (result == DvConformanceResult.UnresolvableList)
             {
@@ -128,4 +136,6 @@ public sealed class DvConformanceCell<T> : IExtensionCheck<T> where T : class, I
         }
         return findings;
     }
+
+    private DvRule Rule(T q) => new(_dvType(q), _dvOp(q), _dvFormula(q), _dvFormula2(q), _listValues(q));
 }

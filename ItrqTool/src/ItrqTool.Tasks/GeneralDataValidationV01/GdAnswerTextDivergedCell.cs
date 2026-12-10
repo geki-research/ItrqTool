@@ -1,5 +1,5 @@
 using ItrqTool.Domain.Validation;
-using ItrqTool.Tasks.GeneralData;
+using ItrqTool.Tasks.Shared;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
@@ -16,7 +16,7 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 //   cross-year.same-xrefid-text-diverged — ValidationCheck.Structure, Warning default.
 //
 // Message: the explanation, then one line each for the previous (expected) and current (actual)
-// question text, whitespace shown as glyphs (GdWhitespaceGlyphs).
+// question text, whitespace shown as glyphs (WhitespaceGlyphs).
 //
 // Emit at {column}{aq.Current.RowNumber} (the XrefId column at the question's anchor row).
 // providedBySelector: typically q => q.Answers.FirstOrDefault()?.ProvidedBy (wired in C2b).
@@ -76,7 +76,7 @@ public sealed class GdAnswerTextDivergedCell : IExtensionCheck<GdV01Question>
         return findings;
     }
 
-    // Whitespace made visible (GdWhitespaceGlyphs) so the two texts can be compared character by character.
+    // Whitespace made visible (WhitespaceGlyphs) so the two texts can be compared character by character.
     private static string Visible(string? text) =>
-        string.IsNullOrEmpty(text) ? "(empty)" : GdWhitespaceGlyphs.Show(text);
+        string.IsNullOrEmpty(text) ? "(empty)" : WhitespaceGlyphs.Show(text);
 }

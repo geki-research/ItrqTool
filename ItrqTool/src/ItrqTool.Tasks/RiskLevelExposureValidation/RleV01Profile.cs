@@ -22,6 +22,9 @@ namespace ItrqTool.Tasks.RiskLevelExposureValidation;
 /// </summary>
 public static class RleV01Profile
 {
+    /// <summary>Message of both <c>input-cell.{answer,explanation}.missing</c> findings.</summary>
+    public const string MissingData = "Missing data.";
+
     public static ValidationPipelineProfile<RleQuestion> Build(RleStructure structure)
     {
         ArgumentNullException.ThrowIfNull(structure);
@@ -45,7 +48,8 @@ public static class RleV01Profile
                     valueSelector:      q => q.Answer,
                     providedBySelector: q => q.ProvidedBy,
                     role:               "answer",
-                    column:             answer),
+                    column:             answer,
+                    missingMessage:     MissingData),
                 new DvConformanceCell<RleQuestion>(
                     valueSelector:      q => q.Answer,
                     dvTypeSelector:     q => q.AnswerDvType,
@@ -56,7 +60,8 @@ public static class RleV01Profile
                     providedBySelector: q => q.ProvidedBy,
                     role:               "answer",
                     column:             answer,
-                    nativeSelector:     q => q.AnswerNativeValue),
+                    nativeSelector:     q => q.AnswerNativeValue,
+                    describeRules:      true),
                 new FrozenConstraintCell<RleQuestion>(
                     dvTypeSelector:     q => q.AnswerDvType,
                     dvOperatorSelector: q => q.AnswerDvOperator,
@@ -64,12 +69,14 @@ public static class RleV01Profile
                     dvFormula2Selector: q => q.AnswerDvFormula2,
                     providedBySelector: q => q.ProvidedBy,
                     role:               "answer",
-                    column:             answer),
+                    column:             answer,
+                    describeRules:      true),
                 new RequiredInputCellAnyValue<RleQuestion>(
                     valueSelector:      q => q.Explanation,
                     providedBySelector: q => q.ProvidedBy,
                     role:               "explanation",
-                    column:             explanation),
+                    column:             explanation,
+                    missingMessage:     MissingData),
                 new RleAnswerChangedCell(answer),
             ]);
     }

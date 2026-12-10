@@ -58,8 +58,8 @@ public sealed class RleV01PerturbationTests
         });
 
         RleAssert.Exactly(report.Findings,
-            new RleExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "G6", "G6 is empty"),
-            new RleExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "H8", "H8 is empty"));
+            new RleExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "G6", "Missing data."),
+            new RleExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "H8", "Missing data."));
     }
 
     [Fact]
@@ -68,7 +68,8 @@ public sealed class RleV01PerturbationTests
         var report = await Scenario(editCurrent: ws => ws.Cell("G4").Value = 5);
 
         RleAssert.Exactly(report.Findings,
-            new RleExpectedFinding(ValidationCheck.InputConformance, FindingEvaluation.Error, "G4", "Value '5' at G4 does not conform"),
+            new RleExpectedFinding(ValidationCheck.InputConformance, FindingEvaluation.Error, "G4",
+                "Value '5' at G4 is not allowed by the data-validation rule: List: 1 | 2 | 3 | 4."),
             new RleExpectedFinding(ValidationCheck.Deviation, FindingEvaluation.Information, "G4", "changed from 2 (previous year) to 5"));
     }
 
@@ -82,7 +83,9 @@ public sealed class RleV01PerturbationTests
         });
 
         RleAssert.Exactly(report.Findings,
-            new RleExpectedFinding(ValidationCheck.FrozenConstraint, FindingEvaluation.Error, "G10", "G10"));
+            new RleExpectedFinding(ValidationCheck.FrozenConstraint, FindingEvaluation.Error, "G10",
+                "Data-validation rule at G10 differs from the template. " +
+                "Expected (template): List: 1 | 2 | 3 | 4. Actual (response): List: 1 | 2 | 3."));
     }
 
     [Fact]
@@ -103,7 +106,9 @@ public sealed class RleV01PerturbationTests
         report.Halted.Should().BeTrue();
         RleAssert.Exactly(report.Findings,
             new RleExpectedFinding(ValidationCheck.Structure, FindingEvaluation.Fatal, "D5",
-                "Domain name in the current response at D5 is 'IT availability risk'; expected 'IT availability and continuity risk'."));
+                "Domain name in the current response at D5 does not match; its answers cannot be attributed to the domain." +
+                "\nExpected: IT\u00B7availability\u00B7and\u00B7continuity\u00B7risk" +
+                "\nActual: IT\u00B7availability\u00B7risk"));
     }
 
     [Fact]

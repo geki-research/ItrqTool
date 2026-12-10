@@ -1,5 +1,5 @@
 using ItrqTool.Domain.Validation;
-using ItrqTool.Tasks.GeneralData;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
@@ -99,7 +99,7 @@ public sealed class GdV02AnswerConformanceCell : IExtensionCheck<GdV02Question>
                     findings.Add(emitter.Emit(_notConformantId,
                         cell, cur.QuestionNumber, cur.QuestionText,
                         requestedData: null, providedBy: _providedBy(answer),
-                        GdDvMessages.NotConformant(value!, cell, Rule(answer),
+                        DvRuleMessages.NotConformant(value!, cell, Rule(answer),
                             pair.Counterpart is null ? null : Rule(pair.Counterpart))));
                 }
                 else if (result == DvConformanceResult.UnresolvableList)
@@ -115,6 +115,6 @@ public sealed class GdV02AnswerConformanceCell : IExtensionCheck<GdV02Question>
         return findings;
     }
 
-    private GdDvRule Rule(GdV02Answer answer) =>
+    private DvRule Rule(GdV02Answer answer) =>
         new(_dvType(answer), _dvOp(answer), _dvFormula(answer), _dvFormula2(answer), _listValues(answer));
 }

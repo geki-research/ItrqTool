@@ -201,4 +201,45 @@ public sealed class DvConformanceCellTests
         f.CellAddresses.Should().Be("H6");
         f.Check.Should().Be(ValidationCheck.InputConformance);
     }
+
+    // ── optional describeRules (RLE) ────────────────────────────────────────────
+
+    private static DvConformanceCell<DvTestQuestion> Describing() =>
+        new(q => q.Value,
+            q => q.DvType, q => q.DvOp, q => q.DvFormula, q => q.DvFormula2,
+            q => q.ListValues, q => q.ProvidedBy, Role, Column, describeRules: true);
+
+    [Fact]
+    public void DefaultMessage_Unchanged()
+    {
+        var p = Primitive();
+        p.Run(Result(Aq(Cur(6, "ans1"), tmpl: Tmpl(6, "WholeNumber", "EqualOrGreaterThan", "0"))), Emitter(p))
+            .Single().CheckResult.Should().Be(
+                "Value 'ans1' at H6 does not conform to the data-validation rule defined on the empty template.");
+    }
+
+    [Fact]
+    public void DescribeRules_SameRule_NamesTheTemplatesRule()
+    {
+        // Same formula, but the response's range resolved to other values: the template's values are
+        // the ones the value was checked against, so those are named.
+        var tmpl = Tmpl(6, "List", null, "=$Z$1:$Z$2", list: ["Yes", "No"]);
+        var cur  = new DvTestQuestion(6, "Maybe", "List", null, "=$Z$1:$Z$2", null, ["Yes", "No", "Maybe"]);
+        var p = Describing();
+
+        p.Run(Result(Aq(cur, tmpl: tmpl)), Emitter(p)).Single().CheckResult.Should().Be(
+            "Value 'Maybe' at H6 is not allowed by the data-validation rule: List: Yes | No.");
+    }
+
+    [Fact]
+    public void DescribeRules_RuleChangedInResponse_ShowsExpectedAndActual()
+    {
+        var tmpl = Tmpl(6, "List", null, "\"Yes,No\"", list: ["Yes", "No"]);
+        var cur  = Cur(6, "Maybe");   // the response's cell has no rule
+        var p = Describing();
+
+        p.Run(Result(Aq(cur, tmpl: tmpl)), Emitter(p)).Single().CheckResult.Should().Be(
+            "Value 'Maybe' at H6 is not allowed by the data-validation rule. " +
+            "Expected (template): List: Yes | No. Actual (response): no rule.");
+    }
 }

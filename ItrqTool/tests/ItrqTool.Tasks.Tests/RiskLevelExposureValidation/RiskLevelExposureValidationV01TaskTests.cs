@@ -141,10 +141,10 @@ public sealed class RiskLevelExposureValidationV01TaskTests
 
         await MakeTask(reader).ExecuteAsync(Ctx(dir, i, out var reportPath), CancellationToken.None);
 
-        (await Report(reportPath)).Findings.Select(f => (f.CellAddresses, f.Check, f.Evaluation, f.QuestionText, f.ProvidedBy))
+        (await Report(reportPath)).Findings.Select(f => (f.CellAddresses, f.Check, f.Evaluation, f.QuestionText, f.ProvidedBy, f.CheckResult))
             .Should().Equal(
-                ("G4", ValidationCheck.MissingResponse, FindingEvaluation.Error, Security, "Unit-A"),
-                ("H4", ValidationCheck.MissingResponse, FindingEvaluation.Error, Security, "Unit-A"));
+                ("G4", ValidationCheck.MissingResponse, FindingEvaluation.Error, Security, "Unit-A", "Missing data."),
+                ("H4", ValidationCheck.MissingResponse, FindingEvaluation.Error, Security, "Unit-A", "Missing data."));
     });
 
     [Fact]
@@ -216,7 +216,8 @@ public sealed class RiskLevelExposureValidationV01TaskTests
         report.Halted.Should().BeTrue();
         report.Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
             f.CellAddresses == "D3" && f.Evaluation == FindingEvaluation.Fatal &&
-            f.CheckResult.StartsWith("Domain name in the empty template at D3 is 'IT safety risk'"));
+            f.CheckResult.StartsWith("Domain name in the empty template at D3 does not match") &&
+            f.CheckResult.EndsWith("\nActual: IT\u00B7safety\u00B7risk"));
     });
 
     [Fact]

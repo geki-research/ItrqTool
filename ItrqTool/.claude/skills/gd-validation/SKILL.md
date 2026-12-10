@@ -160,14 +160,14 @@ Messages: `…missing` says `Missing data.`. `…not-conformant` checks the valu
 rule (each workbook is DV-patched from itself; a changed rule is the separate `validation-rule-changed` finding) and
 names that rule; when the template's rule differs it shows both — `Expected (template): … Actual (response): …`.
 `validation-rule-changed` always shows both, readable but with lists unresolved (it compares the raw rule), and
-falls back to the raw fields when both read the same. Both messages: `GeneralData/GdDvMessages`.
+falls back to the raw fields when both read the same. Both messages: `QuestionnaireValidation/Messages/DvRuleMessages`.
 `cross-year.answer-deviation`: `Answer at H11 changed from 2.5 to 3.75 (50 %).` (the threshold is not repeated;
 this differs from RLQ, whose message still names it).
 
 v01 only: `cross-year.same-xrefid-text-diverged` (Warning, Structure, xref column) — same qid, different wording;
 no deviation for that question.
 Its message ends with two lines, `Expected (previous): …` and `Actual (current): …`, whitespace shown as Calibri
-glyphs (`GeneralData/GdWhitespaceGlyphs`): space `·`, tab `→`, line break `¬` (CRLF once), no-break space `°`,
+glyphs (`Shared/WhitespaceGlyphs`): space `·`, tab `→`, line break `¬` (CRLF once), no-break space `°`,
 other whitespace `¤`.
 
 v02 only (mirrors RLQ-v02 Rules 1/2):

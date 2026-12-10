@@ -176,4 +176,24 @@ public sealed class RequiredInputCellAnyValueTests
         findings[0].CellAddresses.Should().Be("L10");
         findings[1].CellAddresses.Should().Be("L12");
     }
+
+    [Fact]
+    public void DefaultMessage_NamesTheCell()
+    {
+        var primitive = Primitive();
+        primitive.Run(Align(new CheckTestQuestion(7, null)), Emitter(primitive)).Single().CheckResult
+            .Should().Be("Required input cell L7 is empty; the value was not provided.");
+    }
+
+    [Fact]
+    public void MissingMessage_ReplacesTheDefaultText()
+    {
+        var primitive = new RequiredInputCellAnyValue<CheckTestQuestion>(
+            q => q.Value, q => q.ProvidedBy, Role, Column, missingMessage: "Missing data.");
+
+        var f = primitive.Run(Align(new CheckTestQuestion(7, null)), Emitter(primitive)).Should().ContainSingle().Subject;
+
+        f.CheckResult.Should().Be("Missing data.");
+        f.CellAddresses.Should().Be("L7");
+    }
 }

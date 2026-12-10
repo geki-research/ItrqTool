@@ -26,6 +26,7 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
     private readonly Func<T, string?> _providedBy;
     private readonly string _column;
     private readonly string _missingId;
+    private readonly string? _missingMessage;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
 
     public RequiredInputCellAnyValue(
@@ -33,7 +34,8 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
         Func<T, string?> providedBySelector,
         string role,
         string column,
-        FindingEvaluation missingDefault = FindingEvaluation.Error)
+        FindingEvaluation missingDefault = FindingEvaluation.Error,
+        string? missingMessage = null)
     {
         _value = valueSelector ?? throw new ArgumentNullException(nameof(valueSelector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
@@ -41,6 +43,8 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column = column;
         _missingId = $"input-cell.{role}.missing";
+        // Optional fixed finding message (e.g. RLE's "Missing data."); null keeps the default text.
+        _missingMessage = missingMessage;
         _descriptors = new[]
         {
             new FindingDescriptor(_missingId, missingDefault, ValidationCheck.MissingResponse,
@@ -74,7 +78,7 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
                 findings.Add(emitter.Emit(_missingId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
                     requestedData: null, providedBy: _providedBy(cur),
-                    $"Required input cell {_column}{row} is empty; the value was not provided."));
+                    _missingMessage ?? $"Required input cell {_column}{row} is empty; the value was not provided."));
             }
         }
         return findings;

@@ -235,4 +235,32 @@ public sealed class FrozenConstraintCellTests
         var act = () => primitive.Run(Result(Aq(cur, tmpl: tmpl)), emitter);
         act.Should().Throw<KeyNotFoundException>();
     }
+
+    // ── optional describeRules (RLE) ────────────────────────────────────────────
+
+    [Fact]
+    public void DefaultMessage_Unchanged()
+    {
+        var p = Primitive();
+        var tmpl = new DvTestQuestion(4, "WholeNumber", "EqualOrGreaterThan", "0", null);
+        var cur  = new DvTestQuestion(4, "WholeNumber", "EqualOrGreaterThan", "5", null);
+
+        p.Run(Result(Aq(cur, tmpl: tmpl)), Emitter(p)).Single().CheckResult
+            .Should().Be("Data-validation rule at K4 differs from the template.");
+    }
+
+    [Fact]
+    public void DescribeRules_ShowsExpectedAndActual()
+    {
+        var p = new FrozenConstraintCell<DvTestQuestion>(
+            q => q.DvType, q => q.DvOp, q => q.DvFormula, q => q.DvFormula2,
+            q => q.ProvidedBy, Role, Column, describeRules: true);
+        var tmpl = new DvTestQuestion(4, "WholeNumber", "EqualOrGreaterThan", "0", null);
+        var cur  = new DvTestQuestion(4, "WholeNumber", "EqualOrGreaterThan", "5", null);
+
+        p.Run(Result(Aq(cur, tmpl: tmpl)), Emitter(p)).Single().CheckResult.Should().Be(
+            "Data-validation rule at K4 differs from the template. " +
+            "Expected (template): Whole number, greater than or equal to, 0. " +
+            "Actual (response): Whole number, greater than or equal to, 5.");
+    }
 }

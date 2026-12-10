@@ -1,6 +1,7 @@
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
+using ItrqTool.Tasks.Shared;   // WhitespaceGlyphs
 
 namespace ItrqTool.Tasks.RiskLevelExposureValidation;
 
@@ -13,6 +14,7 @@ namespace ItrqTool.Tasks.RiskLevelExposureValidation;
 //
 // The descriptor is registered in the profile catalogue (RleV01Profile.BaselineDescriptors) so the id
 // is known to SeverityOverrides even when the gate does not fire. Same design as GdSectionHeaderGate.
+// Message: one sentence, then an Expected and an Actual line with whitespace shown as glyphs.
 public static class RleDomainHeaderGate
 {
     public const string MismatchId = "structure.domain-header-mismatch";
@@ -48,13 +50,19 @@ public static class RleDomainHeaderGate
         foreach (var m in mismatches)
         {
             var cell = $"{m.NameColumn}{m.Row}";
-            var actual = m.ActualName is null ? "empty" : $"'{m.ActualName}'";
             findings.Add(emitter.Emit(MismatchId,
                 cell, questionNumber: null, questionText: m.ExpectedName, requestedData: null, providedBy: null,
-                $"Domain name in {WorkbookName(workbook)} at {cell} is {actual}; expected " +
-                $"'{m.ExpectedName}'. Its answers cannot be attributed to the domain."));
+                $"Domain name in {WorkbookName(workbook)} at {cell} does not match; its answers cannot be " +
+                "attributed to the domain." +
+                $"\nExpected: {Visible(m.ExpectedName)}" +
+                $"\nActual: {Visible(m.ActualName)}"));
         }
     }
+
+    // Whitespace made visible (WhitespaceGlyphs): names are compared exactly (after trimming), so a
+    // double space or a no-break space inside a name must show.
+    private static string Visible(string? text) =>
+        string.IsNullOrEmpty(text) ? "(empty)" : WhitespaceGlyphs.Show(text);
 
     private static string WorkbookName(ValidationWorkbook w) => w switch
     {

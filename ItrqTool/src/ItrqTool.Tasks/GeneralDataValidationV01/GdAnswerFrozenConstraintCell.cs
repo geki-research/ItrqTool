@@ -1,5 +1,5 @@
 using ItrqTool.Domain.Validation;
-using ItrqTool.Tasks.GeneralData;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
@@ -90,13 +90,13 @@ public sealed class GdAnswerFrozenConstraintCell : IExtensionCheck<GdV01Question
                     findings.Add(emitter.Emit(_ruleChangedId,
                         cell, cur.QuestionNumber, cur.QuestionText,
                         requestedData: null, providedBy: ans.ProvidedBy,
-                        GdDvMessages.RuleChanged(cell, Rule(ans), Rule(tmpl))));
+                        DvRuleMessages.RuleChanged(cell, Rule(ans), Rule(tmpl))));
                 }
             }
         }
         return findings;
     }
 
-    private GdDvRule Rule(GdAnswer answer) =>
+    private DvRule Rule(GdAnswer answer) =>
         new(_dvType(answer), _dvOp(answer), _dvFormula(answer), _dvFormula2(answer));
 }

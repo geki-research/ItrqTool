@@ -1,10 +1,10 @@
 using FluentAssertions;
-using ItrqTool.Tasks.GeneralData;
+using ItrqTool.Tasks.Shared;
 using Xunit;
 
-namespace ItrqTool.Tasks.Tests.GeneralData;
+namespace ItrqTool.Tasks.Tests.Shared;
 
-public sealed class GdWhitespaceGlyphsTests
+public sealed class WhitespaceGlyphsTests
 {
     [Theory]
     [InlineData("a b", "a·b")]
@@ -22,5 +22,5 @@ public sealed class GdWhitespaceGlyphsTests
     [InlineData("a​b", "a​b")] // zero-width space is not whitespace: unchanged
     [InlineData("", "")]
     public void Show_ReplacesWhitespaceWithGlyphs(string text, string expected) =>
-        GdWhitespaceGlyphs.Show(text).Should().Be(expected);
+        WhitespaceGlyphs.Show(text).Should().Be(expected);
 }
