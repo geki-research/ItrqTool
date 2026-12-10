@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ItrqTool - Read me and task library</title>
+<!--
+  Source of the README.html that publish.ps1 / publish_multifile.ps1 copy into publish/.
+  The task library is the JSON block with id="task-library" near the end of this file; the
+  cards and the copyable JSON skeletons are rendered from it. Keep it in step with the task
+  classes: ItrqTool.Integration.Tests/PublishAssets/ReadmeTaskLibraryTests.cs fails when a
+  registered task is missing, a key drifts from the trial workflows, or a skeleton does not load.
+-->
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1f2328; --muted: #5b636b; --line: #d9dcdf;
+    --accent: #1f5f99; --accent-soft: #e8f0f8; --code-bg: #f2f3f4; --req: #9a3412; --opt: #4b5563;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header .wrap { padding-top: 28px; padding-bottom: 20px; }
+  h1 { margin: 0 0 4px; font-size: 26px; font-weight: 600; }
+  h2 { margin: 40px 0 12px; font-size: 20px; font-weight: 600; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h3 { margin: 24px 0 8px; font-size: 16px; font-weight: 600; }
+  p, li { max-width: 78ch; }
+  .lede { margin: 0; color: var(--muted); }
+  nav.toc { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+  a { color: var(--accent); }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px;
+        padding: 12px 14px; overflow-x: auto; margin: 8px 0; line-height: 1.45; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td:first-child { white-space: nowrap; }
+  .note { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 0 6px 6px 0; }
+  .library-tools { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 12px 0;
+                   display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); }
+  .library-tools input { flex: 1 1 260px; padding: 8px 10px; font: inherit; border: 1px solid var(--line); border-radius: 6px; }
+  .family-links { display: flex; flex-wrap: wrap; gap: 6px; }
+  .family-links a { text-decoration: none; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line);
+                    border-radius: 999px; background: var(--panel); }
+  .family-links a:hover { border-color: var(--accent); }
+  .count { color: var(--muted); font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; margin: 14px 0; }
+  .card h4 { margin: 0; font-size: 17px; font-family: Consolas, "Cascadia Mono", monospace; font-weight: 600; }
+  .card .title { color: var(--muted); margin: 2px 0 8px; }
+  .card .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin: 12px 0 2px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; }
+  .badge.req { color: var(--req); background: #fdeee7; }
+  .badge.opt { color: var(--opt); background: #eef0f2; }
+  .none { color: var(--muted); font-style: italic; }
+  .skeleton-head { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  button.copy { font: inherit; font-size: 13px; padding: 5px 12px; border: 1px solid var(--accent); color: var(--accent);
+                background: var(--panel); border-radius: 6px; cursor: pointer; }
+  button.copy:hover { background: var(--accent-soft); }
+  button.copy.done { background: var(--accent); color: #fff; }
+  .hidden { display: none; }
+  footer { color: var(--muted); font-size: 13px; padding: 40px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>ItrqTool</h1>
+    <p class="lede">Read me: installation, workflow files, and a library of every task a workflow can use.</p>
+    <nav class="toc">
+      <a href="#requirements">Requirements</a>
+      <a href="#getting-started">Getting started</a>
+      <a href="#workflow-files">Workflow files</a>
+      <a href="#paths">Paths</a>
+      <a href="#library">Task library</a>
+      <a href="#diff-layouts">Diff layout files</a>
+      <a href="#editing">Editing in the app</a>
+      <a href="#working-folders">Working folders and logs</a>
+      <a href="#support">Support</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<h2 id="requirements">Requirements</h2>
+<ul>
+  <li>Windows 10 or 11, 64-bit.</li>
+  <li>The .NET 10 Desktop Runtime (Microsoft.WindowsDesktop.App 10.0.x), installed system-wide.
+      It can be downloaded from <a href="https://dotnet.microsoft.com/download">dotnet.microsoft.com</a>.</li>
+</ul>
+
+<h2 id="getting-started">Getting started</h2>
+<ol>
+  <li>Unzip the whole folder anywhere you have write access. Do not run the app from inside the zip.
+      No installation and no administrator rights are needed. Keep all files of the folder together; some
+      builds have many <code>.dll</code> files next to <code>ItrqTool.exe</code>, and none of them may be moved
+      or deleted.</li>
+  <li>Put one or more workflow files (<code>*.json</code>) into the <code>workflows</code> folder next to
+      <code>ItrqTool.exe</code>. A workflow says which tasks to run and which files they use; see
+      <a href="#workflow-files">Workflow files</a> and the <a href="#library">Task library</a>.</li>
+  <li>Start <code>ItrqTool.exe</code>. Your workflows appear in the tree on the left. A file that could not be
+      loaded is listed in a banner with the reason and an <strong>Edit</strong> button.</li>
+  <li>Select a workflow and click <strong>Open</strong>. Then click <strong>Run first task</strong>, review the
+      result in the log panel, and continue with <strong>Run next task</strong>. Tasks run one at a time; nothing
+      runs on its own.</li>
+  <li>Click <strong>Open working folder</strong> to see the files the tasks wrote.</li>
+</ol>
+
+<h2 id="workflow-files">Workflow files</h2>
+<p>A workflow is a JSON file with a place in the tree (<code>hierarchicalPath</code>), a display
+<code>name</code>, and a list of <code>tasks</code>. Tasks pass files to each other: a task's
+<code>outputs</code> are file names in the workflow's working folder, and a later task's
+<code>inputs</code> refer to them as <code>"taskId.outputKey"</code>.</p>
+<p>This example loads three workbooks, validates the current CLQ v02 response, and writes a feedback checklist:</p>
+<pre><code>{
+  "hierarchicalPath": "ITRQ RefYear 2025:Stage 0",
+  "name": "CLQ v02 Validation",
+  "tasks": [
+    { "id": "load-current-response", "type": "StaticFileSource", "inputs": {},
+      "outputs": { "output": "clq_current_response.xlsx" },
+      "parameters": { "sourcePath": "C:\\ITRQ\\2025\\CLQ current response.xlsx" } },
+    { "id": "load-empty-template", "type": "StaticFileSource", "inputs": {},
+      "outputs": { "output": "clq_empty_template.xlsx" },
+      "parameters": { "sourcePath": "C:\\ITRQ\\2025\\CLQ empty template.xlsx" } },
+    { "id": "load-previous-response", "type": "StaticFileSource", "inputs": {},
+      "outputs": { "output": "clq_previous_response.xlsx" },
+      "parameters": { "sourcePath": "C:\\ITRQ\\2024\\CLQ response.xlsx" } },
+    { "id": "validate", "type": "ControlLevelQuestionValidation_v02",
+      "inputs": {
+        "currentResponse": "load-current-response.output",
+        "emptyTemplate": "load-empty-template.output",
+        "previousResponse": "load-previous-response.output"
+      },
+      "outputs": { "report": "clq-v02-validation-report.json" },
+      "parameters": { "configurationFullFilename": "configs/clq-v02-validation-config.json" } },
+    { "id": "assemble", "type": "FeedbackChecklistAssembler",
+      "inputs": { "findings01": "validate.report" },
+      "outputs": { "checklist": "clq-v02-feedback-checklist.xlsx" },
+      "parameters": { "configurationFullFilename": "configs/feedback-checklist-assembler-config.json" } }
+  ]
+}</code></pre>
+
+<h3>Rules</h3>
+<ul>
+  <li><code>hierarchicalPath</code> and <code>name</code> are required. Together they must be unique across all
+      workflow files. The older top-level <code>"id"</code> field is no longer accepted; rename it to
+      <code>hierarchicalPath</code>.</li>
+  <li><code>hierarchicalPath</code> may contain <code>:</code> to nest the workflow in the tree:
+      <code>"ITRQ RefYear 2025:Stage 0"</code> shows as <em>ITRQ RefYear 2025 &rarr; Stage 0 &rarr; name</em>.
+      Without a <code>:</code> the workflow is listed under <em>Ungrouped</em>.</li>
+  <li>Every path segment and the name become folder names, so they must be valid Windows folder names: none of
+      <code>&lt; &gt; : " / \ | ? *</code>, no trailing dot or space, no reserved names such as <code>CON</code>
+      or <code>NUL</code>. Keep them short: the working-folder path may be at most 199 characters long.</li>
+  <li>Each task needs <code>id</code>, <code>type</code>, <code>inputs</code> and <code>outputs</code>.
+      <code>inputs</code> and <code>outputs</code> may be empty (<code>{}</code>); <code>parameters</code> is optional.
+      All parameter values are strings, also numbers such as <code>"0.25"</code>.</li>
+  <li><code>type</code> must be one of the task types in the <a href="#library">Task library</a>, spelled exactly.</li>
+  <li>Inputs must refer to an output of another task in the same file. References to unknown tasks or outputs,
+      and circular references, are reported when the workflow is loaded.</li>
+  <li>Tasks run in dependency order: a task always runs after the tasks whose outputs it uses.</li>
+  <li>In JSON, a backslash in a Windows path must be doubled (<code>C:\\ITRQ\\file.xlsx</code>), or use forward
+      slashes (<code>C:/ITRQ/file.xlsx</code>).</li>
+</ul>
+
+<h2 id="paths">Paths</h2>
+<ul>
+  <li><strong>Configuration files</strong> (parameters ending in <code>FullFilename</code> that name a
+      <code>.json</code> file) and <code>sourcePath</code> / <code>destinationFolder</code>: an absolute path is
+      used as is; a relative path is resolved against the folder that contains <code>ItrqTool.exe</code>. The
+      shipped configuration files are therefore written as <code>configs/&hellip;</code>.</li>
+  <li><strong>Workbook paths of the diff tasks</strong> (<code>previousWorkbookFullFilename</code>,
+      <code>currentWorkbookFullFilename</code>, <code>file1Path</code>, <code>file2Path</code>) are used exactly as
+      written. Use absolute paths.</li>
+  <li>The <code>configs</code> folder ships with the app and holds the configuration files for every supported
+      questionnaire version. The task library names the file each task expects.</li>
+</ul>
+
+<h2 id="library">Task library</h2>
+<p>Every task type the app knows. Each card lists the task's inputs, outputs and parameters and ends with a JSON
+skeleton you can copy into the <code>tasks</code> list of a workflow. Replace every <code>&lt;&hellip;&gt;</code>
+placeholder, and rename the input references to the ids of your own upstream tasks. Optional parameters are
+listed in the table but left out of the skeleton.</p>
+<p class="note">Validation and inject tasks first check that every workbook has the expected layout for its
+questionnaire version (header cells on the expected sheet). A validation task reports a mismatch as a finding
+and still writes its report; an inject task stops and writes nothing.</p>
+
+<div class="library-tools">
+  <input id="filter" type="search" placeholder="Filter tasks, e.g. GD, inject, sourcePath" aria-label="Filter tasks">
+  <span class="count" id="count"></span>
+  <div class="family-links" id="family-links"></div>
+</div>
+<div id="library-cards"><p class="none">The task library needs JavaScript to display.</p></div>
+
+<h2 id="diff-layouts">Diff layout files</h2>
+<p>The three questionnaire diff tasks read the sheet layout of each workbook from a small JSON file you supply
+(<code>previousConfigurationFullFilename</code> / <code>currentConfigurationFullFilename</code>). The two years
+may use different layouts. Rows are 1-based Excel row numbers.</p>
+
+<h3>ControlLevelQuestionDiff</h3>
+<pre><code>{
+  "sheetName": "Control Level Questions",
+  "textColumn": "C",
+  "inputColumn": "D",
+  "chapterRows": [3, 20, 35],
+  "sectionRows": ["4:5-7", "8:9-11"]
+}</code></pre>
+<p><code>sectionRows</code>: one entry per section, <code>"&lt;section header row&gt;:&lt;first question row&gt;-&lt;last question row&gt;"</code>.</p>
+
+<h3>RiskLevelQuestionDiff</h3>
+<pre><code>{
+  "sheetName": "Risk Level Questions",
+  "numberColumn": "B",
+  "textColumn": "C",
+  "answerColumn": "D",
+  "explanationColumn": "E",
+  "sectionRows": ["4:5-12", "13:14-20"]
+}</code></pre>
+
+<h3>GeneralDataDiff</h3>
+<pre><code>{
+  "sheetName": "General Data",
+  "numberColumn": "B",
+  "textColumn": "C",
+  "answerColumns": ["D", "E", "F"],
+  "explanationColumn": "G",
+  "sectionRows": ["4:5(2), 7, 8(3)", "12:13, 14(2)"]
+}</code></pre>
+<p>A General Data question can span several rows: <code>"&lt;section header row&gt;:&lt;question start row&gt;(&lt;rows&gt;), &hellip;"</code>.
+<code>5(2)</code> is a question on rows 5&ndash;6; a row without <code>(&hellip;)</code> is a one-row question.</p>
+
+<h2 id="editing">Editing in the app</h2>
+<ul>
+  <li><strong>Edit workflow file</strong> (in the workflow list and in the run view) opens the workflow in the
+      built-in JSON editor. The editor checks the JSON as you type, including the workflow rules above, and
+      <strong>Go to problem</strong> jumps to the first error.</li>
+  <li>On the <strong>Parameters</strong> tab of the run view, <strong>Edit</strong> opens a parameter's
+      configuration file and <strong>Open folder</strong> shows a parameter's file or folder in Explorer.</li>
+  <li><strong>Insert file path&hellip;</strong> and <strong>Insert folder path&hellip;</strong> insert a correctly
+      escaped path; <strong>Open referenced file</strong> (F12) opens the file named under the cursor.</li>
+  <li>After saving a workflow, go back to the list to load the changed file.</li>
+</ul>
+
+<h2 id="working-folders">Working folders and logs</h2>
+<ul>
+  <li>Each workflow has its own working folder:
+      <code>%USERPROFILE%\Documents\ItrqTool\&lt;path segments&gt;\&lt;name&gt;</code>. All task outputs
+      (reports, checklists, injected workbooks) are written there.</li>
+  <li>The <strong>first</strong> task of a new run empties that folder, so files from an earlier run never mix
+      with the new results. Copy anything you want to keep before running the workflow again, or use a
+      <code>StaticFileSink</code> task to place results elsewhere. Close the files in Excel first; a locked file
+      makes the first task fail.</li>
+  <li>Log files (kept 14 days) are in <code>%USERPROFILE%\Documents\ItrqTool\logs</code>. In the app,
+      <strong>Copy log</strong> copies the log panel to the clipboard.</li>
+  <li>Both locations can be changed in <code>appsettings.json</code> next to the exe
+      (<code>WorkflowDataRoot</code>, <code>LogsDirectory</code>).</li>
+</ul>
+
+<h2 id="support">Support</h2>
+<p>When reporting a problem, include the workflow file, the text from <strong>Copy log</strong>, and the log
+file of that day.</p>
+
+<footer>ItrqTool read me. Generated with each release; the task library lists the task types of this build.</footer>
+</main>
+
+<script type="application/json" id="task-library">
+[
+  {
+    "type": "StaticFileSource",
+    "family": "Files",
+    "title": "Load a file into the workflow",
+    "summary": "Copies a file from anywhere on disk into the workflow's working folder, so that later tasks can use it. Usually the first task(s) of a workflow.",
+    "suggestedId": "load-current-response",
+    "inputs": [],
+    "outputs": [
+      { "key": "output", "description": "The copied file.", "example": "current_response.xlsx" }
+    ],
+    "parameters": [
+      { "key": "sourcePath", "required": true, "description": "The file to copy. Absolute, or relative to the app folder.", "example": "<absolute path to the workbook>" }
+    ],
+    "configs": []
+  },
+  {
+    "type": "StaticFileSink",
+    "family": "Files",
+    "title": "Place a result file outside the working folder",
+    "summary": "Copies a file produced by an earlier task to a folder of your choice under a name of your choice. The folder is created if it does not exist; an existing file of that name is replaced.",
+    "suggestedId": "place-result",
+    "inputs": [
+      { "key": "input", "description": "The file to place, e.g. the output of an inject task.", "example": "inject.output" }
+    ],
+    "outputs": [],
+    "parameters": [
+      { "key": "destinationFolder", "required": true, "description": "Target folder. Absolute, or relative to the app folder.", "example": "<absolute path to the destination folder>" },
+      { "key": "destinationFileName", "required": true, "description": "File name to write in that folder.", "example": "<file name, e.g. injected_current.xlsx>" }
+    ],
+    "configs": []
+  },
+  {
+    "type": "ControlLevelQuestionDiff",
+    "family": "Diff",
+    "title": "Control Level Questions: previous year vs current year",
+    "summary": "Matches the questions of two Control Level Questions sheets by text and reports added, removed, changed and unchanged questions, including changes to numbering, data validation and conditional formatting. Produces an interactive HTML report.",
+    "suggestedId": "clq-diff",
+    "inputs": [],
+    "outputs": [
+      { "key": "report", "description": "HTML diff report.", "example": "control-level-question-diff.html" }
+    ],
+    "parameters": [
+      { "key": "previousWorkbookFullFilename", "required": true, "description": "Previous year's workbook (absolute path).", "example": "<absolute path to the previous year's workbook>" },
+      { "key": "currentWorkbookFullFilename", "required": true, "description": "Current year's workbook (absolute path).", "example": "<absolute path to the current year's workbook>" },
+      { "key": "previousConfigurationFullFilename", "required": true, "description": "Layout file for the previous workbook (see Diff layout files).", "example": "<path to the previous year's CLQ layout .json>" },
+      { "key": "currentConfigurationFullFilename", "required": true, "description": "Layout file for the current workbook (see Diff layout files).", "example": "<path to the current year's CLQ layout .json>" },
+      { "key": "reportTitle", "required": false, "description": "Report heading. Default: Control Level Questions Diff Report.", "example": "Control Level Questions Diff Report" }
+    ],
+    "configs": []
+  },
+  {
+    "type": "RiskLevelQuestionDiff",
+    "family": "Diff",
+    "title": "Risk Level Questions: previous year vs current year",
+    "summary": "Like the CLQ diff, for Risk Level Questions sheets (number in its own column, sections only). Also reports changed explanation prompts. Produces an interactive HTML report.",
+    "suggestedId": "rlq-diff",
+    "inputs": [],
+    "outputs": [
+      { "key": "report", "description": "HTML diff report.", "example": "risk-level-question-diff.html" }
+    ],
+    "parameters": [
+      { "key": "previousWorkbookFullFilename", "required": true, "description": "Previous year's workbook (absolute path).", "example": "<absolute path to the previous year's workbook>" },
+      { "key": "currentWorkbookFullFilename", "required": true, "description": "Current year's workbook (absolute path).", "example": "<absolute path to the current year's workbook>" },
+      { "key": "previousConfigurationFullFilename", "required": true, "description": "Layout file for the previous workbook (see Diff layout files).", "example": "<path to the previous year's RLQ layout .json>" },
+      { "key": "currentConfigurationFullFilename", "required": true, "description": "Layout file for the current workbook (see Diff layout files).", "example": "<path to the current year's RLQ layout .json>" },
+      { "key": "reportTitle", "required": false, "description": "Report heading. Default: Risk Level Questions Diff Report.", "example": "Risk Level Questions Diff Report" }
+    ],
+    "configs": []
+  },
+  {
+    "type": "GeneralDataDiff",
+    "family": "Diff",
+    "title": "General Data: previous year vs current year",
+    "summary": "Matches the multi-row questions of two General Data sheets and reports question changes plus cell-by-cell changes to answer and explanation cells. Produces an interactive HTML report.",
+    "suggestedId": "gd-diff",
+    "inputs": [],
+    "outputs": [
+      { "key": "report", "description": "HTML diff report.", "example": "general-data-diff.html" }
+    ],
+    "parameters": [
+      { "key": "previousWorkbookFullFilename", "required": true, "description": "Previous year's workbook (absolute path).", "example": "<absolute path to the previous year's workbook>" },
+      { "key": "currentWorkbookFullFilename", "required": true, "description": "Current year's workbook (absolute path).", "example": "<absolute path to the current year's workbook>" },
+      { "key": "previousConfigurationFullFilename", "required": true, "description": "Layout file for the previous workbook (see Diff layout files).", "example": "<path to the previous year's GD layout .json>" },
+      { "key": "currentConfigurationFullFilename", "required": true, "description": "Layout file for the current workbook (see Diff layout files).", "example": "<path to the current year's GD layout .json>" },
+      { "key": "reportTitle", "required": false, "description": "Report heading. Default: General Data Diff Report.", "example": "General Data Diff Report" }
+    ],
+    "configs": []
+  },
+  {
+    "type": "CellRangeDiff",
+    "family": "Diff",
+    "title": "Compare cell ranges of two workbooks",
+    "summary": "Compares two sheets cell by cell at the same addresses, over the ranges you list. No question matching: each address is either changed or unchanged (a blank cell counts as a value). For simple sheets that have no dedicated diff task.",
+    "suggestedId": "cell-range-diff",
+    "inputs": [],
+    "outputs": [
+      { "key": "report", "description": "HTML diff report.", "example": "cell-range-diff.html" }
+    ],
+    "parameters": [
+      { "key": "file1Path", "required": true, "description": "Baseline workbook (absolute path).", "example": "<absolute path to the first workbook>" },
+      { "key": "file2Path", "required": true, "description": "Workbook to compare (absolute path).", "example": "<absolute path to the second workbook>" },
+      { "key": "sheet1Name", "required": true, "description": "Sheet in the first workbook.", "example": "<sheet name in the first workbook>" },
+      { "key": "sheet2Name", "required": true, "description": "Sheet in the second workbook; may differ from sheet1Name.", "example": "<sheet name in the second workbook>" },
+      { "key": "ranges", "required": true, "description": "A1 ranges, separated by semicolons, e.g. B2:F40;H2:H40.", "example": "<ranges, e.g. B2:F40;H2:H40>" },
+      { "key": "compareScope", "required": true, "description": "Value (cell text only) or ValueAndDvCf (also data validation and conditional formatting). No default.", "example": "Value" },
+      { "key": "reportTitle", "required": false, "description": "Report heading. Default: Cell Range Diff Report.", "example": "Cell Range Diff Report" }
+    ],
+    "configs": []
+  },
+  {
+    "type": "ControlLevelQuestionValidation_v01",
+    "family": "Validation",
+    "title": "Validate a CLQ v01 response",
+    "summary": "Checks the current year's Control Level Questions response against the empty auditor template (structure, unchanged reference texts and rules, required and allowed answers) and against the previous year's response (question identity, answer deviation). Writes a findings report for the FeedbackChecklistAssembler. Findings are results, not failures: the task fails only on unreadable files or an invalid configuration.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's CLQ v01 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty CLQ v01 auditor template.", "example": "load-empty-template.output" },
+      { "key": "previousResponse", "description": "Previous year's CLQ v01 response.", "example": "load-previous-response.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "clq-v01-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration: sheet, columns, chapter and section rows, allowed answers, deviation threshold, severity overrides.", "example": "configs/clq-v01-validation-config.json" }
+    ],
+    "configs": ["clq-v01-validation-config.json"]
+  },
+  {
+    "type": "ControlLevelQuestionValidation_v02",
+    "family": "Validation",
+    "title": "Validate a CLQ v02 response",
+    "summary": "As CLQ v01, for the v02 layout, which adds the answer-stability column (K) with its own required, allowed-value and unchanged-rule checks. Writes a findings report for the FeedbackChecklistAssembler.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's CLQ v02 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty CLQ v02 auditor template.", "example": "load-empty-template.output" },
+      { "key": "previousResponse", "description": "Previous year's CLQ v02 response.", "example": "load-previous-response.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "clq-v02-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration for CLQ v02.", "example": "configs/clq-v02-validation-config.json" }
+    ],
+    "configs": ["clq-v02-validation-config.json"]
+  },
+  {
+    "type": "RiskLevelQuestionValidation_v01",
+    "family": "Validation",
+    "title": "Validate an RLQ v01 response",
+    "summary": "Checks the current year's Risk Level Questions response (questions may span several rows) against the empty template and the previous year's response. A blank or duplicated cross-reference id stops the checks and is reported on its own. Writes a findings report for the FeedbackChecklistAssembler.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's RLQ v01 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty RLQ v01 auditor template.", "example": "load-empty-template.output" },
+      { "key": "previousResponse", "description": "Previous year's RLQ v01 response.", "example": "load-previous-response.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "rlq-v01-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration for RLQ v01.", "example": "configs/rlq-v01-validation-config.json" }
+    ],
+    "configs": ["rlq-v01-validation-config.json"]
+  },
+  {
+    "type": "RiskLevelQuestionValidation_v02",
+    "family": "Validation",
+    "title": "Validate an RLQ v02 response",
+    "summary": "As RLQ v01, for the v02 layout, which adds the 'how' explanation column (M). M is required when the material-change answer (L) is one of the configured trigger values, and the triggers must appear in L's dropdown list.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's RLQ v02 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty RLQ v02 auditor template.", "example": "load-empty-template.output" },
+      { "key": "previousResponse", "description": "Previous year's RLQ v02 response.", "example": "load-previous-response.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "rlq-v02-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration for RLQ v02.", "example": "configs/rlq-v02-validation-config.json" }
+    ],
+    "configs": ["rlq-v02-validation-config.json"]
+  },
+  {
+    "type": "GeneralDataValidation_v01",
+    "family": "Validation",
+    "title": "Validate a General Data v01 response",
+    "summary": "Checks each answer of the current year's General Data response against the empty template and the previous year's response, matching questions by their cross-reference id. Writes a findings report for the FeedbackChecklistAssembler.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's GD v01 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty GD v01 auditor template.", "example": "load-empty-template.output" },
+      { "key": "previousResponse", "description": "Previous year's GD v01 response.", "example": "load-previous-response.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "gd-v01-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "structureFullFilename", "required": true, "description": "GD v01 structure file: sheet, header row, columns and sections.", "example": "configs/gd-v01.json" },
+      { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; their missing-answer findings are not reported.", "example": "<path to the allowed-empty answers .json>" }
+    ],
+    "configs": ["gd-v01.json"]
+  },
+  {
+    "type": "GeneralDataValidation_v02_prev_v01",
+    "family": "Validation",
+    "title": "Validate a General Data v02 response against a v01 previous year",
+    "summary": "Checks a GD v02 response against the v02 empty template and a previous year's response in the v01 layout. Questions are matched across years by cross-reference id only, so reworded questions still match. Column M is required when the material-change answer (L) is a configured trigger value.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's GD v02 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty GD v02 auditor template.", "example": "load-empty-template.output" },
+      { "key": "previousResponse", "description": "Previous year's GD v01 response.", "example": "load-previous-response.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "gd-v02-prev-v01-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "currentStructureFullFilename", "required": true, "description": "GD v02 structure file (current response and template).", "example": "configs/gd-v02.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "GD v01 structure file (previous response).", "example": "configs/gd-v01.json" },
+      { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
+      { "key": "materialChangeExplanationTriggers", "required": true, "description": "Values of column L that make column M required, separated by semicolons, e.g. Yes or Yes;Partly.", "example": "Yes" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; their missing-answer findings are not reported.", "example": "<path to the allowed-empty answers .json>" }
+    ],
+    "configs": ["gd-v02.json", "gd-v01.json"]
+  },
+  {
+    "type": "FeedbackChecklistAssembler",
+    "family": "Reporting",
+    "title": "Turn validation findings into a feedback checklist",
+    "summary": "Reads one or more findings reports of validation tasks and writes all findings into a copy of the checklist Excel template, one row per finding. Inputs are processed in alphabetical order of their keys, so name them findings01, findings02, and so on.",
+    "suggestedId": "assemble",
+    "inputs": [
+      { "key": "findings01", "description": "A findings report of a validation task. Any key name is allowed; add findings02, findings03, ... for more reports.", "example": "validate.report" }
+    ],
+    "outputs": [
+      { "key": "checklist", "description": "Feedback checklist (Excel).", "example": "feedback-checklist.xlsx" }
+    ],
+    "parameters": [
+      { "key": "configurationFullFilename", "required": true, "description": "Checklist configuration: template workbook path, sheet name, first data row and column letters.", "example": "configs/feedback-checklist-assembler-config.json" }
+    ],
+    "configs": ["feedback-checklist-assembler-config.json"]
+  },
+  {
+    "type": "ControlLevelQuestionInject_v02_to_v01",
+    "family": "Inject",
+    "title": "Carry a CLQ v02 previous-year response into a CLQ v01 template",
+    "summary": "Writes the previous year's answers and explanations into the 'last year' reference columns of a copy of the current template. Where the previous year said the answer is not stable, the answer and texts are carried forward as well. Only confidently matched questions are written; unclear matches are reported and left untouched.",
+    "suggestedId": "inject",
+    "inputs": [
+      { "key": "previousResponse", "description": "Previous year's CLQ v02 response.", "example": "load-previous-response.output" },
+      { "key": "currentTemplate", "description": "Current year's empty CLQ v01 template.", "example": "load-current-template.output" }
+    ],
+    "outputs": [
+      { "key": "output", "description": "The filled copy of the template (Excel). Use a StaticFileSink to place it.", "example": "injected.xlsx" }
+    ],
+    "parameters": [
+      { "key": "configurationFullFilename", "required": true, "description": "Inject configuration; it names the two validation configurations that describe the sheets.", "example": "configs/clq-inject-config.json" }
+    ],
+    "configs": ["clq-inject-config.json"]
+  },
+  {
+    "type": "RiskLevelQuestionInject_v01_to_v02",
+    "family": "Inject",
+    "title": "Carry an RLQ v01 previous-year response into an RLQ v02 template",
+    "summary": "Writes the previous year's answers, explanations and 'provided by' values into the reference columns of a copy of the current template. Answers are only written when they satisfy the template's data validation. Only confidently matched questions are written.",
+    "suggestedId": "inject",
+    "inputs": [
+      { "key": "previousResponse", "description": "Previous year's RLQ v01 response.", "example": "load-previous-response.output" },
+      { "key": "currentTemplate", "description": "Current year's empty RLQ v02 template.", "example": "load-current-template.output" }
+    ],
+    "outputs": [
+      { "key": "output", "description": "The filled copy of the template (Excel). Use a StaticFileSink to place it.", "example": "injected.xlsx" }
+    ],
+    "parameters": [
+      { "key": "configurationFullFilename", "required": true, "description": "Inject configuration; it names the two validation configurations that describe the sheets.", "example": "configs/rlq-inject-config.json" }
+    ],
+    "configs": ["rlq-inject-config.json"]
+  },
+  {
+    "type": "RiskLevelQuestionInjectED_v01_to_v02",
+    "family": "Inject",
+    "title": "Carry an RLQ ED v01 previous-year response into an RLQ ED v02 template",
+    "summary": "The RLQ inject for the ED entity, which has three answer columns (total, Holding, EBOe). Each answer column is written to its own reference column; answers are only written when they satisfy the template's data validation.",
+    "suggestedId": "inject",
+    "inputs": [
+      { "key": "previousResponse", "description": "Previous year's RLQ ED v01 response.", "example": "load-previous-response.output" },
+      { "key": "currentTemplate", "description": "Current year's empty RLQ ED v02 template.", "example": "load-current-template.output" }
+    ],
+    "outputs": [
+      { "key": "output", "description": "The filled copy of the template (Excel). Use a StaticFileSink to place it.", "example": "injected.xlsx" }
+    ],
+    "parameters": [
+      { "key": "configurationFullFilename", "required": true, "description": "ED inject configuration; it names the two ED column configurations.", "example": "configs/rlq-ed-inject-config.json" }
+    ],
+    "configs": ["rlq-ed-inject-config.json", "rlq-ed-v01-columns-config.json", "rlq-ed-v02-columns-config.json"]
+  },
+  {
+    "type": "GeneralDataInject_v01_to_v02",
+    "family": "Inject",
+    "title": "Carry a GD v01 previous-year response into a GD v02 template",
+    "summary": "Matches questions by cross-reference id and writes each previous answer and explanation into the reference columns of a copy of the current template. A matched question whose text changed a lot is reported and left untouched.",
+    "suggestedId": "inject",
+    "inputs": [
+      { "key": "previousResponse", "description": "Previous year's GD v01 response.", "example": "load-previous-response.output" },
+      { "key": "currentTemplate", "description": "Current year's empty GD v02 template.", "example": "load-current-template.output" }
+    ],
+    "outputs": [
+      { "key": "output", "description": "The filled copy of the template (Excel). Use a StaticFileSink to place it.", "example": "injected.xlsx" }
+    ],
+    "parameters": [
+      { "key": "configurationFullFilename", "required": true, "description": "Inject configuration, including the text-similarity threshold for matched questions.", "example": "configs/gd-inject-config.json" }
+    ],
+    "configs": ["gd-inject-config.json"]
+  },
+  {
+    "type": "CellRangeInject",
+    "family": "Inject",
+    "title": "Copy cell values from one workbook into a template",
+    "summary": "Copies the values of listed source cells or ranges into the listed target cells of a copy of the target template, keeping the template's formatting. No questionnaire logic and no layout check.",
+    "suggestedId": "inject",
+    "inputs": [
+      { "key": "source", "description": "Workbook to copy values from.", "example": "load-source.output" },
+      { "key": "targetTemplate", "description": "Workbook to copy values into (it is not changed; a copy is written).", "example": "load-target.output" }
+    ],
+    "outputs": [
+      { "key": "output", "description": "The filled copy of the target (Excel). Use a StaticFileSink to place it.", "example": "injected.xlsx" }
+    ],
+    "parameters": [
+      { "key": "sourceSheetName", "required": true, "description": "Sheet to read from.", "example": "<sheet name in the source workbook>" },
+      { "key": "targetSheetName", "required": true, "description": "Sheet to write to.", "example": "<sheet name in the target workbook>" },
+      { "key": "mappings", "required": true, "description": "source->target pairs separated by semicolons. Each side is a cell (D2) or a range (B2:B4); a range must have the same shape on both sides, e.g. B2:B4->G2:G4; D2->I2.", "example": "<mappings, e.g. B2:B4->G2:G4; D2->I2>" }
+    ],
+    "configs": []
+  }
+]
+</script>
+
+<script>
+(function () {
+  "use strict";
+  var FAMILY_ORDER = ["Files", "Diff", "Validation", "Reporting", "Inject"];
+  var FAMILY_TITLES = {
+    Files: "Files: load and place",
+    Diff: "Diff: compare two years",
+    Validation: "Validation: check a response",
+    Reporting: "Reporting",
+    Inject: "Inject: carry last year into this year"
+  };
+
+  var library = JSON.parse(document.getElementById("task-library").textContent);
+
+  // The skeleton is the workflow task node: id, type, inputs, outputs, and the REQUIRED parameters.
+  // ReadmeTaskLibraryTests builds the same object to prove every skeleton loads.
+  function skeletonOf(task) {
+    var node = { id: task.suggestedId, type: task.type, inputs: {}, outputs: {} };
+    task.inputs.forEach(function (i) { node.inputs[i.key] = i.example; });
+    task.outputs.forEach(function (o) { node.outputs[o.key] = o.example; });
+    var required = task.parameters.filter(function (p) { return p.required; });
+    if (required.length > 0) {
+      node.parameters = {};
+      required.forEach(function (p) { node.parameters[p.key] = p.example; });
+    }
+    return JSON.stringify(node, null, 2);
+  }
+
+  function el(tag, className, text) {
+    var e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function code(text) { return el("code", null, text); }
+
+  function table(headers, rows) {
+    if (rows.length === 0) return el("p", "none", "None.");
+    var t = el("table"), head = el("tr");
+    headers.forEach(function (h) { head.appendChild(el("th", null, h)); });
+    var thead = el("thead"); thead.appendChild(head); t.appendChild(thead);
+    var tbody = el("tbody");
+    rows.forEach(function (cells) {
+      var tr = el("tr");
+      cells.forEach(function (c) {
+        var td = el("td");
+        if (typeof c === "string") td.textContent = c; else td.appendChild(c);
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    t.appendChild(tbody);
+    return t;
+  }
+
+  function copyText(text, button) {
+    function done(ok) {
+      button.textContent = ok ? "Copied" : "Select and copy manually";
+      button.classList.toggle("done", ok);
+      setTimeout(function () { button.textContent = "Copy JSON"; button.classList.remove("done"); }, 1600);
+    }
+    function fallback() {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(area);
+      done(ok);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function card(task) {
+    var c = el("article", "card");
+    c.id = "task-" + task.type;
+    c.dataset.search = [task.type, task.family, task.title, task.summary]
+      .concat(task.inputs.map(function (i) { return i.key; }))
+      .concat(task.outputs.map(function (o) { return o.key; }))
+      .concat(task.parameters.map(function (p) { return p.key; }))
+      .concat(task.configs).join(" ").toLowerCase();
+
+    c.appendChild(el("h4", null, task.type));
+    c.appendChild(el("p", "title", task.title));
+    c.appendChild(el("p", null, task.summary));
+
+    c.appendChild(el("p", "label", "Inputs"));
+    c.appendChild(table(["Key", "File"], task.inputs.map(function (i) { return [code(i.key), i.description]; })));
+
+    c.appendChild(el("p", "label", "Outputs"));
+    c.appendChild(table(["Key", "File"], task.outputs.map(function (o) { return [code(o.key), o.description]; })));
+
+    c.appendChild(el("p", "label", "Parameters"));
+    c.appendChild(table(["Key", "", "Meaning"], task.parameters.map(function (p) {
+      return [code(p.key), el("span", "badge " + (p.required ? "req" : "opt"), p.required ? "required" : "optional"), p.description];
+    })));
+
+    if (task.configs.length > 0) {
+      c.appendChild(el("p", "label", "Shipped configuration files"));
+      var list = el("p");
+      task.configs.forEach(function (name, i) {
+        if (i > 0) list.appendChild(document.createTextNode(", "));
+        list.appendChild(code("configs/" + name));
+      });
+      c.appendChild(list);
+    }
+
+    var json = skeletonOf(task);
+    var head = el("div", "skeleton-head");
+    head.appendChild(el("p", "label", "JSON skeleton"));
+    var button = el("button", "copy", "Copy JSON");
+    button.type = "button";
+    button.addEventListener("click", function () { copyText(json, button); });
+    head.appendChild(button);
+    c.appendChild(head);
+    var pre = el("pre"); pre.appendChild(el("code", null, json));
+    c.appendChild(pre);
+    return c;
+  }
+
+  var container = document.getElementById("library-cards");
+  container.textContent = "";
+  var links = document.getElementById("family-links");
+  var sections = [];
+
+  FAMILY_ORDER.forEach(function (family) {
+    var tasks = library.filter(function (t) { return t.family === family; });
+    if (tasks.length === 0) return;
+    var section = el("section");
+    section.id = "family-" + family;
+    section.appendChild(el("h3", null, FAMILY_TITLES[family] || family));
+    var cards = tasks.map(card);
+    cards.forEach(function (c) { section.appendChild(c); });
+    container.appendChild(section);
+    sections.push({ section: section, cards: cards });
+
+    var a = el("a", null, family + " (" + tasks.length + ")");
+    a.href = "#family-" + family;
+    links.appendChild(a);
+  });
+
+  var count = document.getElementById("count");
+  function applyFilter() {
+    var terms = document.getElementById("filter").value.toLowerCase().split(/\s+/).filter(Boolean);
+    var shown = 0;
+    sections.forEach(function (s) {
+      var any = false;
+      s.cards.forEach(function (c) {
+        var match = terms.every(function (t) { return c.dataset.search.indexOf(t) >= 0; });
+        c.classList.toggle("hidden", !match);
+        if (match) { any = true; shown++; }
+      });
+      s.section.classList.toggle("hidden", !any);
+    });
+    count.textContent = shown + " of " + library.length + " tasks";
+  }
+  document.getElementById("filter").addEventListener("input", applyFilter);
+  applyFilter();
+})();
+</script>
+</body>
+</html>

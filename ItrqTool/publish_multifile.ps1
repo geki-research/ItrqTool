@@ -8,8 +8,8 @@
   under publish-multifile/ (loose DLLs alongside the exe, no single-file
   bundling), stages appsettings.json alongside the exe, wipes the published
   workflows/ folder clean (developer-side workflows are reference only and
-  never ship to end users), and writes a README.txt quick-start guide for
-  end users.
+  never ship to end users), and copies README.html (quick start + task
+  library, source publish-assets/README.html) for end users.
 
   This is a sibling of publish.ps1 (single-file build). It exists because the
   single-file bundle has been observed to fail to resolve ClosedXML at
@@ -186,110 +186,18 @@ if (Test-Path $publishWorkflowsDir) {
 $publishTemplates = Join-Path $publishDir 'templates'
 if (Test-Path $publishTemplates) { Remove-Item $publishTemplates -Recurse -Force }
 
-# Generate README.txt for end users.
-$readmePath = Join-Path $publishDir 'README.txt'
-$readmeContent = @'
-ItrqTool - Quick start
-======================
-
-This is a proof-of-concept build of ItrqTool, an Excel
-audit questionnaire diff tool.
-
-Requirements
-------------
-- Windows 10 or later, 64-bit
-- .NET 10 Desktop Runtime installed system-wide
-  (download from https://dotnet.microsoft.com)
-
-Getting started
----------------
-1. Unzip the entire folder anywhere on your machine.
-   Do not run from inside the zip. This is a multi-file
-   build: keep every loose .dll file alongside
-   ItrqTool.exe - do not move or delete any of them.
-
-2. Create one or more workflow JSON files in the
-   workflows/ subdirectory. Each defines what the app
-   should do (e.g. compare two auditor questionnaires).
-
-   A workflow file looks like this:
-
-     {
-       "id": "control-level-question-diff",
-       "name": "Control Level Question Diff",
-       "tasks": [
-         {
-           "id": "diff-report",
-           "type": "ControlLevelQuestionDiff",
-           "inputs": {},
-           "outputs": {
-             "report": "control-level-question-diff.html"
-           },
-           "parameters": {
-             "previousWorkbookFullFilename":
-               "<absolute path to previous year's workbook>",
-             "currentWorkbookFullFilename":
-               "<absolute path to current year's workbook>",
-             "previousConfigurationFullFilename":
-               "configs/clq-v01.structure.json",
-             "currentConfigurationFullFilename":
-               "configs/clq-v02.structure.json"
-           }
-         }
-       ]
-     }
-
-   The configs/ subdirectory ships with the install and
-   contains the structure configs for all supported versions.
-   Relative paths (e.g. configs/clq-v01.structure.json) are
-   resolved against the install directory automatically.
-
-3. The clq-structure.json files in configs/ describe the row
-   layout of each supported auditor workbook version. For
-   reference, the structure of a config file is:
-
-     {
-       "sheetName": "Control Level Questions",
-       "textColumn": "C",
-       "inputColumn": "D",
-       "chapterRows": [3, 20, 35],
-       "sectionRows": [
-         "4:5-7",
-         "8:9-11"
-       ]
-     }
-
-   chapterRows: row numbers of chapter headers.
-   sectionRows: one entry per section, formatted
-     "<sectionHeaderRow>:<firstQuestionRow>-<lastQuestionRow>"
-
-4. Launch ItrqTool.exe. Your workflow appears in the
-   tree on the left. Select it, click Open, then click
-   "Run first task".
-
-Working files
--------------
-Each workflow has a working folder under
-  %USERPROFILE%\Documents\ItrqTool\<workflow-id>
-
-Output files (HTML diff reports etc.) live there.
-Click "Open working folder" from the run view to open
-it in Explorer.
-
-Logs
-----
-Rolling log files (14 days retained) live under
-  %USERPROFILE%\Documents\ItrqTool\logs
-
-Inside the app, the log panel can be copied to the
-clipboard via the "Copy log" button.
-
-Support
--------
-This is a proof-of-concept build. Report problems with
-the log content so issues can be diagnosed.
-'@
-$readmeContent | Out-File -FilePath $readmePath -Encoding ASCII
+# Ship README.html for end users: quick start, workflow format and the task library.
+# The source is publish-assets/README.html (kept in step with the task classes by
+# ItrqTool.Integration.Tests/PublishAssets/ReadmeTaskLibraryTests.cs). A missing source
+# is a deployment defect and fails the publish.
+$readmeSource = Join-Path $repoRoot 'publish-assets\README.html'
+if (-not (Test-Path $readmeSource)) {
+    throw "Publish verification FAILED: README source not found at $readmeSource"
+}
+Copy-Item -Path $readmeSource -Destination (Join-Path $publishDir 'README.html') -Force
+$legacyReadme = Join-Path $publishDir 'README.txt'
+if (Test-Path $legacyReadme) { Remove-Item $legacyReadme -Force }
+Write-Host "  publish-verify: README.html staged" -ForegroundColor Green
 
 $sizeMB = [Math]::Round((Get-Item $exePath).Length / 1MB, 2)
 $dllCount = (Get-ChildItem -Path $publishDir -Filter '*.dll' -File).Count
