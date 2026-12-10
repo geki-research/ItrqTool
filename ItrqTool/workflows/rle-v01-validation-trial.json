@@ -1,0 +1,20 @@
+{ "hierarchicalPath": "rle-v01-validation-trial", "name": "RLE v01 — Validation Trial", "tasks": [
+  { "id":"load-current-response","type":"StaticFileSource","inputs":{},
+    "outputs":{"output":"rle_current_response.xlsx"},
+    "parameters":{"sourcePath":"trial-workbooks/rle-v01/rle_current_response.xlsx"} },
+  { "id":"load-empty-template","type":"StaticFileSource","inputs":{},
+    "outputs":{"output":"rle_empty_template.xlsx"},
+    "parameters":{"sourcePath":"trial-workbooks/rle-v01/rle_empty_template.xlsx"} },
+  { "id":"load-previous-response","type":"StaticFileSource","inputs":{},
+    "outputs":{"output":"rle_previous_response.xlsx"},
+    "parameters":{"sourcePath":"trial-workbooks/rle-v01/rle_previous_response.xlsx"} },
+  { "id":"validate","type":"RiskLevelExposureValidation_v01",
+    "inputs":{"currentResponse":"load-current-response.output","emptyTemplate":"load-empty-template.output",
+              "previousResponse":"load-previous-response.output"},
+    "outputs":{"report":"rle-v01-validation-report.json"},
+    "parameters":{"currentStructureFullFilename":"configs/rle-v01-validation-trial-structure.json",
+                  "previousStructureFullFilename":"configs/rle-v01-validation-trial-structure.json"} },
+  { "id":"assemble","type":"FeedbackChecklistAssembler","inputs":{"findings01":"validate.report"},
+    "outputs":{"checklist":"rle-v01-feedback-checklist.xlsx"},
+    "parameters":{"configurationFullFilename":"configs/feedback-checklist-assembler-config.json"} }
+]}

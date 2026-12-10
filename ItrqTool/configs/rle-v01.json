@@ -1,0 +1,21 @@
+{
+  "questionnaire": "rle",
+  "version": "v01",
+  "formatVersion": 1,
+  "sheetName": "IT Risk Level Assessment",
+  "headerRow": 2,
+  "columns": {
+    "domain":              { "column": "D", "header": "Questions to the IT Risk Level\nUnless specified otherwise, the question shall be answered in relation to the reference year \n(1 January 2025 to 31  December 2025)" },
+    "previousAnswer":      { "column": "E", "header": "Last Year's\nOverall IT Risk Level Self-Assessment" },
+    "previousExplanation": { "column": "F", "header": "Last Year's Explanation" },
+    "answer":              { "column": "G", "header": "↓ Overall IT Risk Level Self-Assessment ↓" },
+    "explanation":         { "column": "H", "header": "↓ Provided Explanations ↓\nPlease indicate here strengths and weaknesses leading to the self-assessment score as well as explanations if the score deviates from last year's.  " },
+    "providedBy":          { "column": "K", "header": "↓ Answer (to be) \nprovided by ↓" }
+  },
+  "domains": [
+    { "row": 3, "name": "IT security risk" },
+    { "row": 5, "name": "IT availability and continuity risk" },
+    { "row": 7, "name": "IT change risk" },
+    { "row": 9, "name": "IT data integrity risk" }
+  ]
+}

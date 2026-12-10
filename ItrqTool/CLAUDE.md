@@ -124,7 +124,7 @@ inline.
 
 ## Version contract permanence (VCP)
 
-Each shipped questionnaire version (vNN — e.g. CLQ-v01/v02, RLQ-v01/v02, GD-v01/v02, RLE-v01/v02, …)
+Each shipped questionnaire version (vNN — e.g. CLQ-v01/v02, RLQ-v01/v02, GD-v01/v02, RLE-v01, …)
 is a special-purpose implementation of ONE concrete worksheet structure. The external auditor is
 unconstrained and may change anything between audits; real workbooks built to each shipped structure
 exist, so the tool must ALWAYS be able to process every shipped version.
@@ -283,11 +283,8 @@ Diff tasks come in two families:
   file(s) named by node parameters. CLQ/RLQ share `HtmlQuestionDiffReportWriter`; GD has its own.
 - **General-purpose, parameter-driven** (`CellRangeDiff`): compares two workbooks cell-by-cell
   at the same address over configured ranges — no matching, no sections — and is reusable across
-  structurally simple sheets. It has **no config file**: all settings are inline parameters on
-  the workflow-JSON node — `file1Path`, `file2Path`, `sheet1Name`, `sheet2Name`, `ranges`
-  (a semicolon-delimited A1 string, e.g. `"B2:F40;H2:H40"`), `compareScope` (`Value` |
-  `ValueAndDvCf`, required), optional `reportTitle`; output via the node's `outputs.report`.
-  Full contract and report shape: see the `cell-range-diff` skill.
+  structurally simple sheets. It has **no config file**: all settings (files, sheets, A1 `ranges`,
+  `compareScope`) are inline node parameters — see the `cell-range-diff` skill.
 
 ### Validation tasks
 
@@ -295,7 +292,7 @@ Questionnaire **validation** tasks check a current-year response against the emp
 (within-year: structure, frozen values, frozen constraints, input validity) and the previous-year
 response (cross-year: question identity), emitting a `ValidationReport` consumed by
 `FeedbackChecklistAssembler`. They are documented in skills, loaded on demand:
-`.claude/skills/{clq-validation,clq-validation-v02,rlq-validation,gd-validation}/SKILL.md`.
+`.claude/skills/{clq-validation,clq-validation-v02,rlq-validation,gd-validation,rle-validation}/SKILL.md`.
 
 All validation stacks run on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core: a per-version
 record (`: IAlignmentIdentity`), a config, a `…Profile.Build` that composes declarative extension
@@ -304,8 +301,8 @@ thin task that calls into `ValidationPipeline`, whose entry points nest from ful
 `Run` (read + parse + DV-patch ×3) → `RunFromParsed` (IO-free; findings only) → `RunFromParsedGated`
 (`AlignmentEngine.Align`) → `RunFromAlignedGated` (catalogue/gate/baseline/extension chain). Single-row validators (e.g. CLQ) call `Run`; multi-row
 validators that supply their own bespoke parser (RLQ-v01/v02) call `RunFromParsedGated` directly
-(the identity-gate overload, `HaltOnMalformedKeys:true`) after their own read/parse/patch; GD
-calls `RunFromAlignedGated` directly, owning its own alignment.
+(the identity-gate overload, `HaltOnMalformedKeys:true`) after their own read/parse/patch; GD and
+RLE call `RunFromAlignedGated` directly, owning their alignment.
 - **`clq-validation` (v01)** — `ClqV01Profile`; column map D/E/F/H/I/J/**M**/**N**, no K stability column.
 - **`clq-validation-v02`** — `ClqV02Profile`; inserts answer-stability at **K** (provided-by → N, xref-id → O).
 - **RLQ-v01/v02** (`RiskLevelQuestionValidation_v01` / `_v02`) — `RlqV01Profile` / `RlqV02Profile`; bespoke
@@ -314,6 +311,8 @@ calls `RunFromAlignedGated` directly, owning its own alignment.
 - **GD** (`GeneralDataValidation_v01`; `GeneralDataValidation_v02_prev_v01` = v02 current/template with a
   v01 previous lifted into v02 shape) — own parser, DV patcher and qid-join aligner, enters at
   **`RunFromAlignedGated`**; a pre-align section-header gate halts (task still succeeds). See `gd-validation`.
+- **RLE** (`RiskLevelExposureValidation_v01`, sheet "IT Risk Level Assessment") — two-row domains (name in D,
+  answers on the row below), own reader and by-name aligner, a domain-name gate halts. See `rle-validation`.
 
 **Inject tasks** (previous-year response → current-year template; each version pair VCP-frozen):
 `ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
@@ -324,7 +323,7 @@ calls `RunFromAlignedGated` directly, owning its own alignment.
 
 Every questionnaire validation and inject task first proves each input worksheet IS the expected
 version: `StructureGate.VerifyAll` → `IWorksheetStructureMediator` compares header cells against the
-shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD validation uses the headers of its structure file `configs/gd-vNN.json` instead. Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
+shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD and RLE validation use the headers of their structure files (`configs/gd-vNN.json`, `configs/rle-v01.json`) instead. Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
 `structure.unexpected-worksheet-structure` finding per workbook (validation: prepended to the report,
 task still succeeds; inject: emitted as Errors, task fails, nothing written); **AssetError** (schema
 missing/unparseable/unsupported `schemaFormatVersion`) → `Succeeded:false`. A new shipped version
@@ -681,7 +680,8 @@ This codebase uses Claude Code's layered documentation model:
   force-load it. Sheet-specific specs and infrequent task guides (publishing) live
   here. Current skills: `diff-task-conventions`, `clq-diff`, `rlq-diff`, `gd-diff`,
   `cell-range-diff`, `clq-validation`, `clq-validation-v02`, `rlq-validation`, `gd-validation`,
-  `inject-tasks`, `auditor-change-runbook`, `presentation-conventions`, `json-editor`, `deployment`.
+  `rle-validation`, `inject-tasks`, `auditor-change-runbook`, `presentation-conventions`, `json-editor`,
+  `deployment`.
 
 **Hard constraints never move to a skill.** Every non-negotiable rule, the
 conservative-input posture, and the detect-everything principle stay in CLAUDE.md

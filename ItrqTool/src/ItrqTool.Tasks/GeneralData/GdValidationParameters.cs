@@ -1,5 +1,6 @@
 using System.Globalization;
 using ItrqTool.Domain.Validation;
+using ItrqTool.Tasks.QuestionnaireValidation.Config;
 
 namespace ItrqTool.Tasks.GeneralData;
 
@@ -23,7 +24,7 @@ public sealed record GdValidationParameters(
 {
     public const string DeviationThresholdKey = "deviationThreshold";
     public const string TriggersKey           = "materialChangeExplanationTriggers";
-    public const string SeverityOverridesKey  = "severityOverrides";
+    public const string SeverityOverridesKey  = SeverityOverridesParameter.Key;
 
     /// <summary>
     /// Reads the settings from <paramref name="parameters"/>. <paramref name="withTriggers"/> is true for
@@ -69,47 +70,11 @@ public sealed record GdValidationParameters(
             errors.Add($"{TriggersKey} is not used by this task; remove it.");
         }
 
-        // severityOverrides
-        var overrides = new Dictionary<string, FindingEvaluation>(StringComparer.Ordinal);
-        if (parameters.TryGetValue(SeverityOverridesKey, out var rawOverrides) && !string.IsNullOrWhiteSpace(rawOverrides))
-        {
-            foreach (var pair in rawOverrides.Split(';'))
-            {
-                var trimmed = pair.Trim();
-                if (trimmed.Length == 0)
-                {
-                    errors.Add($"{SeverityOverridesKey} contains an empty entry.");
-                    continue;
-                }
-                var eq = trimmed.IndexOf('=');
-                var id = eq < 0 ? "" : trimmed[..eq].Trim();
-                var severity = eq < 0 ? "" : trimmed[(eq + 1)..].Trim();
-                if (id.Length == 0 || severity.Length == 0 || severity.Contains('='))
-                {
-                    errors.Add($"{SeverityOverridesKey} entry '{trimmed}' is not of the form id=Severity.");
-                    continue;
-                }
-                if (!TryParseSeverity(severity, out var evaluation))
-                {
-                    errors.Add($"{SeverityOverridesKey} entry '{trimmed}': '{severity}' is not a severity " +
-                               $"({string.Join(", ", Enum.GetNames<FindingEvaluation>())}).");
-                    continue;
-                }
-                if (!overrides.TryAdd(id, evaluation))
-                    errors.Add($"{SeverityOverridesKey} names '{id}' more than once.");
-            }
-        }
+        // severityOverrides (shared with the other structure-file validators)
+        parameters.TryGetValue(SeverityOverridesKey, out var rawOverrides);
+        var overrides = SeverityOverridesParameter.Parse(rawOverrides, errors);
 
         result = errors.Count == 0 ? new GdValidationParameters(threshold, triggers, overrides) : null;
         return errors;
-    }
-
-    // Names only (case-insensitive) — a number would parse as an enum value but is not a severity name.
-    private static bool TryParseSeverity(string text, out FindingEvaluation evaluation)
-    {
-        evaluation = default;
-        return char.IsLetter(text[0])
-               && Enum.TryParse(text, ignoreCase: true, out evaluation)
-               && Enum.IsDefined(evaluation);
     }
 }

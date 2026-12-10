@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -19,6 +19,7 @@ Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-v
 | clq-validation-v02 | `clq-validation-v02/` | CLQ_v02 validation task on the generic core (18 baseline + 3 stability findings) |
 | rlq-validation | `rlq-validation/` | RLQ validation tasks (v01/v02) — multi-row bespoke parser via RunFromParsedGated; 14/17 findings |
 | gd-validation | `gd-validation/` | GD validation tasks: v01, and v02 with a v01 previous year (lift, XrefId-only matching, column M rules); 16 / 18 findings |
+| rle-validation | `rle-validation/` | IT Risk Level Assessment (RLE) v01 validation: two-row domains matched by name, structure file per reference year; 7 findings |
 | inject-tasks | `inject-tasks/` | The five inject tasks (CLQ v02→v01, RLQ v01→v02, RLQ-ED v01→v02, GD v01→v02, CellRangeInject) |
 | auditor-change-runbook | `auditor-change-runbook/` | Runbook for an auditor-mandated questionnaire change (add/remove/move a within-year input column) on a core validator |
 | presentation-conventions | `presentation-conventions/` | WPF/MVVM Presentation-layer reference (view models, UI-model records, shell/navigation, composition root) |
@@ -277,6 +278,25 @@ in L's template list, read from MaterialChangeRequired sections). Malformed keys
 addressed at the previous file's xref column (`GdMalformedKeyCheck`). Covers column maps (v02 inserted M: provided-by O→P, xref Q→R), the structure
 file and task settings, trial workflows, and the integration fixtures
 (v02 workbooks derived from the v01 writers by inserting column M).
+
+---
+
+## rle-validation
+
+**Scope:** IT Risk Level Assessment (RLE) validation — `RiskLevelExposureValidation_v01`
+(`RiskLevelExposureValidationV01Task`).
+
+**Summary:** Each domain is two rows (name in D; previous answer/explanation E/F, answer G, explanation H,
+provided-by K on the row below). One structure file per reference year (`configs/rle-v01.json`: sheet, header
+row, role → column letter + row-2 header, domains) feeds the reader and the in-memory structure gate;
+`currentStructureFullFilename` governs current response + template, `previousStructureFullFilename` the
+previous response; optional `severityOverrides` (shared parser with GD, ids checked up front). `RleReader`
+reads only the declared cells (one `ReadCells`), a domain-name gate halts on a wrong or empty D{n},
+`RleAligner` joins by domain name (previous year only where it has the domain), then `RunFromAlignedGated`.
+Catalogue (7 ids): G required, G conforms to and keeps the template DV, H required (all Error), changed risk
+level vs last year (`cross-year.answer-changed`, Information), domain-name mismatch (Fatal). E/F/K are not
+checked. Covers the structure file, pipeline, catalogue, trial workflow and the `RleV01` integration fixtures
+(workbooks built from the production structure file).
 
 ---
 

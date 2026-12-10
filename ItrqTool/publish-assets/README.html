@@ -500,6 +500,27 @@ file of that day.</p>
     "configs": ["gd-v02.json", "gd-v01.json"]
   },
   {
+    "type": "RiskLevelExposureValidation_v01",
+    "family": "Validation",
+    "title": "Validate an IT Risk Level Assessment (RLE) v01 response",
+    "summary": "Checks the current year's IT Risk Level Assessment sheet: every domain needs a risk level that matches the template's list and an explanation. A risk level that differs from the previous year's for the same domain is reported for information. Domains are matched by name.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's RLE v01 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty RLE v01 auditor template.", "example": "load-empty-template.output" },
+      { "key": "previousResponse", "description": "Previous year's RLE v01 response.", "example": "load-previous-response.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "rle-v01-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "currentStructureFullFilename", "required": true, "description": "RLE v01 structure file (current response and template): sheet, header row, columns and domains.", "example": "configs/rle-v01.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "RLE v01 structure file of the previous year (previous response). Headers and domains may differ from the current year's; name the current file again if nothing changed.", "example": "configs/rle-v01.json" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-changed=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-changed=Warning" }
+    ],
+    "configs": ["rle-v01.json"]
+  },
+  {
     "type": "FeedbackChecklistAssembler",
     "family": "Reporting",
     "title": "Turn validation findings into a feedback checklist",
