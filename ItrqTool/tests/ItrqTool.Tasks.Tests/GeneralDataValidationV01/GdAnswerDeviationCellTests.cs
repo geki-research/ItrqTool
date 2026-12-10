@@ -74,8 +74,7 @@ public sealed class GdAnswerDeviationCellTests
         var f = findings.Should().ContainSingle().Subject;
         f.Check.Should().Be(ValidationCheck.Deviation);
         f.CellAddresses.Should().Be("H10");
-        f.CheckResult.Should().Contain("100");
-        f.CheckResult.Should().Contain("130");
+        f.CheckResult.Should().Be("Answer at H10 changed from 100 to 130 (30 %).");
         f.ProvidedBy.Should().Be("Unit-A");
     }
 

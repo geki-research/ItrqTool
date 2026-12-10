@@ -64,7 +64,7 @@ public sealed class GdAnswerRequiredInputCellTests
         var f = findings.Should().ContainSingle().Subject;
         f.Check.Should().Be(ValidationCheck.MissingResponse);
         f.CellAddresses.Should().Be("H20");
-        f.CheckResult.Should().Contain("H20");
+        f.CheckResult.Should().Be("Missing data.");
         f.ProvidedBy.Should().Be("Unit-B");
     }
 

@@ -48,7 +48,7 @@ public sealed class GdV01RequiredInputPerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.MissingResponse, FindingEvaluation.Error,
-                    "H4", "not provided"));
+                    "H4", "Missing data."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
@@ -84,7 +84,7 @@ public sealed class GdV01RequiredInputPerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.MissingResponse, FindingEvaluation.Error,
-                    "L11", "not provided"));
+                    "L11", "Missing data."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }

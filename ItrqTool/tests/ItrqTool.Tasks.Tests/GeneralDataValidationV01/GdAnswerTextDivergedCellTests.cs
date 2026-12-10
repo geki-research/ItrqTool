@@ -114,4 +114,33 @@ public sealed class GdAnswerTextDivergedCellTests
 
         findings.Should().ContainSingle().Which.CellAddresses.Should().Be("Q10");
     }
+
+    // ── message: expected (previous) and actual (current) text, whitespace visible ──
+
+    [Fact]
+    public void Message_EndsWithExpectedAndActualTextLines_WhitespaceAsGlyphs()
+    {
+        var cur  = Question([Answer(20)], row: 10, xrefId: "Q1") with { QuestionText = "IT employees\u00A0at 31 December" };
+        var prev = Question([Answer(22)], row: 22, xrefId: "Q1") with { QuestionText = "IT staff (FTE)\r\nInclude\tcontractors " };
+        var check = Check();
+
+        var f = check.Run(Result(AqDiverged(cur, xrefCounterpart: prev)), Emitter(check)).Should().ContainSingle().Subject;
+
+        f.CheckResult.Should().Be(
+            "Identity key 'Q1' is shared with previous row 22 ('Q1') but the question text has diverged beyond " +
+            "the match threshold. Verify whether this is a heavy rewrite or a reused key.\n" +
+            "Expected (previous): IT·staff·(FTE)¬Include→contractors·\n" +
+            "Actual (current): IT·employees°at·31·December");
+    }
+
+    [Fact]
+    public void Message_NoCounterpart_ExpectedNotAvailable_EmptyCurrentShownAsEmpty()
+    {
+        var cur = Question([Answer(20)], row: 10, xrefId: "Q1") with { QuestionText = "" };
+        var check = Check();
+
+        var f = check.Run(Result(AqDiverged(cur)), Emitter(check)).Should().ContainSingle().Subject;
+
+        f.CheckResult.Should().EndWith("\nExpected (previous): (not available)\nActual (current): (empty)");
+    }
 }

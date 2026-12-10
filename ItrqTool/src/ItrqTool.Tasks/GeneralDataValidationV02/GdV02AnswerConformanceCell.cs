@@ -1,4 +1,5 @@
 using ItrqTool.Domain.Validation;
+using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
@@ -73,8 +74,11 @@ public sealed class GdV02AnswerConformanceCell : IExtensionCheck<GdV02Question>
         foreach (var aq in alignment.Aligned)
         {
             var cur = aq.Current;
-            foreach (var answer in cur.Answers)
+            // One pair per current answer, in order; the template counterpart only feeds the
+            // message (the check itself uses the response's own rule).
+            foreach (var pair in GdV02AnswerJoin.ToTemplate(aq))
             {
+                var answer = pair.Current;
                 var value = _value(answer);
                 // Present-gate: blank is RequiredInputCell's territory, never double-reported here.
                 if (string.IsNullOrWhiteSpace(value))
@@ -95,7 +99,8 @@ public sealed class GdV02AnswerConformanceCell : IExtensionCheck<GdV02Question>
                     findings.Add(emitter.Emit(_notConformantId,
                         cell, cur.QuestionNumber, cur.QuestionText,
                         requestedData: null, providedBy: _providedBy(answer),
-                        $"Value '{value}' at {cell} does not conform to the data-validation rule defined on the empty template."));
+                        GdDvMessages.NotConformant(value!, cell, Rule(answer),
+                            pair.Counterpart is null ? null : Rule(pair.Counterpart))));
                 }
                 else if (result == DvConformanceResult.UnresolvableList)
                 {
@@ -109,4 +114,7 @@ public sealed class GdV02AnswerConformanceCell : IExtensionCheck<GdV02Question>
         }
         return findings;
     }
+
+    private GdDvRule Rule(GdV02Answer answer) =>
+        new(_dvType(answer), _dvOp(answer), _dvFormula(answer), _dvFormula2(answer), _listValues(answer));
 }

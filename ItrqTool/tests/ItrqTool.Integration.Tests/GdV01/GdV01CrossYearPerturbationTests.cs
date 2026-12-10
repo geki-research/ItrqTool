@@ -137,6 +137,8 @@ public sealed class GdV01CrossYearPerturbationTests
                 new GdV01ExpectedFinding(
                     ValidationCheck.Structure, FindingEvaluation.Warning,
                     "Q11", "question text has diverged"));
+            result.Findings.Single().CheckResult.Should().EndWith(
+                "a reused key.\nExpected (previous): Q2·text\nActual (current): Completely·rewritten·question·content");
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
@@ -211,8 +213,8 @@ public sealed class GdV01CrossYearPerturbationTests
         //   native: |3.75 - 2.5| / 2.5 = 0.50  → "50 %"    (correct)
         //   text  : |375  - 25 | / 25  = 14.0  → "1,400 %" (corrupted — commas eaten as thousands)
         // Both exceed 25%, so the finding is PRESENT on either path; only its printed percentage differs.
-        // The GD deviation message format equals RLQ's verbatim: "Answer at {cell} changed from {prev}
-        // to {cur} ({P0 invariant}), exceeding the {P0 invariant} year-over-year deviation threshold."
+        // The GD deviation message format: "Answer at {cell} changed from {prev}
+        // to {cur} ({P0 invariant})."
         // We pin the message to the native-correct percentage and assert the corrupted one is absent.
         var prevCulture = Thread.CurrentThread.CurrentCulture;
         Thread.CurrentThread.CurrentCulture = CommaDecimalCulture;

@@ -102,7 +102,7 @@ public sealed class GdAllowedEmptyAnswersPerturbationTests
                 });
 
             GdV01Assert.Exactly(report.Findings,
-                new GdV01ExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "H11", "not provided"));
+                new GdV01ExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "H11", "Missing data."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
@@ -139,7 +139,7 @@ public sealed class GdAllowedEmptyAnswersPerturbationTests
                 });
 
             GdV01Assert.Exactly(report.Findings,
-                new GdV01ExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "H11", "not provided"));
+                new GdV01ExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "H11", "Missing data."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }

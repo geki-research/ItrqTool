@@ -129,8 +129,7 @@ public sealed class GdAnswerDeviationCell : IExtensionCheck<GdV01Question>
                         cell, cur.QuestionNumber, cur.QuestionText,
                         requestedData: null, providedBy: _providedBy(answer),
                         $"Answer at {cell} changed from {prevS!.Trim()} to {curS!.Trim()} " +
-                        $"({relChange.ToString("P0", CultureInfo.InvariantCulture)}), exceeding the " +
-                        $"{_threshold.ToString("P0", CultureInfo.InvariantCulture)} year-over-year deviation threshold."));
+                        $"({relChange.ToString("P0", CultureInfo.InvariantCulture)})."));
                 }
             }
         }

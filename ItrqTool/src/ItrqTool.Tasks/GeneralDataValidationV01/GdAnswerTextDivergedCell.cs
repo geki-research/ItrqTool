@@ -1,4 +1,5 @@
 using ItrqTool.Domain.Validation;
+using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
@@ -13,6 +14,9 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 //
 // Finding id + Check reused from ClqBaselineFindings (lesson 107):
 //   cross-year.same-xrefid-text-diverged — ValidationCheck.Structure, Warning default.
+//
+// Message: the explanation, then one line each for the previous (expected) and current (actual)
+// question text, whitespace shown as glyphs (GdWhitespaceGlyphs).
 //
 // Emit at {column}{aq.Current.RowNumber} (the XrefId column at the question's anchor row).
 // providedBySelector: typically q => q.Answers.FirstOrDefault()?.ProvidedBy (wired in C2b).
@@ -65,8 +69,14 @@ public sealed class GdAnswerTextDivergedCell : IExtensionCheck<GdV01Question>
                 requestedData: null, providedBy: _providedBy(cur),
                 $"Identity key '{cur.XrefId}' is shared with previous {prevDesc} but the " +
                 "question text has diverged beyond the match threshold. Verify whether this is a heavy rewrite " +
-                "or a reused key."));
+                "or a reused key." +
+                $"\nExpected (previous): {(prev is null ? "(not available)" : Visible(prev.QuestionText))}" +
+                $"\nActual (current): {Visible(cur.QuestionText)}"));
         }
         return findings;
     }
+
+    // Whitespace made visible (GdWhitespaceGlyphs) so the two texts can be compared character by character.
+    private static string Visible(string? text) =>
+        string.IsNullOrEmpty(text) ? "(empty)" : GdWhitespaceGlyphs.Show(text);
 }

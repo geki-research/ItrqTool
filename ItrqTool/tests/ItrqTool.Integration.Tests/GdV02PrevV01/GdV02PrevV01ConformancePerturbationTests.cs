@@ -61,7 +61,7 @@ public sealed class GdV02PrevV01ConformancePerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.InputConformance, FindingEvaluation.Error,
-                    "H4", "does not conform"));
+                    "H4", "Value '-1' at H4 is not allowed by the data-validation rule: Whole number, greater than or equal to, 0."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
@@ -98,7 +98,7 @@ public sealed class GdV02PrevV01ConformancePerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.InputConformance, FindingEvaluation.Error,
-                    "L11", "does not conform"));
+                    "L11", "Value 'Maybe' at L11 is not allowed by the data-validation rule: List: Yes | No."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
@@ -201,7 +201,7 @@ public sealed class GdV02PrevV01ConformancePerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.InputConformance, FindingEvaluation.Error,
-                    "H11", "does not conform"));
+                    "H11", "Value '150,5' at H11 is not allowed by the data-validation rule: Decimal, between, 0 and 100."));
         }
         finally
         {

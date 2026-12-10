@@ -190,4 +190,38 @@ public sealed class GdV02AnswerConformanceCellTests
         f.CellAddresses.Should().Be("H10");
         f.Check.Should().Be(ValidationCheck.InputConformance);
     }
+
+    // ── message: the rule, plus the template's when the response changed it ─────
+
+    private static AlignedQuestion<GdV02Question> AqWithTemplate(GdV02Question cur, GdV02Question template) =>
+        Aq(cur) with { TemplateMatch = template };
+
+    [Fact]
+    public void H_NotConformant_TemplateHasSameRule_MessageNamesTheRule()
+    {
+        var cur  = Question([Answer("7",  10, dvType: "WholeNumber", dvOp: "Between", dvFormula: "0", dvFormula2: "5")]);
+        var tmpl = Question([Answer(null, 10, dvType: "WholeNumber", dvOp: "Between", dvFormula: "0", dvFormula2: "5")]);
+        var check = HCheck();
+
+        var f = check.Run(Result(AqWithTemplate(cur, tmpl)), Emitter(check)).Should().ContainSingle().Subject;
+
+        f.CheckResult.Should().Be(
+            "Value '7' at H10 is not allowed by the data-validation rule: Whole number, between, 0 and 5.");
+    }
+
+    [Fact]
+    public void H_NotConformant_RuleChangedInResponse_MessageShowsExpectedAndActual()
+    {
+        // The response narrowed the list; the value is checked against the response's own rule.
+        var cur  = Question([Answer("4",  10, dvType: "List", dvFormula: "\"1,2,3\"",   listValues: ["1", "2", "3"])]);
+        var tmpl = Question([Answer(null, 10, dvType: "List", dvFormula: "\"1,2,3,4\"", listValues: ["1", "2", "3", "4"])]);
+        var check = HCheck();
+
+        var f = check.Run(Result(AqWithTemplate(cur, tmpl)), Emitter(check)).Should().ContainSingle().Subject;
+
+        f.CellAddresses.Should().Be("H10");
+        f.CheckResult.Should().Be(
+            "Value '4' at H10 is not allowed by the data-validation rule. " +
+            "Expected (template): List: 1 | 2 | 3 | 4. Actual (response): List: 1 | 2 | 3.");
+    }
 }

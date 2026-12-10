@@ -86,7 +86,7 @@ public sealed class GdAnswerRequiredInputCell : IExtensionCheck<GdV01Question>
                     findings.Add(emitter.Emit(_missingId,
                         cell, cur.QuestionNumber, cur.QuestionText,
                         requestedData: null, providedBy: _providedBy(answer),
-                        $"Required input cell {cell} is empty; the value was not provided."));
+                        "Missing data."));
                 }
             }
         }

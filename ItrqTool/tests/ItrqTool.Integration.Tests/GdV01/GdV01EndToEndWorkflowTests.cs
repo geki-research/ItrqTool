@@ -192,7 +192,7 @@ public sealed class GdV01EndToEndWorkflowTests
             GdV01Assert.Exactly(report.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.MissingResponse, FindingEvaluation.Error,
-                    "H4", "not provided"));
+                    "H4", "Missing data."));
 
             // ── Checklist wiring proof (E2 unique value) ──────────────────────
             var checklistPath = Path.Combine(session.WorkingDirectory, "gd-v01-feedback-checklist.xlsx");

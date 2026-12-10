@@ -65,7 +65,10 @@ public sealed class GdV01FrozenConstraintPerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.FrozenConstraint, FindingEvaluation.Error,
-                    "H11", "Data-validation rule at H11 differs from the template."));
+                    "H11",
+                    "Data-validation rule at H11 differs from the template. " +
+                    "Expected (template): Whole number, greater than or equal to, 0. " +
+                    "Actual (response): Whole number, greater than or equal to, 5."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
@@ -106,7 +109,9 @@ public sealed class GdV01FrozenConstraintPerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.FrozenConstraint, FindingEvaluation.Error,
-                    "L11", "Data-validation rule at L11 differs from the template."));
+                    "L11",
+                    "Data-validation rule at L11 differs from the template. " +
+                    "Expected (template): List: Yes | No. Actual (response): List: Yes | No | Maybe."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }

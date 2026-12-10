@@ -57,7 +57,7 @@ public sealed class GdV02PrevV01DvResolutionPerturbationTests
     {
         // H11 DV = List from Lists!A1:A2 ({Yes,No}) — range-ref resolved.
         // H11 mutated to "Maybe" (not in resolved vocabulary {Yes,No}).
-        // Expected: exactly 1 InputConformance/Error at H11 containing "does not conform".
+        // Expected: exactly 1 InputConformance/Error at H11 naming the rule.
 
         var dir = TempDir();
         Directory.CreateDirectory(dir);
@@ -85,7 +85,7 @@ public sealed class GdV02PrevV01DvResolutionPerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.InputConformance, FindingEvaluation.Error,
-                    "H11", "does not conform"));
+                    "H11", "Value 'Maybe' at H11 is not allowed by the data-validation rule: List: Yes | No."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
@@ -98,7 +98,7 @@ public sealed class GdV02PrevV01DvResolutionPerturbationTests
         // L11 and L12 DV = List from Lists!A1:A2 ({Yes,No}) — range-ref resolved.
         // L11 mutated to "Maybe" (not in resolved vocabulary). L12 = "No" (conformant).
         // H DV stays WholeNumber on all rows (no Deviation or FrozenConstraint from H).
-        // Expected: exactly 1 InputConformance/Error at L11 containing "does not conform".
+        // Expected: exactly 1 InputConformance/Error at L11 naming the rule.
 
         var dir = TempDir();
         Directory.CreateDirectory(dir);
@@ -126,7 +126,7 @@ public sealed class GdV02PrevV01DvResolutionPerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.InputConformance, FindingEvaluation.Error,
-                    "L11", "does not conform"));
+                    "L11", "Value 'Maybe' at L11 is not allowed by the data-validation rule: List: Yes | No."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
@@ -166,7 +166,7 @@ public sealed class GdV02PrevV01DvResolutionPerturbationTests
     {
         // H11 DV = List sourced from named range "GdAnswerOptions" → {Yes,No} — resolved.
         // H11 mutated to "Maybe" (not in resolved vocabulary).
-        // Expected: exactly 1 InputConformance/Error at H11 containing "does not conform".
+        // Expected: exactly 1 InputConformance/Error at H11 naming the rule.
 
         var dir = TempDir();
         Directory.CreateDirectory(dir);
@@ -194,7 +194,7 @@ public sealed class GdV02PrevV01DvResolutionPerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.InputConformance, FindingEvaluation.Error,
-                    "H11", "does not conform"));
+                    "H11", "Value 'Maybe' at H11 is not allowed by the data-validation rule: List: Yes | No."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }

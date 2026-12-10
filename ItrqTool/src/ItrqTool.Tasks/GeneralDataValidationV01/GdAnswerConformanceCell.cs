@@ -1,4 +1,5 @@
 using ItrqTool.Domain.Validation;
+using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
@@ -8,10 +9,11 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 // ── GdAnswerConformanceCell — per-ANSWER DV conformance check ──
 //
 // The GD per-answer analogue of DvConformanceCell<T> (which emits at question grain and reads DV
-// from TemplateMatch). In GD the template DV is stamped directly onto each GdAnswer by
-// GdDvPatcher, so this check reads the value and DV fields from the CURRENT answer's own DV
-// fields (no TemplateMatch look-through needed) and emits one finding per offending answer-cell
-// at GdPerAnswerEmit.CellAddress.
+// from TemplateMatch). GdDvPatcher stamps each workbook's OWN DV onto its answers, so this check
+// tests the value against the RESPONSE's rule (a rule changed in the response is reported
+// separately by GdAnswerFrozenConstraintCell) and emits one finding per offending answer-cell at
+// GdPerAnswerEmit.CellAddress. The template counterpart (GdAnswerJoin) only feeds the message:
+// GdDvMessages shows the response's rule, plus the template's when the two differ.
 //
 // Ungated: no WithinYear filter. DvConformanceEvaluator.Evaluate naturally returns NotCheckable
 // (→ no finding) when the answer carries no DV type or when the constraint cannot be evaluated.
@@ -84,8 +86,11 @@ public sealed class GdAnswerConformanceCell : IExtensionCheck<GdV01Question>
         foreach (var aq in alignment.Aligned)
         {
             var cur = aq.Current;
-            foreach (var answer in cur.Answers)
+            // One pair per current answer, in order; the template counterpart only feeds the
+            // message (the check itself uses the response's own rule).
+            foreach (var pair in GdAnswerJoin.ToTemplate(aq))
             {
+                var answer = pair.Current;
                 var value = _value(answer);
                 // Present-gate: blank is RequiredInputCell's territory, never double-reported here.
                 if (string.IsNullOrWhiteSpace(value))
@@ -106,7 +111,8 @@ public sealed class GdAnswerConformanceCell : IExtensionCheck<GdV01Question>
                     findings.Add(emitter.Emit(_notConformantId,
                         cell, cur.QuestionNumber, cur.QuestionText,
                         requestedData: null, providedBy: _providedBy(answer),
-                        $"Value '{value}' at {cell} does not conform to the data-validation rule defined on the empty template."));
+                        GdDvMessages.NotConformant(value!, cell, Rule(answer),
+                            pair.Counterpart is null ? null : Rule(pair.Counterpart))));
                 }
                 else if (result == DvConformanceResult.UnresolvableList)
                 {
@@ -120,4 +126,7 @@ public sealed class GdAnswerConformanceCell : IExtensionCheck<GdV01Question>
         }
         return findings;
     }
+
+    private GdDvRule Rule(GdAnswer answer) =>
+        new(_dvType(answer), _dvOp(answer), _dvFormula(answer), _dvFormula2(answer), _listValues(answer));
 }
