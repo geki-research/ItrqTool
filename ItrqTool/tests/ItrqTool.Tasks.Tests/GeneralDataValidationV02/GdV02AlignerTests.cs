@@ -1,5 +1,6 @@
 using FluentAssertions;
 using ItrqTool.Domain.Validation;
+using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.GeneralDataValidationV01;
 using ItrqTool.Tasks.GeneralDataValidationV02;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
@@ -10,7 +11,7 @@ using Xunit;
 namespace ItrqTool.Tasks.Tests.GeneralDataValidationV02;
 
 // Coverage for GdV02Aligner.Align (ported from GdV01AlignerTests): within-year join, malformed-key
-// mapping, reused-check integration (WithinYearStructureCheck + GdV02MalformedKeyCheck), and the one
+// mapping, reused-check integration (WithinYearStructureCheck + GdMalformedKeyCheck), and the one
 // intended difference from v01 — cross-year matching is by XrefId only (wording is never compared).
 // All fixtures are in-memory; no file I/O, no ClosedXML.
 public sealed class GdV02AlignerTests
@@ -340,7 +341,7 @@ public sealed class GdV02AlignerTests
             .Which.CheckResult.Should().Contain("identity key 'q2'");
     }
 
-    // ── §3.9 GdV02MalformedKeyCheck integration (incl. Unparseable arm) ─────────
+    // ── §3.9 GdMalformedKeyCheck integration (incl. Unparseable arm) ─────────
 
     [Fact]
     public void MalformedKeyCheck_OverAlignerResult_EmitsFatalPerKey_UnparseableRendered()
@@ -358,7 +359,7 @@ public sealed class GdV02AlignerTests
             ParseResult(),
             ParseResult());
 
-        var check    = new GdV02MalformedKeyCheck("R", "Q");   // current-response keys → R
+        var check    = new GdMalformedKeyCheck<GdV02Question>("R", "Q");   // current-response keys → R
         var emitter  = Emitter(check);
         var findings = check.Run(result, emitter);
 

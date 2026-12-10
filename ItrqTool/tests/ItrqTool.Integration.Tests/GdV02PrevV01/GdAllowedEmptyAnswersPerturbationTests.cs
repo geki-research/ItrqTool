@@ -132,7 +132,8 @@ public sealed class GdAllowedEmptyAnswersPerturbationTests
                     NullLogger<GeneralDataValidationV01Task>.Instance),
                 dir, current, template, previous, new Dictionary<string, string>
                 {
-                    ["structureFullFilename"]           = structure,
+                    ["currentStructureFullFilename"]    = structure,
+                    ["previousStructureFullFilename"]   = structure,
                     ["deviationThreshold"]              = "0.25",
                     ["allowedEmptyAnswersFullFilename"] = list,
                 });

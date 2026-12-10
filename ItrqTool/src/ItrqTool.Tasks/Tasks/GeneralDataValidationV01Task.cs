@@ -24,14 +24,19 @@ namespace ItrqTool.Tasks;
 /// A GD-local section-header gate (<see cref="GdSectionHeaderGate"/>) runs pre-align; if it fires,
 /// the task still Succeeds (section-header mismatch is a data finding, not a task failure).
 /// <para>
-/// Parameters: <c>structureFullFilename</c> — the GD v01 structure file (<see cref="GdStructure"/>,
-/// e.g. <c>configs/gd-v01.json</c>; absolute, or relative to the application directory
-/// (AppContext.BaseDirectory)), which supplies the sheet, columns, sections AND the row-2 headers the
-/// structure gate checks; plus the task settings <c>deviationThreshold</c> (required) and
-/// <c>severityOverrides</c> (optional) — see <see cref="GdValidationParameters"/>. Optional
-/// <c>allowedEmptyAnswersFullFilename</c>: a <see cref="GdAllowedEmptyAnswers"/> file (mirroring the
-/// structure file's questionnaire/version) listing answers whose H and L cells may be blank; every
-/// listed answer must exist in the empty template, or the task fails.
+/// Parameters: <c>currentStructureFullFilename</c> (GD v01 structure file, e.g. <c>configs/gd-v01.json</c>;
+/// governs the current response and the template) and <c>previousStructureFullFilename</c> (GD v01
+/// structure file of the previous year; governs the previous response). Both are v01 and so have the
+/// same column roles, but the auditor's template may change between years within v01 — section rows,
+/// section names, column headers (typo fixes, dates) and even column positions — so the previous
+/// response is gated, parsed and DV-patched with its own file. Each states the sheet, columns,
+/// sections and row-2 headers the structure gate checks (see <see cref="GdStructure"/>); both are
+/// absolute, or relative to the application directory (AppContext.BaseDirectory). Naming one file
+/// twice gives exactly the single-structure behaviour. Task settings: <c>deviationThreshold</c>
+/// (required) and <c>severityOverrides</c> (optional) — see <see cref="GdValidationParameters"/>.
+/// Optional <c>allowedEmptyAnswersFullFilename</c>: a <see cref="GdAllowedEmptyAnswers"/> file
+/// (mirroring the CURRENT structure file's questionnaire/version) listing answers whose H and L cells
+/// may be blank; every listed answer must exist in the empty template, or the task fails.
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>.
 /// Output: <c>report</c>.
 /// Succeeded semantics: false only on missing/invalid parameters, unreadable/missing files or an
@@ -63,14 +68,20 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
 
         try
         {
-            if (!TryGetParam(ctx, "structureFullFilename", out var structurePathRaw))
+            var missingParams = new List<string>();
+            if (!TryGetParam(ctx, "currentStructureFullFilename", out var currentStructureRaw))
+                missingParams.Add("currentStructureFullFilename");
+            if (!TryGetParam(ctx, "previousStructureFullFilename", out var previousStructureRaw))
+                missingParams.Add("previousStructureFullFilename");
+            if (missingParams.Count > 0)
             {
                 messages.Add(new(MessageSeverity.Error,
-                    "Required parameter missing or empty: structureFullFilename.",
+                    $"Required parameter(s) missing or empty: {string.Join(", ", missingParams)}.",
                     DateTimeOffset.Now));
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
-            var structurePath = ConfigPathResolver.Resolve(structurePathRaw);
+            var currentStructurePath  = ConfigPathResolver.Resolve(currentStructureRaw);
+            var previousStructurePath = ConfigPathResolver.Resolve(previousStructureRaw);
 
             var parameterErrors = GdValidationParameters.TryParse(ctx.Parameters, withTriggers: false, out var settings);
             if (parameterErrors.Count > 0)
@@ -95,7 +106,8 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             var reportPath = ctx.OutputPaths["report"];
 
             var missing = new List<string>();
-            if (!File.Exists(structurePath)) missing.Add($"structureFullFilename: {structurePath}");
+            if (!File.Exists(currentStructurePath))  missing.Add($"currentStructureFullFilename: {currentStructurePath}");
+            if (!File.Exists(previousStructurePath)) missing.Add($"previousStructureFullFilename: {previousStructurePath}");
             if (allowedEmptyPath is not null && !File.Exists(allowedEmptyPath))
                 missing.Add($"allowedEmptyAnswersFullFilename: {allowedEmptyPath}");
             if (!File.Exists(currentPath))   missing.Add($"currentResponse: {currentPath}");
@@ -114,16 +126,36 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             GdStructure structure;
             try
             {
-                var structureJson = await File.ReadAllTextAsync(structurePath, ct);
+                var structureJson = await File.ReadAllTextAsync(currentStructurePath, ct);
                 structure = GdStructureLoader.Load(structureJson, "v01");
             }
             catch (ConfigException ex)
             {
                 messages.Add(new(MessageSeverity.Error,
-                    $"Structure file error ({structurePath}): {ex.Message}", DateTimeOffset.Now));
+                    $"Structure file error ({currentStructurePath}): {ex.Message}", DateTimeOffset.Now));
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
+
+            // Loading as v01 also guarantees the same column roles as the current file; only the
+            // geometry (letters, headers, sections, sheet name) may differ.
+            GdStructure previousStructure;
+            try
+            {
+                var json = await File.ReadAllTextAsync(previousStructurePath, ct);
+                previousStructure = GdStructureLoader.Load(json, "v01");
+            }
+            catch (ConfigException ex)
+            {
+                messages.Add(new(MessageSeverity.Error,
+                    $"Structure file error ({previousStructurePath}): {ex.Message}", DateTimeOffset.Now));
+                return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+            }
+
+            // The task settings govern the findings; the previous file contributes geometry only
+            // (columns, sheet, sections), so its config carries no threshold and no overrides.
             var config = structure.ToV01Config(settings!.DeviationThreshold, settings.SeverityOverrides);
+            var previousConfig = previousStructure.ToV01Config(
+                0, new Dictionary<string, FindingEvaluation>());
 
             GdAllowedEmptyAnswers? allowedEmpty = null;
             if (allowedEmptyPath is not null)
@@ -143,20 +175,15 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
 
             ct.ThrowIfCancellationRequested();
 
-            var profile = GdV01Profile.Build(config, allowedEmpty?.Keys);
+            var profile        = GdV01Profile.Build(config, allowedEmpty?.Keys, previousConfig.XrefIdColumn);
+            // The profile is built from the previous config only for its Layout, so the previous file's
+            // sections are laid out exactly as the current file's are.
+            var previousLayout = GdV01Profile.Build(previousConfig).Layout;
 
-            // The structure gate checks the headers stated in the structure file itself.
-            var mediator = new InMemoryWorksheetStructureMediator(
-                _structureReader, _strategies,
-                new Dictionary<WorksheetSchemaRef, WorksheetStructureSchema>
-                {
-                    [structure.SchemaRef] = structure.ToWorksheetSchema(),
-                });
-            var gate = StructureGate.VerifyAll(mediator, new[] {
-                (currentPath,  structure.SchemaRef),
-                (templatePath, structure.SchemaRef),
-                (previousPath, structure.SchemaRef),
-            });
+            // The structure gate checks the headers stated in the two structure files themselves. Both
+            // files share the SchemaRef gd/v01, so each gets its own mediator; the gate runs current and
+            // template first, then previous — the same order (and so the same findings) as one gate.
+            var gate = VerifyStructure(currentPath, templatePath, structure, previousPath, previousStructure);
             if (gate.AssetFailed)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -167,14 +194,14 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
 
             var severityOverrides = config.SeverityOverrides;
 
-            // Parse each workbook.
+            // Parse each workbook with its own structure file's geometry.
             var parseMessages = new List<TaskMessage>();
             var cur = GdV01QuestionParser.Parse(
                 _structureReader.ReadRows(currentPath,  config.SheetName), profile.Layout, config, parseMessages);
             var tmp = GdV01QuestionParser.Parse(
                 _structureReader.ReadRows(templatePath, config.SheetName), profile.Layout, config, parseMessages);
             var prv = GdV01QuestionParser.Parse(
-                _structureReader.ReadRows(previousPath, config.SheetName), profile.Layout, config, parseMessages);
+                _structureReader.ReadRows(previousPath, previousConfig.SheetName), previousLayout, previousConfig, parseMessages);
             messages.AddRange(parseMessages);
 
             // GD-local section-header gate (pre-align, fail-loud). A section-header mismatch in any
@@ -207,7 +234,7 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
                 // Patch DV fields, then align, then run the gated pipeline.
                 var patchedCurrentQs  = GdDvPatcher.Patch(_structureReader, currentPath,  config.SheetName, config, cur.Questions);
                 var patchedTemplateQs = GdDvPatcher.Patch(_structureReader, templatePath, config.SheetName, config, tmp.Questions);
-                var patchedPreviousQs = GdDvPatcher.Patch(_structureReader, previousPath, config.SheetName, config, prv.Questions);
+                var patchedPreviousQs = GdDvPatcher.Patch(_structureReader, previousPath, previousConfig.SheetName, previousConfig, prv.Questions);
 
                 var patchedCurrent  = new GdV01ParseResult(patchedCurrentQs,  cur.Malformed, cur.SectionHeaderMismatches);
                 var patchedTemplate = new GdV01ParseResult(patchedTemplateQs, tmp.Malformed, tmp.SectionHeaderMismatches);
@@ -259,6 +286,34 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             return new TaskResult(Succeeded: false, messages, sw.Elapsed);
         }
     }
+
+    private StructureGateResult VerifyStructure(
+        string currentPath, string templatePath, GdStructure structure,
+        string previousPath, GdStructure previousStructure)
+    {
+        var current = StructureGate.VerifyAll(MediatorFor(structure), new[] {
+            (currentPath,  structure.SchemaRef),
+            (templatePath, structure.SchemaRef),
+        });
+        if (current.AssetFailed)
+            return current;   // first asset error wins, as in one VerifyAll
+
+        var previous = StructureGate.VerifyAll(MediatorFor(previousStructure), new[] {
+            (previousPath, previousStructure.SchemaRef),
+        });
+        if (previous.AssetFailed)
+            return previous;
+
+        return new StructureGateResult(false, null,
+            current.StructureFindings.Concat(previous.StructureFindings).ToList());
+    }
+
+    private InMemoryWorksheetStructureMediator MediatorFor(GdStructure structure) =>
+        new(_structureReader, _strategies,
+            new Dictionary<WorksheetSchemaRef, WorksheetStructureSchema>
+            {
+                [structure.SchemaRef] = structure.ToWorksheetSchema(),
+            });
 
     private static bool TryGetParam(TaskExecutionContext ctx, string key, out string value)
     {

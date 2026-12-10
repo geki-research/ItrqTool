@@ -1,3 +1,4 @@
+using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
@@ -11,13 +12,19 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 ///   - RecordFactory: documenting throw — GD parses with <c>GdV01QuestionParser</c> and calls
 ///     <see cref="ValidationPipeline.RunFromAlignedGated{T}"/> directly;
 ///   - Extensions: 10 bespoke per-answer or per-question checks (see §3 in C2b spec).
-///   - Identity-integrity gate: MalformedKeyCheck for column Q (XrefId), HaltOnMalformedKeys=true.
+///   - Identity-integrity gate: <see cref="GdMalformedKeyCheck{T}"/> (XrefId column), HaltOnMalformedKeys=true.
+///     A malformed key in the previous response is addressed at <paramref name="previousXrefIdColumn"/>
+///     (the previous structure file's XrefId column; defaults to the current one).
 /// </summary>
 public static class GdV01Profile
 {
-    public static ValidationPipelineProfile<GdV01Question> Build(GdV01Config config, IReadOnlySet<string>? allowedEmptyAnswers = null)
+    public static ValidationPipelineProfile<GdV01Question> Build(
+        GdV01Config config,
+        IReadOnlySet<string>? allowedEmptyAnswers = null,
+        string? previousXrefIdColumn = null)
     {
-        var gateCheck = new MalformedKeyCheck<GdV01Question>(config.XrefIdColumn);
+        var gateCheck = new GdMalformedKeyCheck<GdV01Question>(
+            config.XrefIdColumn, previousXrefIdColumn ?? config.XrefIdColumn);
 
         // L-gate set: the sections in which column L (material-change) is a required input — derived
         // from the per-section MaterialChangeRequired flag (replaces the old flat MaterialChangeSections

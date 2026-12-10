@@ -1,6 +1,6 @@
 ---
 name: gd-validation
-description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — v02 matches across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — GdValidationParameters), file parameters (structureFullFilename vs currentStructureFullFilename + previousStructureFullFilename), the in-memory structure gate (InMemoryWorksheetStructureMediator), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, GdAllowedEmptyAnswers — answers whose H/L may be blank), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
+description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01, previous read with its own v01 structure file) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — v02 matches across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — GdValidationParameters), file parameters (currentStructureFullFilename + previousStructureFullFilename in both tasks; same column roles, geometry may differ per year; GdMalformedKeyCheck addresses previous keys at the previous file's xref column), the in-memory structure gate (InMemoryWorksheetStructureMediator), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, GdAllowedEmptyAnswers — answers whose H/L may be blank), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
 ---
 
 # GD — General Data validation (v01, and v02 with a v01 previous year)
@@ -15,10 +15,10 @@ their parser, DV patcher and aligner, and enter the pipeline at **`RunFromAligne
 | TaskType | `GeneralDataValidation_v01` | `GeneralDataValidation_v02_prev_v01` |
 | Class | `Tasks/GeneralDataValidationV01Task` | `Tasks/GeneralDataValidationV02PrevV01Task` |
 | Workbooks | current, template, previous: v01 | current, template: **v02**; previous: **v01** |
-| Structure file(s) | `structureFullFilename` → `configs/gd-v01.json` | `currentStructureFullFilename` → `configs/gd-v02.json` + `previousStructureFullFilename` → `configs/gd-v01.json` |
+| Structure files | `currentStructureFullFilename` → `configs/gd-v01.json` + `previousStructureFullFilename` → the previous year's v01 file (may be the same file) | `currentStructureFullFilename` → `configs/gd-v02.json` + `previousStructureFullFilename` → `configs/gd-v01.json` |
 | Task settings (node parameters) | `deviationThreshold`, `severityOverrides` | `deviationThreshold`, `materialChangeExplanationTriggers`, `severityOverrides` |
 | Optional list | `allowedEmptyAnswersFullFilename` (version `v01`) | `allowedEmptyAnswersFullFilename` (version `v02` — mirrors the current structure) |
-| Structure gate | (gd,v01) ×3 | (gd,v02) ×2 + (gd,v01) for previous |
+| Structure gate | (gd,v01) ×2 (current file) + (gd,v01) for previous (previous file) | (gd,v02) ×2 + (gd,v01) for previous |
 | Cross-year match | qid + Ordinal text: Agree / SameXrefIdTextDiverged / Neither | **qid only**: Agree / Neither |
 | Catalogue | 16 ids | 18 ids |
 | Trial workflow | `workflows/gd-v01-validation-trial.json` | `workflows/gd-v02-prev-v01-validation-trial.json` |
@@ -105,13 +105,25 @@ structure files):
   run can't trust the template (structure-gate mismatch, section-header halt, malformed template keys).
 - Parameter absent → identical to the shipped behaviour.
 
+**Why the v01 task has two structure files.** All three v01 workbooks share the column roles, but the
+auditor's v01 template may change between years: section rows shift, section names and row-2 headers change
+(typo fixes, dates), questions and answers are added or removed, even column positions move. The previous
+response is therefore gated, parsed and DV-patched with `previousStructureFullFilename`; current and template
+use `currentStructureFullFilename`. Both load as `v01`, which already guarantees the same role set (every v01
+role required, `howExplanation` rejected); letters, headers, sections and sheet name may differ. Matching
+across years is geometry-free (qid join, answers by AnswerId), so nothing else changes. Naming one file twice
+is exactly the single-structure behaviour. Both files share the SchemaRef gd/v01, so the task runs the gate
+through two in-memory mediators (current + template, then previous: same finding order as one gate).
+Read with the current file instead, a shifted previous section is silently skipped (an empty declared header
+row is not reported) and its cross-year checks are lost — `GdV01PreviousStructurePerturbationTests` pins both.
+
 **Legacy:** `configs/gd-v0x-validation-config.json` and `schemas/gd-v0x.structure.json` are no longer read
 by GD validation; GD inject still reads them (see `inject-tasks`) until it migrates.
 
 ## Pipeline (task body)
 
-1. Read the task settings, then load the structure file(s). v02: the v01 file supplies only the
-   previous file's geometry (its config gets threshold 0 and no overrides); the settings govern the findings.
+1. Read the task settings, then load the structure files. The previous file supplies only the
+   previous response's geometry (its config gets threshold 0 and no overrides); the settings govern the findings.
 2. `StructureGate.VerifyAll` per file through an `InMemoryWorksheetStructureMediator` holding the
    schemas built from the structure files (no `schemas/` file is read; same strategy and finding text as
    the schema-file mediator). AssetError → `Succeeded:false`; Mismatch → Fatal
@@ -134,7 +146,7 @@ Common to both (ids from `GdV01Profile` / `GdV02Profile`; cells use the answer a
 | id | Default | Check | Cell |
 |---|---|---|---|
 | `structure.section-header-mismatch` (pre-align gate, halts) | Fatal | Structure | `D{headerRow}` |
-| `structure.xrefid-empty-or-duplicated` (identity gate, halts) | Fatal | Structure | xref column of that workbook (v02 task: R current/template, **Q previous** — `GdV02MalformedKeyCheck`) |
+| `structure.xrefid-empty-or-duplicated` (identity gate, halts) | Fatal | Structure | xref column of that workbook of its own structure file (v02 task: R current/template, **Q previous**; v01 task: each file's xrefId letter — `GeneralData/GdMalformedKeyCheck<T>`, identical to the core check when the columns are equal) |
 | `input-cell.answer.missing` | Error | MissingResponse | `H`, all sections |
 | `input-cell.material-change.missing` | Error | MissingResponse | `L`, MaterialChangeRequired sections only |
 | `input-cell.answer.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `H` (native value used for numbers) |
@@ -155,15 +167,22 @@ v02 only (mirrors RLQ-v02 Rules 1/2):
 | `config.material-change-explanation.trigger-not-in-dv-list` | Fatal | ConfigConsistency | `L` — a trigger missing from L's template list |
 | `config.material-change-explanation.dv-list-unresolvable` | Fatal | ConfigConsistency | `L` — template-aligned questions exist but no L list resolves in any of them within an L-required section (silent when nothing is template-aligned) |
 
-**Not reported (by design):** answer-level added/removed (BLG-0033: answer-grain structure findings, decision deferred); within-year text
+**Not reported (by design):** answer-level added/removed (BLG-0033, decided: template changes between years are the
+diff tasks' job; validation checks the CURRENT response and compares a question/answer with the previous response
+only when the previous response has it); within-year text
 tampering (`TextMismatched` unused in GD); v02 cross-year wording changes (matching is by XrefId only).
 
 ## Tests and trials
 
 - Unit: `tests/ItrqTool.Tasks.Tests/GeneralDataValidationV01/`, `…/GeneralDataValidationV02/`
   (forks, lift, aligner, M rule, malformed-key check, profile catalogue = exact 18 ids, task tests for both
-  tasks, allowed-empty required-input tests) and `…/GeneralData/` (structure loader + mapping, task
-  settings, legacy parity, allowed-empty list).
+  tasks, allowed-empty required-input tests; v01 task: previous read with its own structure file — other
+  letters/rows/headers, malformed previous key at the previous xref column, missing role rejected) and
+  `…/GeneralData/` (structure loader + mapping, task settings, legacy parity, allowed-empty list,
+  `GdMalformedKeyCheckTests` incl. parity with the core check for v01 and v02).
+- Previous structure exact-set (integration): `GdV01/GdV01PreviousStructurePerturbationTests` — previous
+  with G-ST one row lower and a changed xrefId header: own file → exactly the H11 deviation; current file
+  for both → one Fatal gate finding and no deviation.
 - Allowed-empty exact-set (integration): `GdV02PrevV01/GdAllowedEmptyAnswersPerturbationTests` — both
   tasks, blank H4/H11/H12/L12 with Q1 and Q2:A-02 listed → only H11 reported.
 - Gate parity (integration): `WorksheetStructure/GdStructureGateParityTests` — the structure-file gate and

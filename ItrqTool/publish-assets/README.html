@@ -467,7 +467,8 @@ file of that day.</p>
       { "key": "report", "description": "Findings report (JSON).", "example": "gd-v01-validation-report.json" }
     ],
     "parameters": [
-      { "key": "structureFullFilename", "required": true, "description": "GD v01 structure file: sheet, header row, columns and sections.", "example": "configs/gd-v01.json" },
+      { "key": "currentStructureFullFilename", "required": true, "description": "GD v01 structure file (current response and template): sheet, header row, columns and sections.", "example": "configs/gd-v01.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "GD v01 structure file of the previous year (previous response). It has the same columns as the current file, but their positions, the rows, sections and headers may differ; name the current file again if nothing changed.", "example": "configs/gd-v01.json" },
       { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
       { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; their missing-answer findings are not reported.", "example": "<path to the allowed-empty answers .json>" }

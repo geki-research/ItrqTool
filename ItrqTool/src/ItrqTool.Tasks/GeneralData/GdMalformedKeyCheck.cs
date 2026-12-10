@@ -3,16 +3,21 @@ using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
 
-namespace ItrqTool.Tasks.GeneralDataValidationV02;
+namespace ItrqTool.Tasks.GeneralData;
 
-// ── GdV02MalformedKeyCheck — identity gate whose address follows each workbook's version ──
+// ── GdMalformedKeyCheck<T> — identity gate whose address follows each workbook's structure file ──
 //
-// The core MalformedKeyCheck<T> addresses every malformed key at ONE column. In GD v02 validation the
-// current response and the empty template are v02 (XrefId in R) but the previous response is v01
-// (XrefId in Q), so a malformed key in the previous file must be reported at Q, not R. This check is
+// The core MalformedKeyCheck<T> addresses every malformed key at ONE column. GD validation reads the
+// previous response with its own structure file, whose XrefId column may differ from the current one:
+//   - GD v02 validation: current response and empty template are v02 (XrefId in R), the previous
+//     response is v01 (XrefId in Q);
+//   - GD v01 validation: both structure files are v01, but each may place the XrefId role in its own
+//     column.
+// So a malformed key in the previous response must be reported at the previous column. This check is
 // the core one with the column chosen per MalformedKey.Workbook; id, severity, description and message
 // text are identical, so with previousColumn == column its output equals MalformedKeyCheck<T>'s.
-public sealed class GdV02MalformedKeyCheck : IExtensionCheck<GdV02Question>
+public sealed class GdMalformedKeyCheck<T> : IExtensionCheck<T>
+    where T : class, IAlignmentIdentity
 {
     private const string MalformedKeyId = "structure.xrefid-empty-or-duplicated";
     private readonly string _column;
@@ -21,7 +26,7 @@ public sealed class GdV02MalformedKeyCheck : IExtensionCheck<GdV02Question>
 
     /// <param name="column">XrefId column of the current response and the empty template.</param>
     /// <param name="previousColumn">XrefId column of the previous response.</param>
-    public GdV02MalformedKeyCheck(
+    public GdMalformedKeyCheck(
         string column, string previousColumn, FindingEvaluation defaultEvaluation = FindingEvaluation.Fatal)
     {
         if (string.IsNullOrWhiteSpace(column))
@@ -39,7 +44,7 @@ public sealed class GdV02MalformedKeyCheck : IExtensionCheck<GdV02Question>
 
     public IReadOnlyList<FindingDescriptor> Descriptors => _descriptors;
 
-    public IReadOnlyList<ValidationFinding> Run(AlignmentResult<GdV02Question> alignment, FindingEmitter emitter)
+    public IReadOnlyList<ValidationFinding> Run(AlignmentResult<T> alignment, FindingEmitter emitter)
     {
         ArgumentNullException.ThrowIfNull(alignment);
         ArgumentNullException.ThrowIfNull(emitter);

@@ -267,13 +267,14 @@ succeeds). The v02 task parses and patches the v01 previous with the v01 code, l
 finding). Each GD version is described by ONE structure file (`configs/gd-v01.json`, `configs/gd-v02.json`:
 sheet, header row, role → column letter + expected header, sections; structure only), which also feeds the
 structure gate in memory; task settings (`deviationThreshold`, `materialChangeExplanationTriggers`,
-`severityOverrides`) are node parameters. Parameters: v01 `structureFullFilename`; v02
-`currentStructureFullFilename` + `previousStructureFullFilename`; optional `allowedEmptyAnswersFullFilename` lists answers whose H/L may be
+`severityOverrides`) are node parameters. Parameters (both tasks): `currentStructureFullFilename` +
+`previousStructureFullFilename` (v01 task: two v01 files with the same column roles; the previous year's
+geometry — rows, sections, headers, column letters — may differ); optional `allowedEmptyAnswersFullFilename` lists answers whose H/L may be
 blank (their missing-input findings are suppressed; listed IDs must exist in the template). The legacy `gd-v0x-validation-config.json` +
 `schemas/gd-v0x.structure.json` remain for GD inject only. Catalogues: v01 16 ids (incl. text-diverged), v02 18 ids (text-diverged
 dropped; Rule 1 — M required when L is a configured trigger, per answer at `M{row}`; Rule 2 — triggers must be
-in L's template list, read from MaterialChangeRequired sections). Malformed keys in the v01 previous are
-addressed at Q. Covers column maps (v02 inserted M: provided-by O→P, xref Q→R), the structure
+in L's template list, read from MaterialChangeRequired sections). Malformed keys in the previous response are
+addressed at the previous file's xref column (`GdMalformedKeyCheck`). Covers column maps (v02 inserted M: provided-by O→P, xref Q→R), the structure
 file and task settings, trial workflows, and the integration fixtures
 (v02 workbooks derived from the v01 writers by inserting column M).
 

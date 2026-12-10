@@ -87,7 +87,8 @@ public sealed class GdWrongVersionTests
             {
                 Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["structureFullFilename"] = structurePath,
+                    ["currentStructureFullFilename"]  = structurePath,
+                    ["previousStructureFullFilename"] = structurePath,
                     ["deviationThreshold"]    = "0.25",
                 }
             };

@@ -1,3 +1,4 @@
+using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.GeneralDataValidationV01;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
@@ -15,7 +16,7 @@ namespace ItrqTool.Tasks.GeneralDataValidationV02;
 ///     (<see cref="GdV02AnswerConditionalRequirementCell"/>);
 ///   - Rule 2 (mirrors RLQ-v02): every configured trigger must be in L's template DV list
 ///     (<see cref="ConfiguredTriggerInDvList{T}"/>);
-///   - identity gate: <see cref="GdV02MalformedKeyCheck"/>, which addresses a malformed key in the v01
+///   - identity gate: <see cref="GdMalformedKeyCheck{T}"/>, which addresses a malformed key in the v01
 ///     previous response at <paramref name="previousXrefIdColumn"/> (Q) instead of the v02 column (R).
 /// M has no data validation, so it has no DV role.
 /// </summary>
@@ -26,7 +27,7 @@ public static class GdV02Profile
         ArgumentNullException.ThrowIfNull(config);
         ArgumentException.ThrowIfNullOrWhiteSpace(previousXrefIdColumn);
 
-        var gateCheck = new GdV02MalformedKeyCheck(config.XrefIdColumn, previousXrefIdColumn);
+        var gateCheck = new GdMalformedKeyCheck<GdV02Question>(config.XrefIdColumn, previousXrefIdColumn);
 
         // L-gate set: the sections in which column L (material-change) is a required input, keyed on
         // ExpectedName exactly as in GdV01Profile (a drifted header halts at GdSectionHeaderGate first).
