@@ -460,7 +460,8 @@ public sealed class MyNewTask : IWorkflowTask
 ```
 
 **Step 2 — Add the workflow JSON entry** in `/workflows/{workflow}.json`.
-The `"type"` value must equal the `TaskType` property string.
+The `"type"` value must equal the `TaskType` property string. Also add the task's entry to the end-user
+task library in `publish-assets/README.html` (`deployment` skill; `ReadmeTaskLibraryTests` enforces it).
 
 **Step 3 — Write tests** in `ItrqTool.Tasks.Tests`.
 At minimum: success path, failure path (bad input), cancellation respected.

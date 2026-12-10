@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -376,10 +376,11 @@ machines need Microsoft.WindowsDesktop.App 10.0.x). Documents the canonical publ
 `PublishReadyToRun true`, `DebugType embedded` (PDB in the exe), `PublishTrimmed false` (WPF, Scrutor
 reflection, System.Text.Json reflection, and CommunityToolkit.Mvvm source generators are unsafe to
 trim). Describes the **`publish/` output layout** (`ItrqTool.exe`, `appsettings.json`, `schemas/`,
-`configs/`, an empty `workflows/`, a generated `README.txt`; the directory is gitignored, zipped, and handed to the user
+`configs/`, an empty `workflows/`, `README.html`; the directory is gitignored, zipped, and handed to the user
 to extract and run — no installer, no admin rights). **Publishing is driven by `publish.ps1`** at the
 repo root (invokes `dotnet publish` with canonical flags, stages `appsettings.json`, wipes published
-`workflows/` clean, writes the README) — **never invoke `dotnet publish` manually for a release**.
+`workflows/` clean, copies `publish-assets/README.html`, the end-user read me with a task library of copyable JSON
+skeletons, guarded by `ReadmeTaskLibraryTests`) — **never invoke `dotnet publish` manually for a release**.
 **Runtime paths:** `AppContext.BaseDirectory` is the exe's directory (where it finds `appsettings.json`
 and `workflows/`); working data and logs default to `%USERPROFILE%\Documents\ItrqTool` and
 `…\ItrqTool\logs`, configurable in `appsettings.json` and persisting across installs/upgrades.
