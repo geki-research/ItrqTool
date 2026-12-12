@@ -41,6 +41,9 @@ and ambiguity are **messages**, never failures — a partial deliverable still s
 
 Trial workflows (all `StaticFileSource ×2 → inject → StaticFileSink`): `workflows/clq-inject-trial.json`,
 `rlq-inject-trial.json`, `rlq-ed-inject-trial.json`, `gd-inject-trial.json`, `cell-range-inject-trial.json`.
+The sink's `destinationFileName` accepts the placeholder `[[timestamp]]` (case-insensitive) → the input
+file's local **last-write** time as `yyyyMMdd-HHmmss` (not creation time: NTFS tunneling). Unknown or
+malformed `[[…]]` tokens fail the sink and nothing is placed. The trial workflows use fixed names.
 
 ## Alignment → outcomes
 

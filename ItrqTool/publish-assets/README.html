@@ -294,7 +294,7 @@ file of that day.</p>
     "outputs": [],
     "parameters": [
       { "key": "destinationFolder", "required": true, "description": "Target folder. Absolute, or relative to the app folder.", "example": "<absolute path to the destination folder>" },
-      { "key": "destinationFileName", "required": true, "description": "File name to write in that folder.", "example": "<file name, e.g. injected_current.xlsx>" }
+      { "key": "destinationFileName", "required": true, "description": "File name to write in that folder. [[timestamp]] in the name is replaced by the input file's last-modified time as yyyyMMdd-HHmmss, e.g. injected_[[timestamp]].xlsx becomes injected_20261212-143005.xlsx.", "example": "<file name, e.g. injected_current.xlsx>" }
     ],
     "configs": []
   },

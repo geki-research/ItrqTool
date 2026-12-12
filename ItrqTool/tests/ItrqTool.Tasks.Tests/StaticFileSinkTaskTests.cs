@@ -236,4 +236,125 @@ public sealed class StaticFileSinkTaskTests
             try { Directory.Delete(destDir, recursive: true); } catch (IOException) { }
         }
     }
+
+    // ── [[timestamp]] placeholder in destinationFileName ─────────────────────────
+
+    private static readonly DateTime PinnedLastWrite = new(2026, 3, 4, 5, 6, 7, DateTimeKind.Local);
+
+    private static async Task<(TaskResult Result, string DestDir)> RunWithFileName(
+        string workDir, string destinationFileName, DateTime? creationTime = null)
+    {
+        var destDir = Path.Combine(workDir, "dest");
+        var inputFile = Path.Combine(workDir, "injected.xlsx");
+        await File.WriteAllTextAsync(inputFile, "payload");
+        if (creationTime is not null)
+            File.SetCreationTime(inputFile, creationTime.Value);
+        File.SetLastWriteTime(inputFile, PinnedLastWrite);
+
+        var ctx = MakeCtx(workDir, inputFile, destDir, destinationFileName);
+        var result = await MakeTask().ExecuteAsync(ctx, CancellationToken.None);
+        return (result, destDir);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TimestampPlaceholder_ReplacedWithInputLastWriteTime()
+    {
+        var workDir = TestWorkDir();
+        Directory.CreateDirectory(workDir);
+        try
+        {
+            var (result, destDir) = await RunWithFileName(workDir, "out_[[timestamp]].xlsx");
+
+            result.Succeeded.Should().BeTrue();
+            var dest = Path.Combine(destDir, "out_20260304-050607.xlsx");
+            File.Exists(dest).Should().BeTrue();
+            (await File.ReadAllTextAsync(dest)).Should().Be("payload");
+            result.Messages.Should().ContainSingle(m =>
+                m.Severity == MessageSeverity.Info
+                && m.Text.Contains(dest)
+                && m.Text.Contains("2026-03-04 05:06:07"));
+        }
+        finally { try { Directory.Delete(workDir, recursive: true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TwoTimestampPlaceholders_BothReplaced()
+    {
+        var workDir = TestWorkDir();
+        Directory.CreateDirectory(workDir);
+        try
+        {
+            var (result, destDir) = await RunWithFileName(workDir, "[[timestamp]]_out_[[timestamp]].xlsx");
+
+            result.Succeeded.Should().BeTrue();
+            File.Exists(Path.Combine(destDir, "20260304-050607_out_20260304-050607.xlsx")).Should().BeTrue();
+        }
+        finally { try { Directory.Delete(workDir, recursive: true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TimestampPlaceholder_MatchedCaseInsensitively()
+    {
+        var workDir = TestWorkDir();
+        Directory.CreateDirectory(workDir);
+        try
+        {
+            var (result, destDir) = await RunWithFileName(workDir, "out_[[TimeStamp]].xlsx");
+
+            result.Succeeded.Should().BeTrue();
+            File.Exists(Path.Combine(destDir, "out_20260304-050607.xlsx")).Should().BeTrue();
+        }
+        finally { try { Directory.Delete(workDir, recursive: true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TimestampPlaceholder_UsesLastWriteNotCreationTime()
+    {
+        var workDir = TestWorkDir();
+        Directory.CreateDirectory(workDir);
+        try
+        {
+            var (result, destDir) = await RunWithFileName(
+                workDir, "out_[[timestamp]].xlsx", creationTime: new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Local));
+
+            result.Succeeded.Should().BeTrue();
+            Directory.GetFiles(destDir).Select(Path.GetFileName)
+                .Should().Equal("out_20260304-050607.xlsx");
+        }
+        finally { try { Directory.Delete(workDir, recursive: true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UnknownPlaceholder_FailsAndWritesNothing()
+    {
+        var workDir = TestWorkDir();
+        Directory.CreateDirectory(workDir);
+        try
+        {
+            var (result, destDir) = await RunWithFileName(workDir, "out_[[date]].xlsx");
+
+            result.Succeeded.Should().BeFalse();
+            result.Messages.Should().Contain(m =>
+                m.Severity == MessageSeverity.Error && m.Text.Contains("[[date]]"));
+            Directory.Exists(destDir).Should().BeFalse("nothing is placed when the file name is rejected");
+        }
+        finally { try { Directory.Delete(workDir, recursive: true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_MalformedPlaceholder_FailsAndWritesNothing()
+    {
+        var workDir = TestWorkDir();
+        Directory.CreateDirectory(workDir);
+        try
+        {
+            var (result, destDir) = await RunWithFileName(workDir, "out_[[timestamp.xlsx");
+
+            result.Succeeded.Should().BeFalse();
+            result.Messages.Should().Contain(m =>
+                m.Severity == MessageSeverity.Error && m.Text.Contains("out_[[timestamp.xlsx"));
+            Directory.Exists(destDir).Should().BeFalse("nothing is placed when the file name is rejected");
+        }
+        finally { try { Directory.Delete(workDir, recursive: true); } catch (IOException) { } }
+    }
 }
