@@ -400,8 +400,8 @@ trim). Describes the **`publish/` output layout** (`ItrqTool.exe`, `appsettings.
 `configs/`, an empty `workflows/`, `README.html`; the directory is gitignored, zipped, and handed to the user
 to extract and run — no installer, no admin rights). **Publishing is driven by `publish.ps1`** at the
 repo root (invokes `dotnet publish` with canonical flags, stages `appsettings.json`, wipes published
-`workflows/` clean, copies `publish-assets/README.html`, the end-user read me with a task library of copyable JSON
-skeletons, guarded by `ReadmeTaskLibraryTests`) — **never invoke `dotnet publish` manually for a release**.
+`workflows/` clean, copies `publish-assets/README.html`, the end-user read me with a task library and a side panel of copyable JSON
+(task nodes and user-supplied files), guarded by `ReadmeTaskLibraryTests`) — **never invoke `dotnet publish` manually for a release**.
 **Runtime paths:** `AppContext.BaseDirectory` is the exe's directory (where it finds `appsettings.json`
 and `workflows/`); working data and logs default to `%USERPROFILE%\Documents\ItrqTool` and
 `…\ItrqTool\logs`, configurable in `appsettings.json` and persisting across installs/upgrades.

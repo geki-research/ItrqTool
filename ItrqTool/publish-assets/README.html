@@ -7,9 +7,11 @@
 <!--
   Source of the README.html that publish.ps1 / publish_multifile.ps1 copy into publish/.
   The task library is the JSON block with id="task-library" near the end of this file; the
-  cards and the copyable JSON skeletons are rendered from it. Keep it in step with the task
-  classes: ItrqTool.Integration.Tests/PublishAssets/ReadmeTaskLibraryTests.cs fails when a
-  registered task is missing, a key drifts from the trial workflows, or a skeleton does not load.
+  cards and the copyable JSON in the side panel are rendered from it. "files" holds an example of
+  every JSON file a task reads that the app does not ship. Keep it in step with the task classes:
+  ItrqTool.Integration.Tests/PublishAssets/ReadmeTaskLibraryTests.cs fails when a registered task
+  is missing, a key drifts from the trial workflows, a skeleton does not load, or a file example is
+  missing or not accepted by the app.
 -->
 <style>
   :root {
@@ -55,11 +57,37 @@
   .badge.req { color: var(--req); background: #fdeee7; }
   .badge.opt { color: var(--opt); background: #eef0f2; }
   .none { color: var(--muted); font-style: italic; }
-  .skeleton-head { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
-  button.copy { font: inherit; font-size: 13px; padding: 5px 12px; border: 1px solid var(--accent); color: var(--accent);
-                background: var(--panel); border-radius: 6px; cursor: pointer; }
-  button.copy:hover { background: var(--accent-soft); }
-  button.copy.done { background: var(--accent); color: #fff; }
+  .card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .card-head h4 { min-width: 0; overflow-wrap: anywhere; }
+  button.action { flex: none; font: inherit; font-size: 13px; padding: 5px 12px; border: 1px solid var(--accent);
+                  color: var(--accent); background: var(--panel); border-radius: 6px; cursor: pointer; }
+  button.action:hover { background: var(--accent-soft); }
+  button.action.done { background: var(--accent); color: #fff; }
+
+  /* JSON side panel: one panel for all cards, filled by the card whose "Show JSON" was clicked. */
+  #json-panel { position: fixed; top: 0; right: 0; z-index: 10; width: min(520px, 100vw); height: 100vh;
+                display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line);
+                box-shadow: -6px 0 20px rgba(31, 35, 40, .12); visibility: hidden; transform: translateX(100%);
+                transition: transform .18s ease-out, visibility 0s .18s; }
+  #json-panel.open { visibility: visible; transform: none; transition: transform .18s ease-out; }
+  .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+                padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .panel-head h2 { margin: 0; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; outline: none;
+                   font: 600 16px/1.4 Consolas, "Cascadia Mono", monospace; }
+  .panel-body { flex: 1; overflow-y: auto; padding: 4px 20px 24px; }
+  .panel-body h3 { margin: 18px 0 0; }
+  .panel-body p { margin: 6px 0; }
+  .json-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; }
+  .json-head h3 { margin: 0; }
+  .optional-switch { display: block; margin: 8px 0; font-size: 14px; cursor: pointer; }
+  .file-params { font-size: 13px; overflow-wrap: anywhere; }
+  .file-notes { color: var(--muted); font-size: 14px; }
+  /* Wide window: make room for the panel, so it never covers the cards' buttons. */
+  html { overflow-anchor: none; }
+  @media (min-width: 1160px) { body.json-open { padding-right: 520px; } }
+  @media (prefers-reduced-motion: reduce) { #json-panel, #json-panel.open { transition: none; } }
+  @media print { #json-panel { display: none; } body.json-open { padding-right: 0; } }
   .hidden { display: none; }
   footer { color: var(--muted); font-size: 13px; padding: 40px 0; }
 </style>
@@ -179,10 +207,15 @@
 </ul>
 
 <h2 id="library">Task library</h2>
-<p>Every task type the app knows. Each card lists the task's inputs, outputs and parameters and ends with a JSON
-skeleton you can copy into the <code>tasks</code> list of a workflow. Replace every <code>&lt;&hellip;&gt;</code>
-placeholder, and rename the input references to the ids of your own upstream tasks. Optional parameters are
-listed in the table but left out of the skeleton.</p>
+<p>Every task type the app knows. Each card lists the task's inputs, outputs and parameters. Click
+<strong>Show JSON</strong> on a card to open its JSON in a panel on the right:</p>
+<ul>
+  <li><strong>Task JSON</strong>: copy it into the <code>tasks</code> list of a workflow. Replace every
+      <code>&lt;&hellip;&gt;</code> placeholder, and rename the input references to the ids of your own upstream
+      tasks. Tick <strong>Include optional parameters</strong> to add those too, and delete the ones you do not need.</li>
+  <li><strong>Files you supply</strong>: the format of each JSON file the task reads that does not ship with the
+      app. Save it as a <code>.json</code> file and name it in the parameter shown.</li>
+</ul>
 <p class="note">Validation and inject tasks first check that every workbook has the expected layout for its
 questionnaire version (header cells on the expected sheet). A validation task reports a mismatch as a finding
 and still writes its report; an inject task stops and writes nothing.</p>
@@ -194,42 +227,27 @@ and still writes its report; an inject task stops and writes nothing.</p>
 </div>
 <div id="library-cards"><p class="none">The task library needs JavaScript to display.</p></div>
 
+<aside id="json-panel" aria-labelledby="json-panel-title" inert>
+  <div class="panel-head">
+    <h2 id="json-panel-title" tabindex="-1"></h2>
+    <button type="button" class="action" id="json-panel-close">Close</button>
+  </div>
+  <div class="panel-body" id="json-panel-body"></div>
+</aside>
+
 <h2 id="diff-layouts">Diff layout files</h2>
-<p>The three questionnaire diff tasks read the sheet layout of each workbook from a small JSON file you supply
+<p>The three questionnaire diff tasks (<code>ControlLevelQuestionDiff</code>, <code>RiskLevelQuestionDiff</code>,
+<code>GeneralDataDiff</code>) read the sheet layout of each workbook from a small JSON file you supply
 (<code>previousConfigurationFullFilename</code> / <code>currentConfigurationFullFilename</code>). The two years
-may use different layouts. Rows are 1-based Excel row numbers.</p>
-
-<h3>ControlLevelQuestionDiff</h3>
-<pre><code>{
-  "sheetName": "Control Level Questions",
-  "textColumn": "C",
-  "inputColumn": "D",
-  "chapterRows": [3, 20, 35],
-  "sectionRows": ["4:5-7", "8:9-11"]
-}</code></pre>
-<p><code>sectionRows</code>: one entry per section, <code>"&lt;section header row&gt;:&lt;first question row&gt;-&lt;last question row&gt;"</code>.</p>
-
-<h3>RiskLevelQuestionDiff</h3>
-<pre><code>{
-  "sheetName": "Risk Level Questions",
-  "numberColumn": "B",
-  "textColumn": "C",
-  "answerColumn": "D",
-  "explanationColumn": "E",
-  "sectionRows": ["4:5-12", "13:14-20"]
-}</code></pre>
-
-<h3>GeneralDataDiff</h3>
-<pre><code>{
-  "sheetName": "General Data",
-  "numberColumn": "B",
-  "textColumn": "C",
-  "answerColumns": ["D", "E", "F"],
-  "explanationColumn": "G",
-  "sectionRows": ["4:5(2), 7, 8(3)", "12:13, 14(2)"]
-}</code></pre>
-<p>A General Data question can span several rows: <code>"&lt;section header row&gt;:&lt;question start row&gt;(&lt;rows&gt;), &hellip;"</code>.
-<code>5(2)</code> is a question on rows 5&ndash;6; a row without <code>(&hellip;)</code> is a one-row question.</p>
+may use different layouts. Click <strong>Show JSON</strong> on the task's card for an example file.</p>
+<p>Rows are 1-based Excel row numbers. <code>sectionRows</code> has one entry per section:</p>
+<ul>
+  <li>Control Level and Risk Level Questions:
+      <code>"&lt;section header row&gt;:&lt;first question row&gt;-&lt;last question row&gt;"</code>, e.g. <code>"4:5-7"</code>.</li>
+  <li>General Data, where a question can span several rows:
+      <code>"&lt;section header row&gt;:&lt;question start row&gt;(&lt;rows&gt;), &hellip;"</code>, e.g. <code>"4:5(2), 7"</code>.
+      <code>5(2)</code> is a question on rows 5&ndash;6; a row without <code>(&hellip;)</code> is a one-row question.</li>
+</ul>
 
 <h2 id="editing">Editing in the app</h2>
 <ul>
@@ -315,7 +333,21 @@ file of that day.</p>
       { "key": "currentConfigurationFullFilename", "required": true, "description": "Layout file for the current workbook (see Diff layout files).", "example": "<path to the current year's CLQ layout .json>" },
       { "key": "reportTitle", "required": false, "description": "Report heading. Default: Control Level Questions Diff Report.", "example": "Control Level Questions Diff Report" }
     ],
-    "configs": []
+    "configs": [],
+    "files": [
+      {
+        "parameters": ["previousConfigurationFullFilename", "currentConfigurationFullFilename"],
+        "title": "Sheet layout",
+        "notes": "Both parameters take this format; use one file per year, or the same file twice if the layout did not change. The section 'Diff layout files' explains sectionRows.",
+        "json": {
+          "sheetName": "Control Level Questions",
+          "textColumn": "C",
+          "inputColumn": "D",
+          "chapterRows": [3, 20, 35],
+          "sectionRows": ["4:5-7", "8:9-11"]
+        }
+      }
+    ]
   },
   {
     "type": "RiskLevelQuestionDiff",
@@ -334,7 +366,22 @@ file of that day.</p>
       { "key": "currentConfigurationFullFilename", "required": true, "description": "Layout file for the current workbook (see Diff layout files).", "example": "<path to the current year's RLQ layout .json>" },
       { "key": "reportTitle", "required": false, "description": "Report heading. Default: Risk Level Questions Diff Report.", "example": "Risk Level Questions Diff Report" }
     ],
-    "configs": []
+    "configs": [],
+    "files": [
+      {
+        "parameters": ["previousConfigurationFullFilename", "currentConfigurationFullFilename"],
+        "title": "Sheet layout",
+        "notes": "Both parameters take this format; use one file per year, or the same file twice if the layout did not change. The section 'Diff layout files' explains sectionRows.",
+        "json": {
+          "sheetName": "Risk Level Questions",
+          "numberColumn": "B",
+          "textColumn": "C",
+          "answerColumn": "D",
+          "explanationColumn": "E",
+          "sectionRows": ["4:5-12", "13:14-20"]
+        }
+      }
+    ]
   },
   {
     "type": "GeneralDataDiff",
@@ -353,7 +400,22 @@ file of that day.</p>
       { "key": "currentConfigurationFullFilename", "required": true, "description": "Layout file for the current workbook (see Diff layout files).", "example": "<path to the current year's GD layout .json>" },
       { "key": "reportTitle", "required": false, "description": "Report heading. Default: General Data Diff Report.", "example": "General Data Diff Report" }
     ],
-    "configs": []
+    "configs": [],
+    "files": [
+      {
+        "parameters": ["previousConfigurationFullFilename", "currentConfigurationFullFilename"],
+        "title": "Sheet layout",
+        "notes": "Both parameters take this format; use one file per year, or the same file twice if the layout did not change. The section 'Diff layout files' explains sectionRows.",
+        "json": {
+          "sheetName": "General Data",
+          "numberColumn": "B",
+          "textColumn": "C",
+          "answerColumns": ["D", "E", "F"],
+          "explanationColumn": "G",
+          "sectionRows": ["4:5(2), 7, 8(3)", "12:13, 14(2)"]
+        }
+      }
+    ]
   },
   {
     "type": "CellRangeDiff",
@@ -471,9 +533,24 @@ file of that day.</p>
       { "key": "previousStructureFullFilename", "required": true, "description": "GD v01 structure file of the previous year (previous response). It has the same columns as the current file, but their positions, the rows, sections and headers may differ; name the current file again if nothing changed.", "example": "configs/gd-v01.json" },
       { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
-      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; their missing-answer findings are not reported.", "example": "<path to the allowed-empty answers .json>" }
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; their missing-answer findings are not reported. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" }
     ],
-    "configs": ["gd-v01.json"]
+    "configs": ["gd-v01.json"],
+    "files": [
+      {
+        "parameters": ["allowedEmptyAnswersFullFilename"],
+        "title": "Allowed-empty answers",
+        "notes": "Lists the answers that may stay blank, e.g. because they are calculated elsewhere. version is the version of the current response (v01). Each answer is written as in the cross-reference column of the empty template: questionId:answerId, or only questionId if it has no answer id. The task fails if an answer is not in the empty template. reason is optional.",
+        "json": {
+          "questionnaire": "gd",
+          "version": "v01",
+          "allowedEmptyAnswers": [
+            { "answer": "<questionId>:<answerId>", "reason": "<why it may stay blank>" },
+            { "answer": "<questionId>" }
+          ]
+        }
+      }
+    ]
   },
   {
     "type": "GeneralDataValidation_v02_prev_v01",
@@ -495,9 +572,24 @@ file of that day.</p>
       { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
       { "key": "materialChangeExplanationTriggers", "required": true, "description": "Values of column L that make column M required, separated by semicolons, e.g. Yes or Yes;Partly.", "example": "Yes" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
-      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; their missing-answer findings are not reported.", "example": "<path to the allowed-empty answers .json>" }
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; their missing-answer findings are not reported. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" }
     ],
-    "configs": ["gd-v02.json", "gd-v01.json"]
+    "configs": ["gd-v02.json", "gd-v01.json"],
+    "files": [
+      {
+        "parameters": ["allowedEmptyAnswersFullFilename"],
+        "title": "Allowed-empty answers",
+        "notes": "Lists the answers that may stay blank, e.g. because they are calculated elsewhere. version is the version of the current response (v02). Each answer is written as in the cross-reference column of the empty template: questionId:answerId, or only questionId if it has no answer id. The task fails if an answer is not in the empty template. reason is optional.",
+        "json": {
+          "questionnaire": "gd",
+          "version": "v02",
+          "allowedEmptyAnswers": [
+            { "answer": "<questionId>:<answerId>", "reason": "<why it may stay blank>" },
+            { "answer": "<questionId>" }
+          ]
+        }
+      }
+    ]
   },
   {
     "type": "RiskLevelExposureValidation_v01",
@@ -646,18 +738,33 @@ file of that day.</p>
 
   var library = JSON.parse(document.getElementById("task-library").textContent);
 
-  // The skeleton is the workflow task node: id, type, inputs, outputs, and the REQUIRED parameters.
-  // ReadmeTaskLibraryTests builds the same object to prove every skeleton loads.
-  function skeletonOf(task) {
+  // The skeleton is the workflow task node: id, type, inputs, outputs, and the required parameters;
+  // the optional ones only on request. ReadmeTaskLibraryTests builds the same object to prove that
+  // every skeleton loads, with and without the optional parameters.
+  function skeletonOf(task, includeOptional) {
     var node = { id: task.suggestedId, type: task.type, inputs: {}, outputs: {} };
     task.inputs.forEach(function (i) { node.inputs[i.key] = i.example; });
     task.outputs.forEach(function (o) { node.outputs[o.key] = o.example; });
-    var required = task.parameters.filter(function (p) { return p.required; });
-    if (required.length > 0) {
+    var listed = task.parameters.filter(function (p) { return p.required || includeOptional; });
+    if (listed.length > 0) {
       node.parameters = {};
-      required.forEach(function (p) { node.parameters[p.key] = p.example; });
+      listed.forEach(function (p) { node.parameters[p.key] = p.example; });
     }
     return JSON.stringify(node, null, 2);
+  }
+
+  // Like JSON.stringify(value, null, 2), but keeps lists of plain values on one line.
+  function formatJson(value, indent) {
+    indent = indent || "";
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    var inner = indent + "  ", isList = Array.isArray(value);
+    if (isList && value.every(function (v) { return v === null || typeof v !== "object"; })) {
+      return "[" + value.map(function (v) { return JSON.stringify(v); }).join(", ") + "]";
+    }
+    var parts = isList
+      ? value.map(function (v) { return inner + formatJson(v, inner); })
+      : Object.keys(value).map(function (k) { return inner + JSON.stringify(k) + ": " + formatJson(value[k], inner); });
+    return (isList ? "[" : "{") + "\n" + parts.join(",\n") + "\n" + indent + (isList ? "]" : "}");
   }
 
   function el(tag, className, text) {
@@ -713,6 +820,116 @@ file of that day.</p>
     }
   }
 
+  function actionButton(text) {
+    var b = el("button", "action", text);
+    b.type = "button";
+    return b;
+  }
+
+  function badge(required) {
+    return el("span", "badge " + (required ? "req" : "opt"), required ? "required" : "optional");
+  }
+
+  // ---- JSON side panel ----
+  var panel = document.getElementById("json-panel");
+  var panelTitle = document.getElementById("json-panel-title");
+  var panelBody = document.getElementById("json-panel-body");
+  var openCard = null;   // { card, button } of the card whose JSON the panel shows, or null when closed
+
+  // A heading with a Copy button, followed by the JSON. textOf is read on every click and refresh.
+  function jsonBlock(title, textOf) {
+    var head = el("div", "json-head"), pre = el("pre"), text = el("code");
+    var copy = actionButton("Copy JSON");
+    copy.addEventListener("click", function () { copyText(textOf(), copy); });
+    head.appendChild(title);
+    head.appendChild(copy);
+    pre.appendChild(text);
+    function refresh() { text.textContent = textOf(); }
+    refresh();
+    return { head: head, pre: pre, refresh: refresh };
+  }
+
+  function fillPanel(task) {
+    panelTitle.textContent = task.type;
+    panelBody.textContent = "";
+    panelBody.scrollTop = 0;
+
+    var includeOptional = false;
+    var node = jsonBlock(el("h3", null, "Task JSON"), function () { return skeletonOf(task, includeOptional); });
+    panelBody.appendChild(node.head);
+    if (task.parameters.some(function (p) { return !p.required; })) {
+      var label = el("label", "optional-switch"), box = el("input");
+      box.type = "checkbox";
+      box.addEventListener("change", function () { includeOptional = box.checked; node.refresh(); });
+      label.appendChild(box);
+      label.appendChild(document.createTextNode(" Include optional parameters"));
+      panelBody.appendChild(label);
+    }
+    panelBody.appendChild(node.pre);
+
+    (task.files || []).forEach(function (file, i) {
+      if (i === 0) panelBody.appendChild(el("h3", null, "Files you supply"));
+      var required = task.parameters.some(function (p) { return p.required && file.parameters.indexOf(p.key) >= 0; });
+      var title = el("div");
+      title.appendChild(el("strong", null, file.title + " "));
+      title.appendChild(badge(required));
+      var block = jsonBlock(title, function () { return formatJson(file.json); });
+      panelBody.appendChild(block.head);
+      var names = el("p", "file-params", "Parameter: ");
+      file.parameters.forEach(function (name, n) {
+        if (n > 0) names.appendChild(document.createTextNode(", "));
+        names.appendChild(code(name));
+      });
+      panelBody.appendChild(names);
+      panelBody.appendChild(el("p", "file-notes", file.notes));
+      panelBody.appendChild(block.pre);
+    });
+  }
+
+  function unmark() {
+    if (!openCard) return;
+    openCard.card.classList.remove("active");
+    openCard.button.textContent = "Show JSON";
+    openCard.button.setAttribute("aria-expanded", "false");
+  }
+
+  // Opening and closing changes the content width in a wide window, which reflows the text above the
+  // card. Scroll by the difference, so that the card stays where the reader clicked it.
+  function setOpen(open, anchor) {
+    var before = anchor.getBoundingClientRect().top;
+    panel.classList.toggle("open", open);
+    panel.inert = !open;
+    document.body.classList.toggle("json-open", open);
+    window.scrollBy(0, anchor.getBoundingClientRect().top - before);
+  }
+
+  function closePanel() {
+    if (!openCard) return;
+    var button = openCard.button;
+    unmark();
+    openCard = null;
+    setOpen(false, button);
+    button.focus({ preventScroll: true });
+  }
+
+  function togglePanel(task, cardElement, button) {
+    if (openCard && openCard.button === button) { closePanel(); return; }
+    unmark();
+    openCard = { card: cardElement, button: button };
+    cardElement.classList.add("active");
+    button.textContent = "Hide JSON";
+    button.setAttribute("aria-expanded", "true");
+    fillPanel(task);
+    setOpen(true, button);
+    panelTitle.focus({ preventScroll: true });
+  }
+
+  document.getElementById("json-panel-close").addEventListener("click", closePanel);
+  document.addEventListener("keydown", function (e) {
+    // In the filter box, Esc clears the text first.
+    if (e.key === "Escape" && !(e.target.id === "filter" && e.target.value)) closePanel();
+  });
+
   function card(task) {
     var c = el("article", "card");
     c.id = "task-" + task.type;
@@ -722,7 +939,14 @@ file of that day.</p>
       .concat(task.parameters.map(function (p) { return p.key; }))
       .concat(task.configs).join(" ").toLowerCase();
 
-    c.appendChild(el("h4", null, task.type));
+    var head = el("div", "card-head");
+    head.appendChild(el("h4", null, task.type));
+    var show = actionButton("Show JSON");
+    show.setAttribute("aria-controls", "json-panel");
+    show.setAttribute("aria-expanded", "false");
+    show.addEventListener("click", function () { togglePanel(task, c, show); });
+    head.appendChild(show);
+    c.appendChild(head);
     c.appendChild(el("p", "title", task.title));
     c.appendChild(el("p", null, task.summary));
 
@@ -734,7 +958,7 @@ file of that day.</p>
 
     c.appendChild(el("p", "label", "Parameters"));
     c.appendChild(table(["Key", "", "Meaning"], task.parameters.map(function (p) {
-      return [code(p.key), el("span", "badge " + (p.required ? "req" : "opt"), p.required ? "required" : "optional"), p.description];
+      return [code(p.key), badge(p.required), p.description];
     })));
 
     if (task.configs.length > 0) {
@@ -747,16 +971,6 @@ file of that day.</p>
       c.appendChild(list);
     }
 
-    var json = skeletonOf(task);
-    var head = el("div", "skeleton-head");
-    head.appendChild(el("p", "label", "JSON skeleton"));
-    var button = el("button", "copy", "Copy JSON");
-    button.type = "button";
-    button.addEventListener("click", function () { copyText(json, button); });
-    head.appendChild(button);
-    c.appendChild(head);
-    var pre = el("pre"); pre.appendChild(el("code", null, json));
-    c.appendChild(pre);
     return c;
   }
 

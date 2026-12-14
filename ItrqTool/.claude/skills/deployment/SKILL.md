@@ -48,15 +48,24 @@ layout files, the in-app editor, working folders and logs, and the **task librar
 The library is ONE JSON block, `<script type="application/json" id="task-library">`, with an entry per
 end-user task type (`type`, `family` ∈ Files/Diff/Validation/Reporting/Inject, `title`, `summary`,
 `suggestedId`, `inputs[]`/`outputs[]` {`key`, `description`, `example`}, `parameters[]` {`key`,
-`required`, `description`, `example`}, `configs[]` shipped config file names). The page's `skeletonOf`
-renders each card's copyable node JSON from it: id, type, inputs, outputs and the **required** parameters
-only. `NoOp` is deliberately not listed.
+`required`, `description`, `example`}, `configs[]` shipped config file names, and, where needed, `files[]`
+{`parameters`, `title`, `notes`, `json`}). `NoOp` is deliberately not listed.
+
+All copyable JSON sits in ONE slide-in side panel (`#json-panel`), opened by a card's **Show JSON** button:
+- **Task JSON**: the workflow node from `skeletonOf` (id, type, inputs, outputs, required parameters; the
+  optional ones are added by the panel's "Include optional parameters" checkbox).
+- **Files you supply**: `files[]`, an example of every JSON file the task reads that does not ship in
+  `configs/` (the GD `allowedEmptyAnswersFullFilename` list, the CLQ/RLQ/GD diff layouts).
+
+Wide windows (>= 1160 px) move the page content left for the panel; narrower ones are overlaid.
 
 **Drift guard:** `tests/ItrqTool.Integration.Tests/PublishAssets/ReadmeTaskLibraryTests.cs` fails when a
 registered `IWorkflowTask` (other than NoOp) has no entry, an entry is incomplete, an entry's input/output
 keys differ from a committed `workflows/*.json` node of that type (FeedbackChecklistAssembler inputs are
-free-form) or a used parameter is undocumented, a named `configs/` file is missing, or a skeleton fails
-`JsonWorkflowLoader.Check`. Its `Skeleton` helper mirrors `skeletonOf`; change both together. A new or
+free-form) or a used parameter is undocumented, a named `configs/` file is missing, a skeleton (with or without the
+optional parameters) fails `JsonWorkflowLoader.Check`, a `*FullFilename` JSON parameter without a shipped
+config has no `files[]` entry, or a `files[]` example is rejected by the app's own config class (a new file
+kind needs its own case in that test). Its `Skeleton` helper mirrors `skeletonOf`; change both together. A new or
 changed task type therefore needs its library entry updated in the same change.
 
 `templates/` is **removed** from the publish output even if the csproj copied it into

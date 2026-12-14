@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,14 +10,20 @@ using Xunit;
 using ItrqTool.Domain;
 using ItrqTool.Infrastructure;
 using ItrqTool.Presentation;
+using ItrqTool.Tasks.ControlLevelQuestionDiff;
+using ItrqTool.Tasks.GeneralData;
+using ItrqTool.Tasks.GeneralDataDiff;
+using ItrqTool.Tasks.RiskLevelQuestionDiff;
+using ItrqTool.Tasks.WorksheetStructure;
 
 namespace ItrqTool.Integration.Tests.PublishAssets;
 
 /// <summary>
 /// Drift guard for the end-user README shipped by publish.ps1 / publish_multifile.ps1.
 /// <c>publish-assets/README.html</c> carries a task library as a JSON block
-/// (<c>&lt;script type="application/json" id="task-library"&gt;</c>); the page renders a card and a
-/// copyable workflow-node skeleton from each entry. These tests keep that library in step with the
+/// (<c>&lt;script type="application/json" id="task-library"&gt;</c>); the page renders a card
+/// from each entry and, in its side panel, a copyable workflow-node skeleton plus an example of every
+/// JSON file the user has to supply (<c>files</c>). These tests keep that library in step with the
 /// registered tasks, the committed trial workflows, the shipped configs, and the workflow loader.
 /// </summary>
 public sealed class ReadmeTaskLibraryTests
@@ -35,6 +42,9 @@ public sealed class ReadmeTaskLibraryTests
 
     private sealed record LibraryParameter(string Key, bool Required, string Description, string Example);
 
+    private sealed record LibraryFile(
+        IReadOnlyList<string> Parameters, string Title, string Notes, JsonElement Json);
+
     private sealed record LibraryEntry(
         string Type,
         string Family,
@@ -44,7 +54,8 @@ public sealed class ReadmeTaskLibraryTests
         IReadOnlyList<LibraryKey> Inputs,
         IReadOnlyList<LibraryKey> Outputs,
         IReadOnlyList<LibraryParameter> Parameters,
-        IReadOnlyList<string> Configs);
+        IReadOnlyList<string> Configs,
+        IReadOnlyList<LibraryFile>? Files = null);
 
     private static DirectoryInfo FindSolutionRoot()
     {
@@ -89,10 +100,11 @@ public sealed class ReadmeTaskLibraryTests
     }
 
     /// <summary>
-    /// The node the page's <c>skeletonOf</c> renders: id, type, inputs, outputs, and only the
-    /// REQUIRED parameters (the property is omitted when there are none). Keep the two in step.
+    /// The node the page's <c>skeletonOf</c> renders: id, type, inputs, outputs, and the required
+    /// parameters, plus the optional ones when <paramref name="includeOptional"/> is set (the property
+    /// is omitted when there are none). Keep the two in step.
     /// </summary>
-    private static JsonObject Skeleton(LibraryEntry entry)
+    private static JsonObject Skeleton(LibraryEntry entry, bool includeOptional)
     {
         var inputs = new JsonObject();
         foreach (var i in entry.Inputs) inputs[i.Key] = i.Example;
@@ -106,11 +118,11 @@ public sealed class ReadmeTaskLibraryTests
             ["inputs"] = inputs,
             ["outputs"] = outputs,
         };
-        var required = entry.Parameters.Where(p => p.Required).ToList();
-        if (required.Count > 0)
+        var listed = entry.Parameters.Where(p => p.Required || includeOptional).ToList();
+        if (listed.Count > 0)
         {
             var parameters = new JsonObject();
-            foreach (var p in required) parameters[p.Key] = p.Example;
+            foreach (var p in listed) parameters[p.Key] = p.Example;
             node["parameters"] = parameters;
         }
         return node;
@@ -226,8 +238,9 @@ public sealed class ReadmeTaskLibraryTests
             Path.Combine(root, "workflows"), Path.Combine(root, "data"), NullLogger<JsonWorkflowLoader>.Instance);
 
         foreach (var entry in LoadLibrary())
+        foreach (var includeOptional in new[] { false, true })
         {
-            var node = Skeleton(entry);
+            var node = Skeleton(entry, includeOptional);
 
             // One stub upstream node per referenced task id, carrying every referenced output key.
             var stubs = new JsonArray();
@@ -257,7 +270,75 @@ public sealed class ReadmeTaskLibraryTests
             };
 
             loader.Check(workflow.ToJsonString(), $"{entry.Type}.json").Should().BeNull(
-                because: $"the copied skeleton of '{entry.Type}' must load as a workflow node");
+                because: $"the copied skeleton of '{entry.Type}' (optional parameters: {includeOptional}) must load as a workflow node");
+        }
+    }
+
+    [Fact]
+    public void Library_Files_CoverEveryJsonFileTheUserSupplies()
+    {
+        foreach (var e in LoadLibrary())
+        {
+            // A "...FullFilename" parameter names a JSON file, except the workbooks of the diff tasks. When
+            // its example is a shipped config the user has the file; otherwise the page must show its format.
+            var userSupplied = e.Parameters
+                .Where(p => p.Key.EndsWith("FullFilename", StringComparison.Ordinal)
+                            && !p.Key.EndsWith("WorkbookFullFilename", StringComparison.Ordinal)
+                            && !p.Example.StartsWith("configs/", StringComparison.Ordinal))
+                .Select(p => p.Key);
+            var files = e.Files ?? [];
+
+            files.SelectMany(f => f.Parameters).Should().BeEquivalentTo(userSupplied,
+                because: $"entry '{e.Type}' must show an example of every JSON file the app does not ship");
+            foreach (var f in files)
+            {
+                f.Title.Should().NotBeNullOrWhiteSpace(because: $"a file of '{e.Type}' needs a title");
+                f.Notes.Should().NotBeNullOrWhiteSpace(because: $"a file of '{e.Type}' needs notes");
+            }
+        }
+    }
+
+    [Fact]
+    public void Library_FileExamples_AreAcceptedByTheApp()
+    {
+        // The diff tasks ignore unknown properties; here they are rejected, to catch a typo in the page.
+        var strict = new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        };
+
+        foreach (var e in LoadLibrary())
+        foreach (var file in e.Files ?? [])
+        {
+            var json = file.Json.GetRawText();
+            var because = $"the '{file.Title}' example of '{e.Type}' must be valid";
+            switch (e.Type)
+            {
+                case "ControlLevelQuestionDiff":
+                    JsonSerializer.Deserialize<ControlLevelQuestionsConfig>(json, strict)!
+                        .ParsedSections.Should().NotBeEmpty(because);
+                    break;
+                case "RiskLevelQuestionDiff":
+                    JsonSerializer.Deserialize<RiskLevelQuestionsConfig>(json, strict)!
+                        .ParsedSections.Should().NotBeEmpty(because);
+                    break;
+                case "GeneralDataDiff":
+                    JsonSerializer.Deserialize<GeneralDataConfig>(json, strict)!
+                        .ParsedSections.Should().NotBeEmpty(because);
+                    break;
+                case "GeneralDataValidation_v01":
+                    GdAllowedEmptyAnswers.Load(json, new WorksheetSchemaRef("gd", "v01"))
+                        .Keys.Should().NotBeEmpty(because);
+                    break;
+                case "GeneralDataValidation_v02_prev_v01":
+                    GdAllowedEmptyAnswers.Load(json, new WorksheetSchemaRef("gd", "v02"))
+                        .Keys.Should().NotBeEmpty(because);
+                    break;
+                default:
+                    Assert.Fail($"No check for the '{file.Title}' example of '{e.Type}'; add one here.");
+                    break;
+            }
         }
     }
 }
