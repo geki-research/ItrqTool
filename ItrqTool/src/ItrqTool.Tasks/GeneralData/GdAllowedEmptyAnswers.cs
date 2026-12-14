@@ -8,8 +8,9 @@ namespace ItrqTool.Tasks.GeneralData;
 // Some GD answers are allowed to stay blank (e.g. they are computed from other responses). An
 // OPTIONAL file, named by the validation node's parameter allowedEmptyAnswersFullFilename, lists
 // them; for a listed answer the two required-input checks — answer (H) and material change (L) —
-// report nothing when the cell is blank. Every other check is unaffected (they already skip blank
-// values), and a listed answer that IS filled is validated as usual.
+// report nothing when the cell is blank. While the answer (H) itself is blank, its requested
+// explanations (K) are not required either. Every other check is unaffected, and a listed answer
+// that IS filled is validated as usual, including its requested explanations.
 //
 //   { "questionnaire": "gd", "version": "v02",
 //     "allowedEmptyAnswers": [ { "answer": "G-ST-05:A-02", "reason": "sum of A-01 and A-03" },
@@ -45,6 +46,17 @@ public sealed class GdAllowedEmptyAnswers
     /// <summary>The key of one answer: <c>qid:answerId</c>, or the bare <c>qid</c> when it has no answer id.</summary>
     public static string AnswerKey(string? qid, string? answerId) =>
         answerId is null ? qid ?? "" : $"{qid}:{answerId}";
+
+    /// <summary>
+    /// True when <paramref name="answerValue"/> is blank and the answer is listed in
+    /// <paramref name="allowedEmptyAnswers"/> (<see cref="Keys"/>; null = no list), i.e. nothing is
+    /// expected for it, so its requested explanations are not required either.
+    /// </summary>
+    public static bool IsAllowedBlank(
+        IReadOnlySet<string>? allowedEmptyAnswers, string? qid, string? answerId, string? answerValue) =>
+        string.IsNullOrWhiteSpace(answerValue)
+        && allowedEmptyAnswers is not null
+        && allowedEmptyAnswers.Contains(AnswerKey(qid, answerId));
 
     /// <summary>
     /// Loads <paramref name="json"/> strictly and validates it against the structure the current

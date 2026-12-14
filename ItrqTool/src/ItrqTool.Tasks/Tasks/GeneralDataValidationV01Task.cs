@@ -36,7 +36,8 @@ namespace ItrqTool.Tasks;
 /// (required) and <c>severityOverrides</c> (optional) — see <see cref="GdValidationParameters"/>.
 /// Optional <c>allowedEmptyAnswersFullFilename</c>: a <see cref="GdAllowedEmptyAnswers"/> file
 /// (mirroring the CURRENT structure file's questionnaire/version) listing answers whose H and L cells
-/// may be blank; every listed answer must exist in the empty template, or the task fails.
+/// may be blank (while H is blank, its requested explanations in K are not required either); every
+/// listed answer must exist in the empty template, or the task fails.
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>.
 /// Output: <c>report</c>.
 /// Succeeded semantics: false only on missing/invalid parameters, unreadable/missing files or an

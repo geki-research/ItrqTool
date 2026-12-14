@@ -107,4 +107,19 @@ public sealed class GdAllowedEmptyAnswersTests
     {
         GdAllowedEmptyAnswers.AnswerKey(qid, answerId).Should().Be(expected);
     }
+
+    [Theory]
+    [InlineData("Q1", null,   null,  true)]    // listed, blank
+    [InlineData("Q2", "A-02", "  ",  true)]
+    [InlineData("Q1", null,   "5",   false)]   // listed but filled: validated as usual
+    [InlineData("Q2", "A-01", null,  false)]   // blank but not listed
+    [InlineData("Q2", null,   null,  false)]   // a bare qid does not match qid:answerId
+    public void IsAllowedBlank_OnlyForAListedAnswerThatIsBlank(
+        string qid, string? answerId, string? value, bool expected)
+    {
+        var listed = new HashSet<string>(StringComparer.Ordinal) { "Q1", "Q2:A-02" };
+
+        GdAllowedEmptyAnswers.IsAllowedBlank(listed, qid, answerId, value).Should().Be(expected);
+        GdAllowedEmptyAnswers.IsAllowedBlank(null, qid, answerId, value).Should().BeFalse("there is no list");
+    }
 }

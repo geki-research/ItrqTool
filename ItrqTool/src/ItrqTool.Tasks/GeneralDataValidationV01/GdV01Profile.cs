@@ -124,8 +124,11 @@ public static class GdV01Profile
                     previousNativeSelector: a => a.AnswerNativeValue),
 
                 // ── explanation completeness (per explanation row, flattened across answers) ──
+                // An allowed-empty answer that IS blank needs no explanation; once filled, it does.
                 new ExplanationCompletenessCell<GdV01Question>(
-                    q => q.Answers.SelectMany(a => a.Explanations.Select(r =>
+                    q => q.Answers
+                          .Where(a => !GdAllowedEmptyAnswers.IsAllowedBlank(allowedEmptyAnswers, q.XrefId, a.AnswerId, a.Answer))
+                          .SelectMany(a => a.Explanations.Select(r =>
                              new ExplanationRowView(r.Requested, r.Current, r.RowNumber, a.ProvidedBy))),
                     config.CurrentExplanationColumn),
 

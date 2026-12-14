@@ -98,8 +98,11 @@ structure files):
   `qid:A-01`); 1–2 non-blank segments, no duplicates; `reason` optional. Strict load, all errors collected.
 - Effect: for a listed answer, the required-input checks for **H** (`input-cell.answer.missing`) and **L**
   (`input-cell.material-change.missing`) report nothing when the cell is blank (`GdAnswerRequiredInputCell` /
-  `GdV02AnswerRequiredInputCell`, `allowedEmptyAnswers` set passed by `GdV0xProfile.Build`). No new finding id;
-  other checks already skip blank values; a filled listed answer is validated as usual.
+  `GdV02AnswerRequiredInputCell`, `allowedEmptyAnswers` set passed by `GdV0xProfile.Build`). While **H** is
+  blank, the answer's requested explanations (**K**, `input-cell.explanation.incomplete`) are not required
+  either (`GdAllowedEmptyAnswers.IsAllowedBlank`, applied in the profiles; the core check is unchanged). Once H
+  is filled, they are. v02's M-required-by-L check is not exempted. No new finding id; a filled listed answer is
+  validated as usual.
 - Every listed answer must be an answer of the parsed empty template, else `Succeeded:false`
   ("Allowed-empty answers file error (…): not in the empty template: …"). The check is skipped when the
   run can't trust the template (structure-gate mismatch, section-header halt, malformed template keys).
@@ -153,7 +156,7 @@ Common to both (ids from `GdV01Profile` / `GdV02Profile`; cells use the answer a
 | `input-cell.material-change.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `L` |
 | `constraint.answer-dv.validation-rule-changed` / `constraint.material-change-dv.validation-rule-changed` | Error | FrozenConstraint | `H` / `L` (current vs template DV, answers paired by AnswerId) |
 | `cross-year.answer-deviation` | Warning | Deviation | `H` (template-joined + Agree only; WholeNumber/Decimal; previous ≠ 0; relative ≥ DeviationThreshold; native-first per side) |
-| `input-cell.explanation.incomplete` | Error | MissingResponse | `K{row}` (I present, K blank) |
+| `input-cell.explanation.incomplete` | Error | MissingResponse | `K{row}` (I present, K blank; not for an allowed-empty answer whose H is blank) |
 | `structure.question-removed` / `-added` / `-row-shifted` | Error | Structure | xref column |
 
 Messages: `…missing` says `Missing data.`. `…not-conformant` checks the value against the **response's own** DV
@@ -195,7 +198,8 @@ tampering (`TextMismatched` unused in GD); v02 cross-year wording changes (match
   with G-ST one row lower and a changed xrefId header: own file → exactly the H11 deviation; current file
   for both → one Fatal gate finding and no deviation.
 - Allowed-empty exact-set (integration): `GdV02PrevV01/GdAllowedEmptyAnswersPerturbationTests` — both
-  tasks, blank H4/H11/H12/L12 with Q1 and Q2:A-02 listed → only H11 reported.
+  tasks, Q1 and Q2:A-02 listed: blank H4/H11/H12/L12 → only H11; blank H4/K4/H11/K11 → H11 + K11; blank K4
+  with H4 filled → K4.
 - Gate parity (integration): `WorksheetStructure/GdStructureGateParityTests` — the structure-file gate and
   the legacy schema-file gate give identical results on real workbooks.
 - Integration (exact-set, `GdV01Assert.Exactly`): `tests/ItrqTool.Integration.Tests/GdV01/` and

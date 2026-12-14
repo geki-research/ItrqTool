@@ -533,7 +533,7 @@ file of that day.</p>
       { "key": "previousStructureFullFilename", "required": true, "description": "GD v01 structure file of the previous year (previous response). It has the same columns as the current file, but their positions, the rows, sections and headers may differ; name the current file again if nothing changed.", "example": "configs/gd-v01.json" },
       { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
-      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; their missing-answer findings are not reported. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" }
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; while such an answer is blank, neither it nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" }
     ],
     "configs": ["gd-v01.json"],
     "files": [
@@ -572,7 +572,7 @@ file of that day.</p>
       { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
       { "key": "materialChangeExplanationTriggers", "required": true, "description": "Values of column L that make column M required, separated by semicolons, e.g. Yes or Yes;Partly.", "example": "Yes" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
-      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; their missing-answer findings are not reported. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" }
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; while such an answer is blank, neither it nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" }
     ],
     "configs": ["gd-v02.json", "gd-v01.json"],
     "files": [
