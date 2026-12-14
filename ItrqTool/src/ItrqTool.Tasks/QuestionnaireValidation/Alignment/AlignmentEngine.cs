@@ -75,6 +75,17 @@ public static class AlignmentEngine
                 ? CrossYearData<T>.NotEvaluated
                 : crossYearByCurrent[q];
 
+            // Auditor rewording: the response shows the question exactly as the empty template does, so
+            // the wording change since last year is the auditor's, not the responding unit's. The key then
+            // carries the identity: confident match, no diverged-text finding. Whether a template key still
+            // means the same question as last year is not a response-validation concern.
+            if (cy.Outcome == CrossYearOutcome.SameXrefIdTextDiverged
+                && withinYear == WithinYearJoin.JoinedByXrefId
+                && !textMismatched)
+            {
+                cy = cy with { Outcome = CrossYearOutcome.Agree, PreviousMatch = cy.XrefIdCounterpart };
+            }
+
             aligned.Add(new AlignedQuestion<T>(
                 Current: q,
                 WithinYear: withinYear,
@@ -191,7 +202,8 @@ public static class AlignmentEngine
     }
 
     // The locked reconciliation table. "M==X" compares by question IDENTITY
-    // (same previousResponse object), not by text.
+    // (same previousResponse object), not by text. Align turns SameXrefIdTextDiverged into Agree
+    // when the response's text is identical to the empty template's (auditor rewording).
     private static CrossYearData<T> Reconcile<T>(
         T? m,
         T? x,

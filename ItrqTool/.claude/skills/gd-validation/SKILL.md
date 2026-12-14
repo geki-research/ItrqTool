@@ -19,7 +19,7 @@ their parser, DV patcher and aligner, and enter the pipeline at **`RunFromAligne
 | Task settings (node parameters) | `deviationThreshold`, `severityOverrides` | `deviationThreshold`, `materialChangeExplanationTriggers`, `severityOverrides` |
 | Optional list | `allowedEmptyAnswersFullFilename` (version `v01`) | `allowedEmptyAnswersFullFilename` (version `v02` — mirrors the current structure) |
 | Structure gate | (gd,v01) ×2 (current file) + (gd,v01) for previous (previous file) | (gd,v02) ×2 + (gd,v01) for previous |
-| Cross-year match | qid + Ordinal text: Agree / SameXrefIdTextDiverged / Neither | **qid only**: Agree / Neither |
+| Cross-year match | qid; Agree when the text equals last year's **or the empty template's** (Ordinal), else SameXrefIdTextDiverged / Neither | **qid only**: Agree / Neither |
 | Catalogue | 16 ids | 18 ids |
 | Trial workflow | `workflows/gd-v01-validation-trial.json` | `workflows/gd-v02-prev-v01-validation-trial.json` |
 
@@ -167,8 +167,10 @@ falls back to the raw fields when both read the same. Both messages: `Questionna
 `cross-year.answer-deviation`: `Answer at H11 changed from 2.5 to 3.75 (50 %).` (the threshold is not repeated;
 this differs from RLQ, whose message still names it).
 
-v01 only: `cross-year.same-xrefid-text-diverged` (Warning, Structure, xref column) — same qid, different wording;
-no deviation for that question.
+v01 only: `cross-year.same-xrefid-text-diverged` (Warning, Structure, xref column) — same qid, and the response's
+wording differs from last year's AND from the empty template's (or the question is not in the template); no deviation
+for that question. A question the auditor reworded (response text = template text) is `Agree`: no finding, deviation
+runs (standard rule of all response validators; `GdV01Aligner`, core twin in `AlignmentEngine`).
 Its message ends with two lines, `Expected (previous): …` and `Actual (current): …`, whitespace shown as Calibri
 glyphs (`Shared/WhitespaceGlyphs`): space `·`, tab `→`, line break `¬` (CRLF once), no-break space `°`,
 other whitespace `¤`.
@@ -184,7 +186,7 @@ v02 only (mirrors RLQ-v02 Rules 1/2):
 **Not reported (by design):** answer-level added/removed (BLG-0033, decided: template changes between years are the
 diff tasks' job; validation checks the CURRENT response and compares a question/answer with the previous response
 only when the previous response has it); within-year text
-tampering (`TextMismatched` unused in GD); v02 cross-year wording changes (matching is by XrefId only).
+tampering as such (in v01 it shows as the diverged-text warning, unless the edited text equals last year's); v02 cross-year wording changes (matching is by XrefId only).
 
 ## Tests and trials
 

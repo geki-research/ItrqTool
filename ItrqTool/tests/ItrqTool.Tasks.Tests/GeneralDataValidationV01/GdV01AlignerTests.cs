@@ -103,6 +103,24 @@ public sealed class GdV01AlignerTests
         aq.XrefIdCounterpart.Should().Be(prev);
     }
 
+    [Theory]
+    [InlineData("New Text", true)]    // the auditor reworded the question: the key carries identity
+    [InlineData("Old Text", false)]   // the template kept last year's wording: the unit changed it
+    [InlineData("Other",    false)]   // the unit's text matches neither
+    public void QidPresentAndTextChanged_AgreesOnlyWhenIdenticalToTheTemplate(string templateText, bool agrees)
+    {
+        var prev = Q("q1", originalText: "Old Text");
+
+        var aq = GdV01Aligner.Align(
+            ParseResult(questions: [Q("q1", originalText: "New Text")]),
+            ParseResult(questions: [Q("q1", originalText: templateText)]),
+            ParseResult(questions: [prev])).Aligned.Should().ContainSingle().Subject;
+
+        aq.CrossYear.Should().Be(agrees ? CrossYearOutcome.Agree : CrossYearOutcome.SameXrefIdTextDiverged);
+        aq.PreviousMatch.Should().Be(agrees ? prev : null);
+        aq.XrefIdCounterpart.Should().Be(prev);
+    }
+
     // ── §3.3 Neither ─────────────────────────────────────────────────────────────
 
     [Fact]

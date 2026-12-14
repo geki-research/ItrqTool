@@ -176,12 +176,12 @@
       "checkResult": "New identity key \u0027Q108\u0027 (absent from the previous year) but a textual twin exists: previous question at row 130 (number \u00273.39\u0027, \u0022Efficiency of Security event logging and monitoring (SIEM) p\u2026\u0022). Verify whether this is a rescope or a mistyped key (not auto-used as a baseline)."
     },
     {
-      "check": "Structure",
+      "check": "Deviation",
       "evaluation": "Warning",
-      "cellAddresses": "N161",
+      "cellAddresses": "H161",
       "questionText": "[test] Logical access to production systems is granted strictly on a least-privilege basis and is recertified by the respective asset owners on a defined periodic cadence.",
       "providedBy": "TestOrgUnit",
-      "checkResult": "Identity key \u0027Q133\u0027 is shared with previous question at row 161 (number \u00274.13\u0027, \u0022A documented process providing guidance on incident manageme\u2026\u0022) but the question text has diverged beyond the match threshold. Verify whether this is a heavy rewrite or a reused key."
+      "checkResult": "Answer deviates from the previous year by 3 (threshold 2): 1 \u2192 4."
     },
     {
       "check": "Structure",

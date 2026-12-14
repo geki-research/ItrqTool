@@ -260,6 +260,49 @@ public sealed class AlignmentEngineTests
         a.XrefIdCounterpart.Should().BeSameAs(prevA);
     }
 
+    // ── Auditor rewording: response text identical to the template's → the key carries identity ──
+
+    [Fact]
+    public void CrossYear_TextDivergedFromPrevious_ButIdenticalToTemplate_IsAgree()
+    {
+        var prevA = Q(xrefId: "A", questionText: TextRisk);
+
+        var a = AlignmentEngine.Align(
+            [Q(xrefId: "A", questionText: TextBanana)],
+            [Q(xrefId: "A", questionText: TextBanana)],
+            [prevA]).Aligned.Single();
+
+        a.CrossYear.Should().Be(CrossYearOutcome.Agree);
+        a.PreviousMatch.Should().BeSameAs(prevA);
+        a.XrefIdCounterpart.Should().BeSameAs(prevA);
+    }
+
+    [Fact]
+    public void CrossYear_TextDivergedFromPrevious_AndFromTemplate_StaysDiverged()
+    {
+        // The template still has last year's wording: the responding unit changed the text.
+        var a = AlignmentEngine.Align(
+            [Q(xrefId: "A", questionText: TextBanana)],
+            [Q(xrefId: "A", questionText: TextRisk)],
+            [Q(xrefId: "A", questionText: TextRisk)]).Aligned.Single();
+
+        a.CrossYear.Should().Be(CrossYearOutcome.SameXrefIdTextDiverged);
+        a.PreviousMatch.Should().BeNull();
+    }
+
+    [Fact]
+    public void CrossYear_KeyAndTextPointToDifferentQuestions_StaysConflict_EvenIfIdenticalToTemplate()
+    {
+        var a = AlignmentEngine.Align(
+            [Q(xrefId: "A", questionText: TextBanana)],
+            [Q(xrefId: "A", questionText: TextBanana)],
+            [Q(rowNumber: 1, xrefId: "A", questionText: TextRisk),
+             Q(rowNumber: 2, xrefId: "B", questionText: TextBanana)]).Aligned.Single();
+
+        a.CrossYear.Should().Be(CrossYearOutcome.XrefIdConflict);
+        a.PreviousMatch.Should().BeNull();
+    }
+
     [Fact]
     public void CrossYear_Case5_Neither_NoKeyCounterpart_NoTextMatch()
     {

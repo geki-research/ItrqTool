@@ -280,15 +280,16 @@ public static class ClqV01TrialScenario
                         "'Q108' (absent from the previous year)"),
                 ]),
 
+            // R161 — reworded by the auditor (template and response identical, last year's text differs):
+            // no diverged-text warning, and the answer is compared with last year's (|4-1|=3 ≥ threshold 2).
             new(161,
-                CurrentMutation:  q => q with { OriginalText = NoiseText161 },
+                CurrentMutation:  q => q with { OriginalText = NoiseText161, Answer = "4", PreviousAnswer = "1" },
                 TemplateMutation: q => q with { OriginalText = NoiseText161 },
-                PreviousMutation: null,
+                PreviousMutation: q => q with { Answer = "1" },
                 CurrentAnswerDvOverride: null,
                 ExpectedFindings:
                 [
-                    new(ValidationCheck.Structure, FindingEvaluation.Warning, "N161",
-                        "text has diverged beyond the match threshold"),
+                    new(ValidationCheck.Deviation, FindingEvaluation.Warning, "H161", "1 → 4"),
                 ]),
 
             new(179,

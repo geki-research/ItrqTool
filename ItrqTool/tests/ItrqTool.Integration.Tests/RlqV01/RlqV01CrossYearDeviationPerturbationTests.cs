@@ -158,6 +158,51 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
 
+    [Fact]
+    public async Task QuestionRewordedByTheAuditor_DeviationStillChecked()
+    {
+        // x4 (row 13): last year's wording was entirely different; this year's response shows the
+        // question exactly as the template does, so the key carries the identity and H 4 -> 6 is found.
+        var dir = TestWorkDir();
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var currentPath  = Path.Combine(dir, "current.xlsx");
+            var templatePath = Path.Combine(dir, "template.xlsx");
+            var previousPath = Path.Combine(dir, "previous.xlsx");
+            var configPath   = Path.Combine(dir, "config.json");
+            var reportPath   = Path.Combine(dir, "report.json");
+
+            WriteBaselineTrio(currentPath, templatePath, previousPath);
+            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+
+            using (var wb = new XLWorkbook(currentPath))
+            {
+                wb.Worksheets.First().Cell(13, "H").Value = 6;
+                wb.Save();
+            }
+            using (var wb = new XLWorkbook(previousPath))
+            {
+                wb.Worksheets.First().Cell(13, "D").Value =
+                    "Logical access rights are granted strictly on a least-privilege basis and recertified by the asset owners.";
+                wb.Save();
+            }
+
+            var result = await BuildTask().ExecuteAsync(
+                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                CancellationToken.None);
+
+            result.Succeeded.Should().BeTrue(string.Join("; ", result.Messages.Select(m => m.Text)));
+
+            var report = ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
+            var finding = report.Findings.Should().ContainSingle(
+                string.Join("; ", report.Findings.Select(f => $"{f.Check} @ {f.CellAddresses}: {f.CheckResult}"))).Subject;
+            finding.Check.Should().Be(ValidationCheck.Deviation);
+            finding.CellAddresses.Should().Be("H13");
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
+
     // ── BLG-0022 native-integration proofs (Decimal-DV comma-decimal variant) ─────────────────
     //
     // Cross-year deviation exercises the SAME native plumbing on both operands: the answer's native

@@ -177,7 +177,8 @@ Error, `NumberFormatUnrecognized` Warning); within-year frozen values
 `AnswerNotInAllowedSet` Fatal, `StrengthsMissing`/`WeaknessesMissing` Error); cross-year identity
 (six outcomes: `XrefIdConflict` Error, `NewXrefIdResemblesPrevious`/`SameXrefIdTextDiverged`
 Warning, `NoPreviousBaseline` Information, `AnswerDeviation` Warning,
-`PreviousAnswerUnusable` Information). Key **gating rules**: `PreviousAnswerAltered` (F-integrity)
+`PreviousAnswerUnusable` Information). A question the auditor reworded (response text identical to the
+template's, same key) counts as Agree, in all response validators. Key **gating rules**: `PreviousAnswerAltered` (F-integrity)
 runs on **every Agree row** regardless of current-answer usability; strengths/weaknesses matrix and
 deviation are gated on a **usable current answer** (∈ AllowedAnswers); deviation additionally gated
 on previous answer being int-parseable ∈ AllowedAnswers. `DvPatcher` re-reads DV on the
@@ -272,7 +273,7 @@ structure gate in memory; task settings (`deviationThreshold`, `materialChangeEx
 `severityOverrides`) are node parameters. Parameters (both tasks): `currentStructureFullFilename` +
 `previousStructureFullFilename` (v01 task: two v01 files with the same column roles; the previous year's
 geometry — rows, sections, headers, column letters — may differ); optional `allowedEmptyAnswersFullFilename` lists answers whose H/L may be
-blank (their missing-input findings are suppressed; listed IDs must exist in the template). The legacy `gd-v0x-validation-config.json` +
+blank (their missing-input findings, and while H is blank their missing-explanation findings, are suppressed; listed IDs must exist in the template). The legacy `gd-v0x-validation-config.json` +
 `schemas/gd-v0x.structure.json` remain for GD inject only. Catalogues: v01 16 ids (incl. text-diverged), v02 18 ids (text-diverged
 dropped; Rule 1 — M required when L is a configured trigger, per answer at `M{row}`; Rule 2 — triggers must be
 in L's template list, read from MaterialChangeRequired sections). Malformed keys in the previous response are

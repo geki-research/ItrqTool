@@ -11,6 +11,10 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 //
 // Within-year  : current vs template, qid-join.
 // Cross-year   : current vs previous, qid-join only; Agree / SameXrefIdTextDiverged / Neither.
+//                Same qid, other wording than last year: Agree when the response shows the question
+//                exactly as the empty template does (the auditor reworded it); SameXrefIdTextDiverged
+//                only when the response's text differs from the template's too, or the question is not
+//                in the template. Same rule as the core AlignmentEngine.
 // Malformed    : maps all three workbooks' GdMalformedXref lists to MalformedKey (1:1 Reason).
 //
 // XrefIdConflict and NewXrefIdWithLookalike are structurally impossible without the
@@ -68,7 +72,8 @@ public static class GdV01Aligner
             if (previousByQid.TryGetValue(q.XrefId!, out var pv))
             {
                 xrefIdCounterpart = pv;
-                if (string.Equals(q.OriginalText, pv.OriginalText, StringComparison.Ordinal))
+                bool asInTemplate = withinYear == WithinYearJoin.JoinedByXrefId && !textMismatched;
+                if (asInTemplate || string.Equals(q.OriginalText, pv.OriginalText, StringComparison.Ordinal))
                 {
                     crossYear     = CrossYearOutcome.Agree;
                     previousMatch = pv;

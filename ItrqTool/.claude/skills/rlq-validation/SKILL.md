@@ -132,7 +132,7 @@ config-overridable via `SeverityOverrides`.
 | 10 | `input-cell.answer.dv-vocabulary-unresolvable` | InputConformance | Error | `DvConformanceCell` (answer) |
 | 11 | `input-cell.material-change.not-conformant` | InputConformance | Error | `DvConformanceCell` (material-change) |
 | 12 | `input-cell.material-change.dv-vocabulary-unresolvable` | InputConformance | Error | `DvConformanceCell` (material-change) |
-| 13 | `cross-year.answer-deviation` | Deviation | Warning | `CrossYearDeviationCell` (answer) |
+| 13 | `cross-year.answer-deviation` | Deviation | Warning | `CrossYearDeviationCell` (answer); `Agree` rows only, which includes a question the auditor reworded (same key, response text identical to the template's — see `clq-validation`, "Auditor rewording") |
 | 14 | `input-cell.explanation.incomplete` | MissingResponse | Error | `ExplanationCompletenessCell<T>` (both versions) |
 
 **New in v02 (the three exact-set additions):**

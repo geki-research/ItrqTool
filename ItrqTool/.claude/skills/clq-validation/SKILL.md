@@ -128,11 +128,16 @@ Determined by `AlignmentEngine<ClqV01Question>` (core): key + text are compared 
 counterpart. `PreviousMatch` (used for F-integrity and deviation) is set **only on `Agree`** —
 the two attention-raising outcomes below never auto-use a previous question as a baseline.
 
+**Auditor rewording (standard rule, all response validators):** same key, text diverged from last year, but the
+response's `OriginalText` is identical (Ordinal) to the empty template's → `Agree`, with the key counterpart as
+`PreviousMatch`: no diverged-text finding, and F-integrity and deviation run. Applied in `AlignmentEngine.Align`
+(validation only; inject uses `CrossFormatAligner`). It converts Case 4 only, not Cases 2 and 3.
+
 | Finding id | Default | Check | Case | Meaning |
 |---|---|---|---|---|
 | `cross-year.xrefid-conflict` | Error | Structure | Case 2 | Key points to previous row A but text confidently matches previous row B (A≠B); human must verify |
 | `cross-year.new-xrefid-resembles-previous` | Warning | Structure | Case 3 | New key absent from previous year, but a textual twin exists; may be a rescope or a mistyped key |
-| `cross-year.same-xrefid-text-diverged` | Warning | Structure | Case 4 | Same key as a previous question, but text diverged below match threshold; may be a heavy rewrite or a reused key |
+| `cross-year.same-xrefid-text-diverged` | Warning | Structure | Case 4 | Same key as a previous question, text diverged below match threshold, and the response's text also differs from the template's (or the question is not in the template); may be a heavy rewrite or a reused key |
 | `cross-year.no-previous-baseline` | Information | Structure | Case 5 | No previous counterpart by key or text; ordinary new/orphan question |
 | `cross-year.answer-deviation` | Warning | Deviation | Case 1 (Agree) | `|current − previous| ≥ DeviationThreshold`; displayed as `prevValue → curValue` |
 | `cross-year.previous-answer-unusable` | Information | Deviation | Case 1 (Agree) | Confident match exists and current answer is usable, but previous answer is empty or not in allowed set → deviation cannot be evaluated |
@@ -186,8 +191,9 @@ Integration tests in `tests/ItrqTool.Integration.Tests/ClqV01/`:
   `ClqV01/clq-v01-trial-questions.txt`. Texts are globally distinct so the cross-year Hungarian
   assignment is unambiguous (no ties for the matcher to break).
 - **`ClqV01TrialScenario`** applies perturbations to the baseline: 10 local rows (11 findings
-  covering all input-validity and within-year checks) plus 6 structural rows (12 findings covering
-  all cross-year identity outcomes) → **23 findings total**.
+  covering all input-validity and within-year checks) plus 6 structural rows (12 findings covering the
+  cross-year identity outcomes) → **23 findings total**. R161 is the auditor-rewording row: no diverged-text
+  warning, one deviation at `H161` (the diverged outcome itself is covered by the unit tests).
 - **`ClqV01TrialTests.FullScenario_TenLocalPlusSixStructuralRows_ExactFindings_NoExtras`** runs the
   task directly and asserts the exact finding set (no extras, no missing).
 - **`ClqV01EndToEndWorkflowTests.TrialWorkflow_FullScenario_WorkflowSucceedsAndChecklistHasFindings`**

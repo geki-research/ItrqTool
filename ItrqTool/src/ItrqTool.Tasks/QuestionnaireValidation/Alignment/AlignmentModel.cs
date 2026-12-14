@@ -29,7 +29,9 @@ public enum WithinYearJoin
 
 public enum CrossYearOutcome
 {
-    Agree,                     // case 1: key + text agree on the SAME previous question → confident; previous IS the baseline
+    Agree,                     // case 1: key + text agree on the SAME previous question → confident; previous IS the baseline.
+                               //   Also: same key, and the response's text is identical to the empty template's — then the
+                               //   auditor reworded the question and the key carries the identity (all response validators)
     XrefIdConflict,            // case 2: matcher confidently matches prevA but current.XrefId points to prevB (A!=B) →
                                //   the key and the text disagree about identity. (consumer default: Error)
     NewXrefIdWithLookalike,    // case 3: current has a NEW XrefId (absent from previous) BUT a confident textual twin
@@ -38,6 +40,8 @@ public enum CrossYearOutcome
     SameXrefIdTextDiverged,    // case 4: current shares an XrefId with a previous question (key asserts SAME identity)
                                //   BUT the text diverged below the match threshold → legit heavy rewrite OR reused key
                                //   that should have been retired. RAISE ATTENTION. (consumer default: Warning)
+                               //   Validation: only when the response's text also differs from the empty template's (or the
+                               //   question is not in the template); otherwise Agree
     Neither,                   // case 5: NO XrefId counterpart AND no textual match → ordinary new/orphan. (default: Information)
     NotEvaluatedMalformedKey   // current's OWN XrefId is malformed → cross-year not evaluated
 }

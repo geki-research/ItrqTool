@@ -100,12 +100,52 @@ public sealed class GdV01CrossYearPerturbationTests
     }
 
     [Fact]
+    public void QuestionRewordedByTheAuditor_NoWarning_DeviationStillChecked()
+    {
+        // D11 reworded in the template and, identically, in the response; last year's wording differs.
+        // H11 2 -> 4 = 100% -> the deviation is found although the wording changed.
+        // Expected: exactly 1 Deviation/Warning at H11, no diverged-text warning at Q11.
+
+        var dir = TempDir();
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var currentPath  = Path.Combine(dir, "current.xlsx");
+            var templatePath = Path.Combine(dir, "template.xlsx");
+            var previousPath = Path.Combine(dir, "previous.xlsx");
+
+            GdV01BaselineFactory.WriteCurrent(currentPath);
+            GdV01BaselineFactory.WriteTemplate(templatePath);
+            GdV01BaselineFactory.WritePrevious(previousPath);
+
+            foreach (var path in new[] { currentPath, templatePath })
+            {
+                using var wb = new XLWorkbook(path);
+                wb.Worksheets.First().Cell(11, "D").Value = "Completely rewritten question content";
+                if (path == currentPath)
+                    wb.Worksheets.First().Cell(11, "H").Value = 4;
+                wb.Save();
+            }
+
+            var result = GdV01PipelineRunner.Run(GdV01BaselineFactory.Config(),
+                currentPath, templatePath, previousPath);
+
+            GdV01Assert.Exactly(result.Findings,
+                new GdV01ExpectedFinding(
+                    ValidationCheck.Deviation, FindingEvaluation.Warning,
+                    "H11", "Answer at H11 changed from 2 to 4 (100 %)."));
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
+
+    [Fact]
     public void SameXrefIdTextDiverged_QuestionTextChanged_ExactlyOneStructureWarningAtQ11()
     {
         // Q2 (first row 11): change current D11 text to something completely unlike baseline
         // "Q2 text". The per-answer XrefIds (Q2:A-01 / Q2:A-02) remain identical in both
         // years so the aligner matches the question by XrefId but detects text divergence
         // -> SameXrefIdTextDiverged fires at Q{rowNumber} = Q11.
+        // The template keeps "Q2 text", so the responding unit changed the wording.
         // H/L values and DVs unchanged -> no conformance, required-input, or deviation findings.
         // Expected: exactly 1 Structure/Warning at Q11.
 
