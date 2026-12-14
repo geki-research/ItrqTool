@@ -1,6 +1,6 @@
 ---
 name: clq-validation-v02
-description: CLQ_v02 validation task (ControlLevelQuestionValidationV02Task, TaskType "ControlLevelQuestionValidation_v02"), the first production consumer of the version-neutral QuestionnaireValidation core. Within-year checks (structure, frozen values/constraints, input validity) plus cross-year identity against the previous-year response, reproducing v01's 18-finding CLQ baseline catalogue PLUS three new answer-stability findings on the inserted column K. Config shape (columns D/E/F/G/H/I/J/K/N/O — K inserted, provided-by shifted to N, xref-id to O vs v01's M/N; AllowedAnswers, AllowedStabilityAnswers, sectionRows, DeviationThreshold, SeverityOverrides), the generic core surfaces it composes (ValidationPipeline.Run<T>, ClqV02Profile, DvPatcher, AlignmentEngine<T>, ClqBaselineChecks, RequiredInputCell/FrozenConstraintCell extension primitives, the FindingCatalogue, LayoutParser), the five-node trial workflow, and the synthetic trial (193-question corpus, baseline-zero + 3-finding stability exact-set + end-to-end). Load when working on the CLQ_v02 validation task, the generic questionnaire-validation core, or extending a validator with a new within-year input column.
+description: CLQ_v02 validation task (ControlLevelQuestionValidationV02Task, TaskType "ControlLevelQuestionValidation_v02"), the first production consumer of the version-neutral QuestionnaireValidation core. Within-year checks (structure, frozen values/constraints, input validity) plus cross-year identity against the previous-year response, reproducing v01's 18-finding CLQ baseline catalogue PLUS three new answer-stability findings on the inserted column K. Config shape (columns D/E/F/G/H/I/J/K/N/O — K inserted, provided-by shifted to N, xref-id to O vs v01's M/N; AllowedAnswers, AllowedStabilityAnswers, sectionRows, DeviationThreshold, SeverityOverrides), the generic core surfaces it composes (ValidationPipeline and its nested entry points Run / RunFromParsed / RunFromParsedGated / RunFromAlignedGated and which validator enters where, ClqV02Profile, DvPatcher, AlignmentEngine<T>, ClqBaselineChecks, RequiredInputCell/FrozenConstraintCell extension primitives, the FindingCatalogue, LayoutParser), the five-node trial workflow, and the synthetic trial (193-question corpus, baseline-zero + 3-finding stability exact-set + end-to-end). Load when working on the CLQ_v02 validation task, the generic questionnaire-validation core, or extending a validator with a new within-year input column.
 ---
 
 # CLQ_v02 — Control-Level-Question validation (first citizen of the generic core)
@@ -21,6 +21,18 @@ one pass per DV-role) → align (`AlignmentEngine.Align<T>` where `T : IAlignmen
 checks (`ClqBaselineChecks.Run` — the 18 CLQ findings) + the profile's extension primitives →
 `IReadOnlyList<ValidationFinding>`, wrapped in a `ValidationReport`. Sub-namespaces: `…/Alignment`,
 `…/Checks`, `…/Parsing`, `…/Config`, `…/Findings`.
+
+**Entry points and who uses them.** Every validation stack is a per-version record (`: IAlignmentIdentity`), a
+config, a `…Profile.Build` that composes declarative extension primitives (CLQ also the 18-finding
+`ClqBaselineChecks` baseline, config `: IClqBaselineConfig`), and a thin task that calls into
+`ValidationPipeline`. Its entry points nest from full-IO down to pre-aligned:
+
+| Entry point | Covers | Called by |
+|---|---|---|
+| `Run` | read + parse + DV-patch ×3, then `RunFromParsed` | single-row validators (CLQ v01/v02) |
+| `RunFromParsed` | IO-free; returns the findings only | `Run` (a wrapper over `RunFromParsedGated`) |
+| `RunFromParsedGated` | `AlignmentEngine.Align`, then `RunFromAlignedGated`; returns findings + `Halted` | multi-row validators with their own parser (RLQ v01/v02), after their own read/parse/patch; they opt into the identity gate with `HaltOnMalformedKeys:true` |
+| `RunFromAlignedGated` | catalogue → identity gate → baseline → extensions | validators that own their alignment (GD, RLE) |
 
 Layout is parsed by `LayoutParser.Parse(chapterRows, sectionRows, chapterNameColumn, sectionNameColumn,
 questionTextColumn)` (ns `…QuestionnaireValidation.Config`) → `QuestionnaireLayout(QuestionTextColumn,

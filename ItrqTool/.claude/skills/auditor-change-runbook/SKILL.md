@@ -10,8 +10,8 @@ a changed allowed-set). This runbook is the step-by-step for absorbing such a ch
 **built on the version-neutral core** (`ItrqTool.Tasks.QuestionnaireValidation` — `clq-validation-v02`
 and any later core-based validator, including `clq-validation` (v01), which also runs on the core.
 
-The condensed always-on version is the CLAUDE.md checklist "Implementing an auditor-mandated column
-change"; the worked instance is the `clq-validation-v02` skill. This runbook is the long form.
+CLAUDE.md "Implementing an auditor-mandated column change" holds only the scope gate and a pointer
+here; the worked instance is the `clq-validation-v02` skill. The steps are in this runbook.
 
 ## §1 — SCOPE GATE (decide this first)
 
@@ -111,7 +111,7 @@ task calls `RunFromParsedGated` (not `Run` / `RunFromParsed`). See the `rlq-vali
 
 - `docs/guides/auditor-mandated-changes.md` — the **human** developer walkthrough (real paths, before/after
   snippets, build/test/land); use it when a person is implementing the change by hand.
-- CLAUDE.md → "Implementing an auditor-mandated column change" (the condensed checklist) and "Validation
-  tasks" (the core pattern + the within-year/cross-year boundary).
+- CLAUDE.md → "Implementing an auditor-mandated column change" (the scope gate: the
+  within-year/cross-year boundary) and "Validation tasks" (the core pattern).
 - `clq-validation-v02` skill — the worked instance this runbook generalizes.
 - `docs/design/validation-core-and-clq-v02.md` — the as-built rationale (core design, the scope boundary).

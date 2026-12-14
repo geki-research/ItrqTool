@@ -295,24 +295,17 @@ response (cross-year: question identity), emitting a `ValidationReport` consumed
 `.claude/skills/{clq-validation,clq-validation-v02,rlq-validation,gd-validation,rle-validation}/SKILL.md`.
 
 All validation stacks run on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core: a per-version
-record (`: IAlignmentIdentity`), a config, a `…Profile.Build` that composes declarative extension
-primitives (CLQ also the 18-finding `ClqBaselineChecks` baseline, config `: IClqBaselineConfig`), and a
-thin task that calls into `ValidationPipeline`, whose entry points nest from full-IO down to pre-aligned:
-`Run` (read + parse + DV-patch ×3) → `RunFromParsed` (IO-free; findings only) → `RunFromParsedGated`
-(`AlignmentEngine.Align`) → `RunFromAlignedGated` (catalogue/gate/baseline/extension chain). Single-row validators (e.g. CLQ) call `Run`; multi-row
-validators that supply their own bespoke parser (RLQ-v01/v02) call `RunFromParsedGated` directly
-(the identity-gate overload, `HaltOnMalformedKeys:true`) after their own read/parse/patch; GD and
-RLE call `RunFromAlignedGated` directly, owning their alignment.
-- **`clq-validation` (v01)** — `ClqV01Profile`; column map D/E/F/H/I/J/**M**/**N**, no K stability column.
-- **`clq-validation-v02`** — `ClqV02Profile`; inserts answer-stability at **K** (provided-by → N, xref-id → O).
-- **RLQ-v01/v02** (`RiskLevelQuestionValidation_v01` / `_v02`) — `RlqV01Profile` / `RlqV02Profile`; bespoke
-  multi-row parser (`RlqV0xQuestionParser`, equal-XrefId grouping, merged once-per-question cells); task calls
-  **`RunFromParsedGated`** (identity gate, `HaltOnMalformedKeys:true`). See the `rlq-validation` skill.
-- **GD** (`GeneralDataValidation_v01`; `GeneralDataValidation_v02_prev_v01` = v02 current/template with a
-  v01 previous lifted into v02 shape) — own parser, DV patcher and qid-join aligner, enters at
-  **`RunFromAlignedGated`**; a pre-align section-header gate halts (task still succeeds). See `gd-validation`.
-- **RLE** (`RiskLevelExposureValidation_v01`, sheet "IT Risk Level Assessment") — two-row domains (name in D,
-  answers on the row below), own reader and by-name aligner, a domain-name gate halts. See `rle-validation`.
+record, a config, a `…Profile.Build` that composes declarative extension primitives, and a thin task that
+calls into `ValidationPipeline`. The core and its entry points (`Run`, `RunFromParsed`, `RunFromParsedGated`,
+`RunFromAlignedGated`) are documented in `clq-validation-v02`; column maps, parsers, gates and findings in each
+version's skill:
+
+| TaskType | Skill |
+|---|---|
+| `ControlLevelQuestionValidation_v01` / `_v02` | `clq-validation` / `clq-validation-v02` |
+| `RiskLevelQuestionValidation_v01` / `_v02` | `rlq-validation` |
+| `GeneralDataValidation_v01`; `GeneralDataValidation_v02_prev_v01` (v02 current/template, v01 previous) | `gd-validation` |
+| `RiskLevelExposureValidation_v01` (sheet "IT Risk Level Assessment") | `rle-validation` |
 
 **Inject tasks** (previous-year response → current-year template; each version pair VCP-frozen):
 `ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
@@ -328,11 +321,6 @@ shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD and RLE valid
 task still succeeds; inject: emitted as Errors, task fails, nothing written); **AssetError** (schema
 missing/unparseable/unsupported `schemaFormatVersion`) → `Succeeded:false`. A new shipped version
 needs its own schema file. `CellRangeInject` and the diff tasks have no gate.
-
-The cheap, supported change is **adding, removing, or altering a within-year input column** on the
-core — see "Implementing an auditor-mandated column change" below. A change affecting **cross-year
-identity or matching** (a new identity key, a different alignment basis) is out of the core's current
-scope → duplicate-and-defer: stand up a new versioned stack rather than retrofitting the shared core.
 
 ---
 
@@ -374,14 +362,9 @@ reserved device name). Identity = (`hierarchicalPath`, `name`): `IdentitySegment
 `name`, `IdentityKey` joins them with `/`; a duplicate identity is a load failure, as is a resolved
 working-directory path over 199 chars (259 minus a 60-char budget for output file names).
 
-`JsonWorkflowLoader` derives `Group` from `hierarchicalPath` when the JSON `"group"` field is absent or `null`:
-- path contains `:` → derived Group = **full path** (all segments form the group hierarchy).
-  Example: path `"A:B"` → Group `"A:B"` → TreeView renders A → B → leaf.
-- path has no `:` → derived Group = `null` (workflow appears under "Ungrouped").
-- Explicit `"group"` field always wins; derivation is skipped.
-
-**Leaf label:** `WorkflowListViewModel` uses `WorkflowDefinition.Name` as the TreeView leaf label,
-falling back to `hierarchicalPath.Split(':').Last()` if `Name` is blank.
+**Grouping:** an explicit `"group"` field wins; otherwise a `hierarchicalPath` containing `:` becomes the group
+hierarchy in the list, and one without `:` appears under "Ungrouped". The leaf label is `name`. Exact rules:
+`presentation-conventions` skill.
 
 ---
 
@@ -506,11 +489,6 @@ signatures) keep Domain types off the bindable surface (non-negotiable rule 5):
 `TaskRowStatus`, `TaskParameterItem`, `LogEntry`. None may leak a Domain type onto a
 bindable surface.
 
-`AddItrqToolServices(this IServiceCollection, string workflowsDirectoryPath, string
-workflowDataRoot)` in `ItrqTool.Presentation` is the **single source of truth for the
-production object graph** — never duplicate registrations elsewhere. App.OnStartup and the
-integration tests both call it.
-
 The in-app JSON editor (workflow + config files; config files get a syntax check only) is
 documented in the `json-editor` skill. The shell/navigation pattern, `WorkflowRunViewModel` and
 `WorkflowListViewModel` behaviour are documented in the `presentation-conventions` skill — force-load it by name when working
@@ -523,23 +501,11 @@ on any view model, XAML view, UI-model record, or navigation.
 Microsoft.Extensions.Logging is the standard logging API throughout the app — every
 layer logs through `ILogger<T>`. The composition root registers two providers:
 
-- **UiLogSinkProvider** (`ItrqTool.Presentation.Logging`) — pushes events into an
-  observable in-memory `UiLogSink` bound to the run-view log panel.
-- **Serilog** (`Presentation`) — writes a rolling daily file under
-  `%USERPROFILE%\Documents\ItrqTool\logs` by default; configurable via
-  `ItrqTool:LogsDirectory` in appsettings.json. Used for crash/postmortem forensics.
+- **UiLogSinkProvider** (`ItrqTool.Presentation.Logging`) — the run-view log panel; cleared for each workflow run.
+- **Serilog** (`Presentation`) — a rolling daily file for crash/postmortem forensics; never cleared.
 
-Both providers receive every log event MEL dispatches. Minimum level: Information.
-Debug and Trace events are suppressed.
-
-The UI sink is cleared on every `WorkflowRunViewModel.InitializeFor`, so each
-workflow run starts with a fresh in-app log. The file log is NOT cleared — it
-accumulates over the day and rolls at midnight; 14 days of files are retained.
-
-File output template:
-```
-{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}
-```
+Both receive every log event MEL dispatches. Minimum level: Information (Debug and Trace are suppressed).
+File location, output template and retention: `presentation-conventions` skill.
 
 Tasks SHOULD inject `ILogger<TTask>` and use it for diagnostic progress messages
 (Information for normal steps, Warning for recoverable issues, Error for failures).
@@ -596,15 +562,13 @@ The workflow-level tests build the real object graph via `CompositionRoot.AddItr
 
 ## DI registration (composition root in `ItrqTool.Presentation`)
 
-`App.OnStartup` configures `Log.Logger` (Serilog) BEFORE calling
-`services.AddItrqToolServices(workflowsDirectoryPath, workflowDataRoot)`. The source,
-`src/ItrqTool.Presentation/CompositionRoot.cs`, is authoritative; in summary it registers:
+`AddItrqToolServices(this IServiceCollection, string workflowsDirectoryPath, string workflowDataRoot)` in
+`src/ItrqTool.Presentation/CompositionRoot.cs` is the **single source of truth for the production object
+graph** — never duplicate registrations elsewhere. `App.OnStartup` and the integration tests both call it;
+`App.OnStartup` configures `Log.Logger` (Serilog) BEFORE the call.
 
-logging (Serilog + `UiLogSinkProvider`); every Domain Excel/report/checklist writer interface and
-`IWorkflowLoader` as singletons; the worksheet-structure gate (`IWorksheetStructureMediator`, schemas
-base dir = `AppContext.BaseDirectory`); every `IWorkflowTask` via a Scrutor scan (transient — no
-manual registration); `ITaskRegistry`, `WorkflowSessionFactory`, and the view models + `MainWindow`
-as singletons.
+Every `IWorkflowTask` is registered by a Scrutor scan (transient — no manual registration); everything else
+(writers, loader, structure gate, registry, view models) is registered there explicitly, almost all as singletons.
 
 `IWorkflowTaskMarker` (`ItrqTool.Tasks`, no members) is only Scrutor's assembly anchor.
 
@@ -636,28 +600,18 @@ a task with its own config/parser/mapper lives in its family folder (e.g. `RiskL
 
 ### Implementing an auditor-mandated column change
 
-> **Read under "Version contract permanence" (VCP):** this procedure stands up the change on a NEW or
-> under-development version's stack — it never mutates a *shipped* version's contract. When the auditor
-> changes a shipped version's structure, that is a new version (vN → vN+1), and the steps below apply to
-> that new version's config / record / profile, not to a frozen shipped one.
+> **Read under "Version contract permanence" (VCP):** this applies to a NEW or under-development version's
+> stack, never to a *shipped* version in place. When the auditor changes a shipped version's structure, that is
+> a new version (vN → vN+1).
 
-When the auditor adds, removes, or moves a **within-year input column** in a questionnaire template,
-for a validator built on the core (`clq-validation-v02`, RLQ-v01/v02, and later), **on a new or under-development
-version stack** (never a shipped version in place):
-1. Update the config JSON (column letters) and the config record plus its `Validate()` rules.
-2. If the column carries its own data, add a field to the per-version question record and read it in
-   the profile's `RecordFactory`; declare a DV-role for it when it has data-validation.
-3. Express the check through the profile's **extension primitives** (`RequiredInputCell` /
-   `FrozenConstraintCell`) — do not hand-write a bespoke check when a primitive fits.
-4. Update the production-config asset test (column letters, section-parse count) and add a
-   perturbation test that proves the new findings as an exact set.
-5. Update the `clq-validation-v02` skill; bump the test baseline only if the count changed.
+**Scope gate — decide this first:**
+- **Within-year input column** added, removed, moved or altered: the cheap, supported path on the core. Follow
+  the `auditor-change-runbook` skill (worked v02 "add column K" example). Express checks through the profile's
+  extension primitives, not bespoke checks, and prove the new findings as an exact set.
+- **Cross-year identity or matching** affected (a new identity key, a different alignment basis): out of the
+  core's scope → duplicate-and-defer to a new versioned stack; never retrofit the shared core.
 
-This is the supported, cheap path. A change that touches **cross-year identity or matching** is out
-of scope — duplicate-and-defer to a new versioned stack (see "Validation tasks"). Full step-by-step
-with the worked v02 "add column K" example: the `auditor-change-runbook` skill. Human developers doing
-the change by hand (real file paths, before/after snippets, build/test/land steps) should use the guide
-at `docs/guides/auditor-mandated-changes.md`.
+Human developers doing the change by hand use `docs/guides/auditor-mandated-changes.md`.
 
 ---
 

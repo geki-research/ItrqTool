@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill); updated 2026-12-14 (CLAUDE.md trimmed: pipeline entry points moved to `clq-validation-v02`; logging and workflow-grouping detail to `presentation-conventions`).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -217,7 +217,8 @@ parse). Five-node trial workflow `clq-v02-validation-trial.json`. Synthetic tria
 baseline-zero), `ClqV02WorkbookWriter` (K/N/O + a Yes/No K-DV), `ClqV02BaselineTests` (zero findings),
 `ClqV02StabilityPerturbationTests` (3-finding exact-set), `ClqV02EndToEndWorkflowTests` (full workflow →
 checklist). New *fitting* validators follow the same per-version profile-on-core pattern; cross-year-relevant
-changes fall back to duplicate-and-defer.
+changes fall back to duplicate-and-defer. Also the home of the core's **pipeline entry points** (`Run`,
+`RunFromParsed`, `RunFromParsedGated`, `RunFromAlignedGated`) and which validator enters where.
 
 ---
 
@@ -332,7 +333,7 @@ per-version question record + its DV fields, the profile (`RecordFactory`, `DvRo
 `RequiredInputCell` / `FrozenConstraintCell` extension primitives), the trial workbook writer + baseline
 factory, the asset/baseline/perturbation/end-to-end tests, and the docs/baseline bump. The **add-column**
 path is DEMONSTRATED via the v02 "add column K" worked example; **remove** and **move/alter** are
-INFERRED. Cross-references the CLAUDE.md "Implementing an auditor-mandated column change" checklist, the
+INFERRED. Cross-references the CLAUDE.md "Implementing an auditor-mandated column change" scope gate, the
 `clq-validation-v02` skill, and the design ADR (`docs/design/validation-core-and-clq-v02.md`).
 
 ---
@@ -343,7 +344,8 @@ INFERRED. Cross-references the CLAUDE.md "Implementing an auditor-mandated colum
 UI-model record, navigation, or the run-view log/result display. Extracted verbatim from CLAUDE.md
 on 2026-06-18 to keep the always-on file under the 40k-char limit; the load-bearing rules (rule-5
 bindable boundary, `AddItrqToolServices` as the single source of truth for the object graph) remain
-summarised in CLAUDE.md.
+summarised in CLAUDE.md. Also covers the logging providers (file location, template, retention) and how
+workflows are grouped and labelled in the list.
 
 **Summary:** Establishes the framework/pattern conventions — **WPF on .NET 10** (`net10.0-windows`),
 **MVVM via CommunityToolkit.Mvvm source generators** (`[ObservableProperty]`, `[RelayCommand]`),

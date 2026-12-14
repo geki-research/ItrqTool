@@ -1,6 +1,6 @@
 ---
 name: presentation-conventions
-description: WPF/MVVM Presentation-layer reference for ItrqTool. The framework/pattern conventions (WPF on .NET 10, CommunityToolkit.Mvvm source generators, ViewModels/ and Views/ locations), the UI-model surrogate records (WorkflowListItem, WorkflowGroupItem, WorkflowLoadFailureItem, TaskRowItem/TaskRowStatus, TaskParameterItem, LogEntry) that keep Domain types off the bindable surface (rule 5), WorkflowRunViewModel responsibilities (TaskRowItem per-row status derivation, RunTaskCommand, SelectedTask configuration-viewer, result-display-to-log translation, RunButtonLabel/BackCommand/OpenWorkingFolderCommand behaviour), the AddItrqToolServices composition-root entry point, the event-based shell/navigation pattern (ShellViewModel/CurrentViewModel/MainWindow DataTemplates), WorkflowListViewModel load-failure banner behaviour, the Parameters-tab Edit / Open folder buttons, the unexpected-error handler, the IFileDialogService seam, and how the JSON editor hooks in (details in the json-editor skill). Load when working on any view model, XAML view, UI-model record, navigation, or the run-view log/result display.
+description: WPF/MVVM Presentation-layer reference for ItrqTool. The framework/pattern conventions (WPF on .NET 10, CommunityToolkit.Mvvm source generators, ViewModels/ and Views/ locations), the UI-model surrogate records (WorkflowListItem, WorkflowGroupItem, WorkflowLoadFailureItem, TaskRowItem/TaskRowStatus, TaskParameterItem, LogEntry) that keep Domain types off the bindable surface (rule 5), WorkflowRunViewModel responsibilities (TaskRowItem per-row status derivation, RunTaskCommand, SelectedTask configuration-viewer, result-display-to-log translation, RunButtonLabel/BackCommand/OpenWorkingFolderCommand behaviour), the AddItrqToolServices composition-root entry point, the event-based shell/navigation pattern (ShellViewModel/CurrentViewModel/MainWindow DataTemplates), WorkflowListViewModel load-failure banner behaviour, workflow Group derivation from hierarchicalPath and the TreeView leaf label, the logging providers (UI log sink lifetime, Serilog file location, template, retention), the Parameters-tab Edit / Open folder buttons, the unexpected-error handler, the IFileDialogService seam, and how the JSON editor hooks in (details in the json-editor skill). Load when working on any view model, XAML view, UI-model record, navigation, logging, workflow grouping in the list, or the run-view log/result display.
 ---
 
 # Presentation layer conventions
@@ -65,6 +65,18 @@ messages into `LogEntry` rows (mapping `MessageSeverity` → log level) via a pr
 `MessageSeverity` off the bindable surface (rule 5). `CopyLogCommand` copies the current log
 to the clipboard.
 
+**Logging providers.** Both receive every event `Microsoft.Extensions.Logging` dispatches (minimum level
+Information, so Debug and Trace are suppressed):
+- `UiLogSinkProvider` (`Logging/`) feeds the in-memory `UiLogSink`. It is cleared on every
+  `WorkflowRunViewModel.InitializeFor`, so each workflow run starts with a fresh in-app log.
+- Serilog writes a rolling daily file under `%USERPROFILE%\Documents\ItrqTool\logs` by default, configurable via
+  `ItrqTool:LogsDirectory` in appsettings.json. It is for crash/postmortem forensics and is NOT cleared: it
+  accumulates over the day, rolls at midnight, and 14 days of files are retained. Output template (`App.xaml.cs`):
+
+```
+{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}
+```
+
 `RunButtonLabel` mirrors `session.Status`:
 - `ReadyToRun` → `"Run first task"`
 - `AwaitingReview` → `"Run next task"`
@@ -125,6 +137,16 @@ every `Load()` call. Each failure row has an **Edit** button (`WorkflowLoadFailu
 the bottom bar has **Edit workflow file** next to **Open**. When the JSON editor saves a known
 workflow file, or any `.json` directly in the workflows folder, the list reloads and reselects the
 previous identity; `WorkflowListView.xaml.cs` mirrors a view-model selection into the tree.
+
+**Grouping in the tree.** `JsonWorkflowLoader` derives `Group` from `hierarchicalPath` when the JSON `"group"`
+field is absent or `null`:
+- path contains `:` → derived Group = **full path** (all segments form the group hierarchy).
+  Example: path `"A:B"` → Group `"A:B"` → TreeView renders A → B → leaf.
+- path has no `:` → derived Group = `null` (workflow appears under "Ungrouped").
+- An explicit `"group"` field always wins; derivation is skipped.
+
+The TreeView leaf label is `WorkflowDefinition.Name`, falling back to `hierarchicalPath.Split(':').Last()` if
+`Name` is blank.
 
 `SelectCurrentCommand` takes `object?` (the tree's SelectedItem can be a `WorkflowGroupItem`, e.g. after a
 reload); a typed command would throw and end the application. Only a `WorkflowListItem` is opened.
