@@ -1,0 +1,14 @@
+{ "hierarchicalPath": "rlq-identity-check-trial", "name": "RLQ — Identity Check Trial", "tasks": [
+  { "id":"load-current-template","type":"StaticFileSource","inputs":{},
+    "outputs":{"output":"rlq_current_template.xlsx"},
+    "parameters":{"sourcePath":"trial-workbooks/rlq-identity/rlq_current_template.xlsx"} },
+  { "id":"load-previous-template","type":"StaticFileSource","inputs":{},
+    "outputs":{"output":"rlq_previous_template.xlsx"},
+    "parameters":{"sourcePath":"trial-workbooks/rlq-identity/rlq_previous_template.xlsx"} },
+  { "id":"identity-check","type":"RiskLevelQuestionIdentityCheck",
+    "inputs":{"currentTemplate":"load-current-template.output","previousTemplate":"load-previous-template.output"},
+    "outputs":{"report":"rlq-identity-check.html"},
+    "parameters":{"currentStructureFullFilename":"configs/rlq-v02.json",
+                  "previousStructureFullFilename":"configs/rlq-v01.json",
+                  "lookalikeThreshold":"0.8"} }
+]}

@@ -1,0 +1,31 @@
+{
+  "questionnaire": "rlq-ed",
+  "version": "v01",
+  "formatVersion": 1,
+  "sheetName": "IT Risk Level Questions",
+  "headerRow": 2,
+  "columns": {
+    "questionNumber":       {"column": "C", "header": ""},
+    "text":                 {"column": "D", "header": "Questions to the IT Risk Level\r\nUnless specified otherwise, the question shall be answered in relation to the reference year \r\n(1 January 2025 to 31  December 2025)"},
+    "guidance":             {"column": "E", "header": "Erste Group Guideline for Answer Selection"},
+    "requestedType":        {"column": "F", "header": "Requested Type of Information"},
+    "previousAnswer":       {"column": "G", "header": "Last Year's Answer"},
+    "previousAnswerHolding": {"column": "H", "header": "Last Year's Answer\r\nfor Holding"},
+    "previousAnswerEboe":   {"column": "I", "header": "Last Year's Answer\r\nfor EBOe"},
+    "answer":               {"column": "J", "header": "↓ Answer ↓"},
+    "answerHolding":        {"column": "K", "header": "↓ of which Holding ↓"},
+    "answerEboe":           {"column": "L", "header": "↓ of which EBOe ↓"},
+    "requestedExplanation": {"column": "M", "header": "Requested Explanations"},
+    "previousExplanation":  {"column": "N", "header": "Last Year's Explanation"},
+    "currentExplanation":   {"column": "O", "header": "↓ Explanations ↓"},
+    "materialChange":       {"column": "P", "header": "Has there been a material change of the definition of this item in comparison to last year's reporting? \n↓"},
+    "providedBy":           {"column": "S", "header": "↓ Answer (to be) \nprovided by ↓"},
+    "xrefId":               {"column": "U", "header": "Erste Group Internal ID"}
+  },
+  "sections": [
+    {"headerRow": 3, "firstDataRow": 4, "lastDataRow": 21, "expectedName": "IT security risk"},
+    {"headerRow": 22, "firstDataRow": 23, "lastDataRow": 42, "expectedName": "IT availability and continuity risk"},
+    {"headerRow": 43, "firstDataRow": 44, "lastDataRow": 58, "expectedName": "IT change risk"},
+    {"headerRow": 59, "firstDataRow": 60, "lastDataRow": 71, "expectedName": "IT data integrity risk"}
+  ]
+}

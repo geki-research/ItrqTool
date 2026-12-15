@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill); updated 2026-12-14 (CLAUDE.md trimmed: pipeline entry points moved to `clq-validation-v02`; logging and workflow-grouping detail to `presentation-conventions`).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill); updated 2026-12-14 (CLAUDE.md trimmed: pipeline entry points moved to `clq-validation-v02`; logging and workflow-grouping detail to `presentation-conventions`); updated 2026-12-15 (added `identity-check`).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -21,6 +21,7 @@ Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-v
 | gd-validation | `gd-validation/` | GD validation tasks: v01, and v02 with a v01 previous year (lift, XrefId-only matching, column M rules); 16 / 18 findings |
 | rle-validation | `rle-validation/` | IT Risk Level Assessment (RLE) v01 validation: two-row domains matched by name, structure file per reference year; 7 findings |
 | inject-tasks | `inject-tasks/` | The five inject tasks (CLQ v02→v01, RLQ v01→v02, RLQ-ED v01→v02, GD v01→v02, CellRangeInject) |
+| identity-check | `identity-check/` | Identity checks: this year's empty template vs last year's by XrefId (CLQ, RLQ incl. ED, GD with answer ids); the CLQ/RLQ structure files |
 | auditor-change-runbook | `auditor-change-runbook/` | Runbook for an auditor-mandated questionnaire change (add/remove/move a within-year input column) on a core validator |
 | presentation-conventions | `presentation-conventions/` | WPF/MVVM Presentation-layer reference (view models, UI-model records, shell/navigation, composition root) |
 | json-editor | `json-editor/` | In-app JSON editor for workflow and config files (syntax-only config check), its entry points and helpers |
@@ -317,6 +318,23 @@ raises one BLG-0079 Warning. Answer writes are gated by `InjectionValueGuard` ag
 template's current-answer column, not the written previous-answer cell (Error/Warning skips, widen Info). Covers the per-task write maps (RLQ H→G/K→J/O→P; ED's three answer arms
 total/Holding/EBOe with collision checks; GD per-answer pairing; CLQ reference F/G/M + carry-forward H/I/J
 on the stability token) and `CellRangeInject`'s `mappings` grammar. Each version pair is VCP-frozen.
+
+---
+
+## identity-check
+
+**Scope:** The identity check tasks — `ControlLevelQuestionIdentityCheck`, `RiskLevelQuestionIdentityCheck` (RLQ and
+RLQ-ED) and `GeneralDataIdentityCheck` — and the first CLQ/RLQ structure files (`configs/clq-v0x.json`,
+`rlq-v0x.json`, `rlq-ed-v0x.json`).
+
+**Summary:** Validation trusts the XrefId when the response text equals the template text, so a key the auditor
+reused for another question goes unnoticed there. These tasks compare this year's empty template with last
+year's, id first (`IdentityCheckEngine`; no text assignment, no bonuses): a previous question whose id continues
+with identical wording is settled and never offered as a lookalike. Reported: wording changed under the same id
+(every change), conflict / swapped ids, new id with known wording (renumbered or mistyped, threshold 0.80 by
+default), unusable ids; GD also per answer id (requested type, guidance, requested explanations). Any version
+pair, each year with its own structure file; header mismatch reported, chapter/section name mismatch stops the
+comparison. Output is one interactive HTML report.
 
 ---
 

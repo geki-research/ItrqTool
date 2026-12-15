@@ -439,6 +439,69 @@ file of that day.</p>
     "configs": []
   },
   {
+    "type": "ControlLevelQuestionIdentityCheck",
+    "family": "Diff",
+    "title": "Control Level Questions: check that ids still mean the same question",
+    "summary": "Compares this year's empty template with last year's by cross-reference id and reports every id that may no longer mean the same question: a changed wording under the same id, an id whose new wording matches another question of last year (conflict, swapped ids), and a new id with the wording of a question of last year (renumbered or mistyped id). Any pair of CLQ versions can be compared. Produces an interactive HTML report.",
+    "suggestedId": "clq-identity-check",
+    "inputs": [
+      { "key": "currentTemplate", "description": "This year's empty Control Level Questions template.", "example": "load-current-template.output" },
+      { "key": "previousTemplate", "description": "Last year's empty Control Level Questions template.", "example": "load-previous-template.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "HTML identity check report.", "example": "clq-identity-check.html" }
+    ],
+    "parameters": [
+      { "key": "currentStructureFullFilename", "required": true, "description": "Structure file of this year's template (clq-v01.json or clq-v02.json; it states the version). The headers and the chapter and section names refer to the reference year, so use a copy adjusted to the year.", "example": "configs/clq-v01.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "Structure file of last year's template, adjusted to that year in the same way.", "example": "configs/clq-v02.json" },
+      { "key": "lookalikeThreshold", "required": false, "description": "How similar (0 to 1, decimal point) a wording must be to count as the same question under another id. Default: 0.8.", "example": "0.8" },
+      { "key": "reportTitle", "required": false, "description": "Report heading. Default: Control Level Questions Identity Check.", "example": "Control Level Questions Identity Check" }
+    ],
+    "configs": ["clq-v01.json", "clq-v02.json"]
+  },
+  {
+    "type": "RiskLevelQuestionIdentityCheck",
+    "family": "Diff",
+    "title": "Risk Level Questions: check that ids still mean the same question",
+    "summary": "Compares this year's empty template with last year's by cross-reference id and reports every id that may no longer mean the same question: a changed wording under the same id, an id whose new wording matches another question of last year (conflict, swapped ids), and a new id with the wording of a question of last year (renumbered or mistyped id). Works for RLQ and for the entity ED variant (rlq-ed files), any version pair. Produces an interactive HTML report.",
+    "suggestedId": "rlq-identity-check",
+    "inputs": [
+      { "key": "currentTemplate", "description": "This year's empty Risk Level Questions template.", "example": "load-current-template.output" },
+      { "key": "previousTemplate", "description": "Last year's empty Risk Level Questions template.", "example": "load-previous-template.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "HTML identity check report.", "example": "rlq-identity-check.html" }
+    ],
+    "parameters": [
+      { "key": "currentStructureFullFilename", "required": true, "description": "Structure file of this year's template (rlq-v0x.json or rlq-ed-v0x.json; it states the version). The headers and section names refer to the reference year, so use a copy adjusted to the year.", "example": "configs/rlq-v02.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "Structure file of last year's template, adjusted to that year in the same way.", "example": "configs/rlq-v01.json" },
+      { "key": "lookalikeThreshold", "required": false, "description": "How similar (0 to 1, decimal point) a wording must be to count as the same question under another id. Default: 0.8.", "example": "0.8" },
+      { "key": "reportTitle", "required": false, "description": "Report heading. Default: Risk Level Questions Identity Check.", "example": "Risk Level Questions Identity Check" }
+    ],
+    "configs": ["rlq-v01.json", "rlq-v02.json", "rlq-ed-v01.json", "rlq-ed-v02.json"]
+  },
+  {
+    "type": "GeneralDataIdentityCheck",
+    "family": "Diff",
+    "title": "General Data: check that question and answer ids still mean the same",
+    "summary": "Compares this year's empty template with last year's by cross-reference id and reports every id that may no longer mean the same question: a changed wording under the same id, an id whose new wording matches another question of last year (conflict, swapped ids), and a new id with the wording of a question of last year (renumbered or mistyped id). Also checks each answer id within its question (requested type, guidance and requested explanations). Any pair of GD versions can be compared. Produces an interactive HTML report.",
+    "suggestedId": "gd-identity-check",
+    "inputs": [
+      { "key": "currentTemplate", "description": "This year's empty General Data template.", "example": "load-current-template.output" },
+      { "key": "previousTemplate", "description": "Last year's empty General Data template.", "example": "load-previous-template.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "HTML identity check report.", "example": "gd-identity-check.html" }
+    ],
+    "parameters": [
+      { "key": "currentStructureFullFilename", "required": true, "description": "GD structure file of this year's template (gd-v01.json or gd-v02.json; it states the version).", "example": "configs/gd-v02.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "GD structure file of last year's template.", "example": "configs/gd-v01.json" },
+      { "key": "lookalikeThreshold", "required": false, "description": "How similar (0 to 1, decimal point) a wording must be to count as the same question under another id. Default: 0.8.", "example": "0.8" },
+      { "key": "reportTitle", "required": false, "description": "Report heading. Default: General Data Identity Check.", "example": "General Data Identity Check" }
+    ],
+    "configs": ["gd-v01.json", "gd-v02.json"]
+  },
+  {
     "type": "ControlLevelQuestionValidation_v01",
     "family": "Validation",
     "title": "Validate a CLQ v01 response",

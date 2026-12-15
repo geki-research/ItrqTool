@@ -1,0 +1,14 @@
+{ "hierarchicalPath": "clq-identity-check-trial", "name": "CLQ — Identity Check Trial", "tasks": [
+  { "id":"load-current-template","type":"StaticFileSource","inputs":{},
+    "outputs":{"output":"clq_current_template.xlsx"},
+    "parameters":{"sourcePath":"trial-workbooks/clq-identity/clq_current_template.xlsx"} },
+  { "id":"load-previous-template","type":"StaticFileSource","inputs":{},
+    "outputs":{"output":"clq_previous_template.xlsx"},
+    "parameters":{"sourcePath":"trial-workbooks/clq-identity/clq_previous_template.xlsx"} },
+  { "id":"identity-check","type":"ControlLevelQuestionIdentityCheck",
+    "inputs":{"currentTemplate":"load-current-template.output","previousTemplate":"load-previous-template.output"},
+    "outputs":{"report":"clq-identity-check.html"},
+    "parameters":{"currentStructureFullFilename":"configs/clq-v01.json",
+                  "previousStructureFullFilename":"configs/clq-v02.json",
+                  "lookalikeThreshold":"0.8"} }
+]}
