@@ -35,20 +35,20 @@ public sealed class RlqWrongVersionTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             // current: stampHeader:false → blank header row → Mismatch on all non-blank schema cols
             RlqV01BaselineFactory.WriteCurrent(currentPath,  stampHeader: false);
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             var reader = new ClosedXmlExcelStructureReader(
                 NullLogger<ClosedXmlExcelStructureReader>.Instance);
             var task = new RiskLevelQuestionValidationV01Task(
                 reader,
-                StructureGateTestSupport.Mediator(reader),
+                StructureGateTestSupport.Strategies,
                 NullLogger<RiskLevelQuestionValidationV01Task>.Instance);
 
             var ctx = new TaskExecutionContext(
@@ -63,10 +63,7 @@ public sealed class RlqWrongVersionTests
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath,
-                }
+                Parameters = RlqV01BaselineFactory.TaskParameters(structurePath)
             };
 
             var result = await task.ExecuteAsync(ctx, CancellationToken.None);
@@ -92,20 +89,20 @@ public sealed class RlqWrongVersionTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             // current: stampHeader:false → blank header row → Mismatch on all non-blank schema cols
             RlqV02BaselineFactory.WriteCurrent(currentPath,  stampHeader: false);
             RlqV02BaselineFactory.WriteTemplate(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             var reader = new ClosedXmlExcelStructureReader(
                 NullLogger<ClosedXmlExcelStructureReader>.Instance);
             var task = new RiskLevelQuestionValidationV02Task(
                 reader,
-                StructureGateTestSupport.Mediator(reader),
+                StructureGateTestSupport.Strategies,
                 NullLogger<RiskLevelQuestionValidationV02Task>.Instance);
 
             var ctx = new TaskExecutionContext(
@@ -120,10 +117,7 @@ public sealed class RlqWrongVersionTests
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath,
-                }
+                Parameters = RlqV02BaselineFactory.TaskParameters(structurePath)
             };
 
             var result = await task.ExecuteAsync(ctx, CancellationToken.None);

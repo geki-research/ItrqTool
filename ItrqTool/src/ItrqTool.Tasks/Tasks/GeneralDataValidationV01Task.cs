@@ -33,7 +33,7 @@ namespace ItrqTool.Tasks;
 /// sections and row-2 headers the structure gate checks (see <see cref="GdStructure"/>); both are
 /// absolute, or relative to the application directory (AppContext.BaseDirectory). Naming one file
 /// twice gives exactly the single-structure behaviour. Task settings: <c>deviationThreshold</c>
-/// (required) and <c>severityOverrides</c> (optional) — see <see cref="GdValidationParameters"/>.
+/// (required) and <c>severityOverrides</c> (optional) — see <see cref="ValidationTaskSettings"/>.
 /// Optional <c>allowedEmptyAnswersFullFilename</c>: a <see cref="GdAllowedEmptyAnswers"/> file
 /// (mirroring the CURRENT structure file's questionnaire/version) listing answers whose H and L cells
 /// may be blank (while H is blank, its requested explanations in K are not required either); every
@@ -84,7 +84,7 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             var currentStructurePath  = ConfigPathResolver.Resolve(currentStructureRaw);
             var previousStructurePath = ConfigPathResolver.Resolve(previousStructureRaw);
 
-            var parameterErrors = GdValidationParameters.TryParse(ctx.Parameters, withTriggers: false, out var settings);
+            var parameterErrors = ValidationTaskSettings.TryParse(ctx.Parameters, withTriggers: false, out var settings);
             if (parameterErrors.Count > 0)
             {
                 messages.Add(new(MessageSeverity.Error,

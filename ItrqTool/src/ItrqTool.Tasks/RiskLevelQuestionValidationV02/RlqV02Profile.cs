@@ -19,9 +19,15 @@ namespace ItrqTool.Tasks.RiskLevelQuestionValidationV02;
 /// </summary>
 public static class RlqV02Profile
 {
-    public static ValidationPipelineProfile<RlqV02Question> Build(RlqV02Config config)
+    /// <param name="config">The runtime config of the current response and the empty template.</param>
+    /// <param name="previousXrefIdColumn">
+    /// XrefId column of the previous response when it is read with its own structure file; a malformed
+    /// previous key is reported there. Null = <c>config.XrefIdColumn</c> (inject and single-file callers).
+    /// </param>
+    public static ValidationPipelineProfile<RlqV02Question> Build(RlqV02Config config, string? previousXrefIdColumn = null)
     {
-        var gateCheck = new MalformedKeyCheck<RlqV02Question>(config.XrefIdColumn);
+        var gateCheck = new MalformedKeyCheck<RlqV02Question>(
+            config.XrefIdColumn, previousColumn: previousXrefIdColumn ?? config.XrefIdColumn);
 
         return new ValidationPipelineProfile<RlqV02Question>(
             SheetName: config.SheetName,

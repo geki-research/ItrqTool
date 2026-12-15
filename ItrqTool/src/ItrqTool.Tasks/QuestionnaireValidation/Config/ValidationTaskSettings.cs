@@ -1,23 +1,22 @@
 using System.Globalization;
 using ItrqTool.Domain.Validation;
-using ItrqTool.Tasks.QuestionnaireValidation.Config;
 
-namespace ItrqTool.Tasks.GeneralData;
+namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 
 /// <summary>
-/// The task settings of a GD validation node, read from the workflow node's <c>parameters</c>
-/// (structure lives in the GD structure file, settings live here):
+/// The task settings of a validation node configured by structure files (GD, RLQ), read from the
+/// workflow node's <c>parameters</c> (structure lives in the structure file, settings live here):
 /// <list type="bullet">
 /// <item><c>deviationThreshold</c> — required; relative cross-year threshold as a fraction
 ///   (<c>"0.25"</c> = 25 %), invariant culture, finite, ≥ 0.</item>
-/// <item><c>materialChangeExplanationTriggers</c> — GD v02 only, required there; the L values that make
+/// <item><c>materialChangeExplanationTriggers</c> — GD v02 and RLQ v02 only, required there; the L values that make
 ///   M required, semicolon-separated (<c>"Yes"</c>, <c>"Yes;Partly"</c>).</item>
 /// <item><c>severityOverrides</c> — optional; <c>id=Severity</c> pairs, semicolon-separated
 ///   (<c>"cross-year.answer-deviation=Information"</c>). Severity is a <see cref="FindingEvaluation"/>
 ///   name. Ids are checked against the finding catalogue later, by the pipeline.</item>
 /// </list>
 /// </summary>
-public sealed record GdValidationParameters(
+public sealed record ValidationTaskSettings(
     double DeviationThreshold,
     IReadOnlyList<string> MaterialChangeExplanationTriggers,
     IReadOnlyDictionary<string, FindingEvaluation> SeverityOverrides)
@@ -28,13 +27,13 @@ public sealed record GdValidationParameters(
 
     /// <summary>
     /// Reads the settings from <paramref name="parameters"/>. <paramref name="withTriggers"/> is true for
-    /// GD v02 (triggers required) and false for GD v01 (the parameter must be absent). Returns every
+    /// a v02 task (triggers required) and false for a v01 task (the parameter must be absent). Returns every
     /// problem found; <paramref name="result"/> is non-null only when there are none.
     /// </summary>
     public static IReadOnlyList<string> TryParse(
         IReadOnlyDictionary<string, string> parameters,
         bool withTriggers,
-        out GdValidationParameters? result)
+        out ValidationTaskSettings? result)
     {
         ArgumentNullException.ThrowIfNull(parameters);
         var errors = new List<string>();
@@ -74,7 +73,7 @@ public sealed record GdValidationParameters(
         parameters.TryGetValue(SeverityOverridesKey, out var rawOverrides);
         var overrides = SeverityOverridesParameter.Parse(rawOverrides, errors);
 
-        result = errors.Count == 0 ? new GdValidationParameters(threshold, triggers, overrides) : null;
+        result = errors.Count == 0 ? new ValidationTaskSettings(threshold, triggers, overrides) : null;
         return errors;
     }
 }

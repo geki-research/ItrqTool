@@ -29,13 +29,13 @@ public sealed class RlqV02ConfiguredTriggerInDvListPerturbationTests
     private static RiskLevelQuestionValidationV02Task BuildTask()
     {
         var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
-        return new(reader, StructureGateTestSupport.Mediator(reader),
+        return new(reader, StructureGateTestSupport.Strategies,
             NullLogger<RiskLevelQuestionValidationV02Task>.Instance);
     }
 
     private static async Task<ValidationReport> RunAsync(
         string currentPath, string templatePath, string previousPath,
-        string configPath, string reportPath, string dir)
+        string structurePath, string reportPath, string dir, string triggers = "Yes")
     {
         var result = await BuildTask().ExecuteAsync(
             new TaskExecutionContext(
@@ -50,10 +50,7 @@ public sealed class RlqV02ConfiguredTriggerInDvListPerturbationTests
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath,
-                },
+                Parameters = RlqV01.RlqStructureTestJson.TaskParameters("v02", structurePath, triggers: triggers),
             },
             CancellationToken.None);
 
@@ -62,35 +59,6 @@ public sealed class RlqV02ConfiguredTriggerInDvListPerturbationTests
             string.Join("; ", result.Messages.Select(m => m.Text)));
 
         return ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
-    }
-
-    // Returns the synthetic config JSON with the specified trigger values replacing the
-    // default ["Yes"]. All other fields mirror RlqV02BaselineFactory.SyntheticConfigJson exactly.
-    private static string ConfigJsonWithTriggers(params string[] triggers)
-    {
-        var triggerList = string.Join(", ", triggers.Select(t => $"\"{t}\""));
-        return $$"""
-            {
-              "QuestionNumberColumn": "C",
-              "TextColumn": "D",
-              "GuidanceColumn": "E",
-              "RequestedTypeColumn": "F",
-              "PreviousAnswerColumn": "G",
-              "AnswerColumn": "H",
-              "RequestedExplanationColumn": "I",
-              "PreviousExplanationColumn": "J",
-              "CurrentExplanationColumn": "K",
-              "MaterialChangeColumn": "L",
-              "HowExplanationColumn": "M",
-              "ProvidedByColumn": "P",
-              "XrefIdColumn": "R",
-              "SheetName": "IT Risk Level Questions",
-              "SectionRows": ["5:6-10", "12:13-13"],
-              "DeviationThreshold": 0.25,
-              "MaterialChangeExplanationTriggers": [{{triggerList}}],
-              "SeverityOverrides": {}
-            }
-            """;
     }
 
     // Writes the template with an UNRESOLVABLE L DV: a NamedRange DV referencing a name
@@ -147,16 +115,17 @@ public sealed class RlqV02ConfiguredTriggerInDvListPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
             RlqV02BaselineFactory.WriteTemplate(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            // Config with triggers = ["Maybe"] — "Maybe" ∉ {Yes,No}.
-            await File.WriteAllTextAsync(configPath, ConfigJsonWithTriggers("Maybe"));
+            // Task setting materialChangeExplanationTriggers = "Maybe" — "Maybe" ∉ {Yes,No}.
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir,
+                triggers: "Maybe");
 
             var ccFindings = report.Findings
                 .Where(f => f.Check == ValidationCheck.ConfigConsistency)
@@ -191,16 +160,16 @@ public sealed class RlqV02ConfiguredTriggerInDvListPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
             RlqV02BaselineFactory.WriteTemplate(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
             // Default config: triggers = ["Yes"] — "Yes" ∈ {Yes,No}.
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             report.Findings
                 .Where(f => f.Check == ValidationCheck.ConfigConsistency)
@@ -230,7 +199,7 @@ public sealed class RlqV02ConfiguredTriggerInDvListPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
@@ -239,9 +208,9 @@ public sealed class RlqV02ConfiguredTriggerInDvListPerturbationTests
             WriteTemplateWithUnresolvableLDv(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
             // Default config: triggers = ["Yes"].
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             var ccFindings = report.Findings
                 .Where(f => f.Check == ValidationCheck.ConfigConsistency)
@@ -278,7 +247,7 @@ public sealed class RlqV02ConfiguredTriggerInDvListPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
@@ -287,9 +256,9 @@ public sealed class RlqV02ConfiguredTriggerInDvListPerturbationTests
             WriteTemplateWithResolvableNamedRangeLDv(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
             // Default config: triggers = ["Yes"] — "Yes" ∈ resolved {Yes,No}.
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             report.Findings
                 .Where(f => f.Check == ValidationCheck.ConfigConsistency)

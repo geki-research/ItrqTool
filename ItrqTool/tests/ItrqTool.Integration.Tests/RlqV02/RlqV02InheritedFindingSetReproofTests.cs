@@ -40,13 +40,13 @@ public sealed class RlqV02InheritedFindingSetReproofTests
     private static RiskLevelQuestionValidationV02Task BuildTask()
     {
         var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
-        return new(reader, StructureGateTestSupport.Mediator(reader),
+        return new(reader, StructureGateTestSupport.Strategies,
             NullLogger<RiskLevelQuestionValidationV02Task>.Instance);
     }
 
     private static async Task<ValidationReport> RunAsync(
         string currentPath, string templatePath, string previousPath,
-        string configPath, string reportPath, string dir)
+        string structurePath, string reportPath, string dir)
     {
         var result = await BuildTask().ExecuteAsync(
             new TaskExecutionContext(
@@ -61,10 +61,7 @@ public sealed class RlqV02InheritedFindingSetReproofTests
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath,
-                },
+                Parameters = RlqV02BaselineFactory.TaskParameters(structurePath),
             },
             CancellationToken.None);
 
@@ -119,11 +116,11 @@ public sealed class RlqV02InheritedFindingSetReproofTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteBaselineTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -131,7 +128,7 @@ public sealed class RlqV02InheritedFindingSetReproofTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             (report.Halted ?? false).Should().BeFalse("clean xref-ids — gate does not fire");
 
@@ -173,11 +170,11 @@ public sealed class RlqV02InheritedFindingSetReproofTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteBaselineTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -187,7 +184,7 @@ public sealed class RlqV02InheritedFindingSetReproofTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             report.Halted.Should().BeTrue(
                 "blank XrefId in column R must trigger the identity gate and halt the chain");
@@ -230,11 +227,11 @@ public sealed class RlqV02InheritedFindingSetReproofTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteBaselineTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -254,7 +251,7 @@ public sealed class RlqV02InheritedFindingSetReproofTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             report.Halted.Should().BeTrue(
                 "duplicate XrefId in column R must trigger the identity gate and halt the chain");
@@ -300,11 +297,11 @@ public sealed class RlqV02InheritedFindingSetReproofTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteBaselineTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -312,7 +309,7 @@ public sealed class RlqV02InheritedFindingSetReproofTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             (report.Halted ?? false).Should().BeFalse(
                 "x4→x5 swap keeps all keys distinct and non-blank — gate does not fire");
@@ -360,18 +357,18 @@ public sealed class RlqV02InheritedFindingSetReproofTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             // Template and previous use unperturbed baseline (H DV ≥ 0 everywhere).
             RlqV02BaselineFactory.WriteTemplate(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             // Current: same body but H6 DV is WholeNumber ≥ 1 (perturbed from baseline ≥ 0).
             WritePerturbedCurrentHDv(currentPath, perturbedRow: 6, greaterThanOrEqualTo: 1);
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             (report.Halted ?? false).Should().BeFalse("keys are clean — gate does not fire");
 
@@ -407,11 +404,11 @@ public sealed class RlqV02InheritedFindingSetReproofTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteBaselineTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -419,7 +416,7 @@ public sealed class RlqV02InheritedFindingSetReproofTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             (report.Halted ?? false).Should().BeFalse("keys are clean — gate does not fire");
 
@@ -458,11 +455,11 @@ public sealed class RlqV02InheritedFindingSetReproofTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteBaselineTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -470,7 +467,7 @@ public sealed class RlqV02InheritedFindingSetReproofTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             (report.Halted ?? false).Should().BeFalse("keys are clean — gate does not fire");
 
@@ -510,11 +507,11 @@ public sealed class RlqV02InheritedFindingSetReproofTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteBaselineTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -523,7 +520,7 @@ public sealed class RlqV02InheritedFindingSetReproofTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             (report.Halted ?? false).Should().BeFalse("keys are clean — gate does not fire");
 

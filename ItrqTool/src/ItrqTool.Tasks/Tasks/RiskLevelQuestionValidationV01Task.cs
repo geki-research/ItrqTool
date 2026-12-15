@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.Configuration;
+using ItrqTool.Tasks.QuestionnaireStructure;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
@@ -16,36 +17,45 @@ namespace ItrqTool.Tasks;
 /// <summary>
 /// RLQ_v01 validation. Reads three Risk-Level-Questions workbooks (the current response,
 /// the empty template, and the previous response), parses each with the multi-row
-/// <see cref="RlqV01QuestionParser"/>, patches the answer DV, aligns them, and writes a
-/// <see cref="ValidationReport"/> JSON to the <c>report</c> output.
+/// <see cref="RlqV01QuestionParser"/>, patches the answer and material-change DVs,
+/// resolves range-ref List DVs, aligns them, and writes a <see cref="ValidationReport"/>
+/// JSON to the <c>report</c> output.
 /// </summary>
 /// <remarks>
-/// Mirrors <c>ControlLevelQuestionValidationV02Task</c>, differing only in: it parses with
-/// <see cref="RlqV01QuestionParser"/> (NOT <c>QuestionParser.Parse</c>) and runs the
-/// IO-free align-and-check half via <see cref="ValidationPipeline.RunFromParsed{T}"/>
-/// (NOT <c>ValidationPipeline.Run</c>). This chunk wires no findings (the profile carries an
-/// empty catalogue), so a successful run always writes an empty findings list.
+/// Runs on the QuestionnaireValidation core like the CLQ validators, but parses with
+/// <see cref="RlqV01QuestionParser"/> (NOT <c>QuestionParser.Parse</c>) and runs the IO-free
+/// align-and-check half via <see cref="ValidationPipeline.RunFromParsedGated{T}"/> with the
+/// identity-integrity gate. <c>RiskLevelQuestionValidationV02Task</c> mirrors this task.
 /// <para>
-/// Parameters: <c>configurationFullFilename</c> (absolute path, or relative to the application directory (AppContext.BaseDirectory)).
+/// Parameters: <c>currentStructureFullFilename</c> (RLQ v01 structure file, e.g. <c>configs/rlq-v01.json</c>;
+/// governs the current response and the template) and <c>previousStructureFullFilename</c> (RLQ v01
+/// structure file of the previous year; governs the previous response — name the current file again
+/// when nothing changed). Both state the sheet, columns, sections and the row-2 headers the structure
+/// gate checks (see <see cref="RlqStructure"/>; questionnaire <c>rlq</c> only); both are absolute, or
+/// relative to the application directory (AppContext.BaseDirectory). Task settings:
+/// <c>deviationThreshold</c> (required) and <c>severityOverrides</c> (optional) — see <see cref="ValidationTaskSettings"/>.
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>.
 /// Output: <c>report</c>.
-/// Succeeded semantics: false only on unreadable/missing files or invalid config.
+/// Succeeded semantics: false only on missing/invalid parameters, missing inputs/files, an invalid
+/// structure file, a schema asset error, or an unexpected exception (e.g. a missing sheet).
 /// A finding is data, not a failure.
 /// </para>
 /// </remarks>
 public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
 {
+    private const string Version = "v01";
+
     private readonly IExcelStructureReader _structureReader;
-    private readonly IWorksheetStructureMediator _mediator;
+    private readonly IReadOnlyList<ISchemaVerificationStrategy> _strategies;
     private readonly ILogger<RiskLevelQuestionValidationV01Task> _logger;
 
     public RiskLevelQuestionValidationV01Task(
         IExcelStructureReader structureReader,
-        IWorksheetStructureMediator mediator,
+        IEnumerable<ISchemaVerificationStrategy> strategies,
         ILogger<RiskLevelQuestionValidationV01Task> logger)
     {
         _structureReader = structureReader;
-        _mediator = mediator;
+        _strategies = strategies.ToList();
         _logger = logger;
     }
 
@@ -58,14 +68,28 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
 
         try
         {
-            if (!TryGetParam(ctx, "configurationFullFilename", out var configPathRaw))
+            var missingParams = new List<string>();
+            if (!TryGetParam(ctx, "currentStructureFullFilename", out var currentStructureRaw))
+                missingParams.Add("currentStructureFullFilename");
+            if (!TryGetParam(ctx, "previousStructureFullFilename", out var previousStructureRaw))
+                missingParams.Add("previousStructureFullFilename");
+            if (missingParams.Count > 0)
             {
                 messages.Add(new(MessageSeverity.Error,
-                    "Required parameter missing or empty: configurationFullFilename.",
+                    $"Required parameter(s) missing or empty: {string.Join(", ", missingParams)}.",
                     DateTimeOffset.Now));
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
-            var configPath = ConfigPathResolver.Resolve(configPathRaw);
+            var currentStructurePath  = ConfigPathResolver.Resolve(currentStructureRaw);
+            var previousStructurePath = ConfigPathResolver.Resolve(previousStructureRaw);
+
+            var parameterErrors = ValidationTaskSettings.TryParse(ctx.Parameters, withTriggers: false, out var settings);
+            if (parameterErrors.Count > 0)
+            {
+                messages.Add(new(MessageSeverity.Error,
+                    "Invalid task parameter(s): " + string.Join(" ", parameterErrors), DateTimeOffset.Now));
+                return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+            }
 
             if (!TryGetInput(ctx, "currentResponse", out var currentPath, messages) ||
                 !TryGetInput(ctx, "emptyTemplate", out var templatePath, messages) ||
@@ -77,8 +101,9 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
             var reportPath = ctx.OutputPaths["report"];
 
             var missing = new List<string>();
-            if (!File.Exists(configPath))  missing.Add($"configurationFullFilename: {configPath}");
-            if (!File.Exists(currentPath)) missing.Add($"currentResponse: {currentPath}");
+            if (!File.Exists(currentStructurePath))  missing.Add($"currentStructureFullFilename: {currentStructurePath}");
+            if (!File.Exists(previousStructurePath)) missing.Add($"previousStructureFullFilename: {previousStructurePath}");
+            if (!File.Exists(currentPath))  missing.Add($"currentResponse: {currentPath}");
             if (!File.Exists(templatePath)) missing.Add($"emptyTemplate: {templatePath}");
             if (!File.Exists(previousPath)) missing.Add($"previousResponse: {previousPath}");
 
@@ -91,30 +116,30 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
 
             ct.ThrowIfCancellationRequested();
 
-            RlqV01Config config;
-            try
-            {
-                var configJson = await File.ReadAllTextAsync(configPath, ct);
-                config = ConfigLoader.Load<RlqV01Config>(configJson, c => c.Validate());
-            }
-            catch (ConfigException ex)
-            {
-                messages.Add(new(MessageSeverity.Error,
-                    $"Configuration error ({configPath}): {ex.Message}", DateTimeOffset.Now));
+            // Both files load as RLQ v01, which guarantees the same column roles; only the geometry
+            // (letters, headers, sections, sheet name) may differ between the years.
+            var structure = await LoadStructureAsync(currentStructurePath, messages, ct);
+            if (structure is null)
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
-            }
+            var previousStructure = await LoadStructureAsync(previousStructurePath, messages, ct);
+            if (previousStructure is null)
+                return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+
+            // The task settings govern the findings; the previous file contributes geometry only
+            // (columns, sheet, sections), so its config carries no threshold and no overrides.
+            var config = structure.ToV01Config(settings!.DeviationThreshold, settings.SeverityOverrides);
+            var previousConfig = previousStructure.ToV01Config(0, new Dictionary<string, FindingEvaluation>());
 
             ct.ThrowIfCancellationRequested();
 
-            // Malformed SectionRows surface here as a FormatException (LayoutParser.Parse runs
-            // inside Build) → caught by the outer handler → Succeeded:false, mirroring CLQ_v02.
-            var profile = RlqV01Profile.Build(config);
+            var profile = RlqV01Profile.Build(config, previousConfig.XrefIdColumn);
+            // Built from the previous config only for its sheet, Layout and DV-role columns.
+            var previousProfile = RlqV01Profile.Build(previousConfig);
 
-            var gate = StructureGate.VerifyAll(_mediator, new[] {
-                (currentPath,  new WorksheetSchemaRef("rlq","v01")),
-                (templatePath, new WorksheetSchemaRef("rlq","v01")),
-                (previousPath, new WorksheetSchemaRef("rlq","v01")),
-            });
+            // The structure gate checks the headers stated in the two structure files themselves. Both
+            // files share the SchemaRef rlq/v01, so each gets its own mediator; the gate runs current and
+            // template first, then previous — the same order (and so the same findings) as one gate.
+            var gate = VerifyStructure(currentPath, templatePath, structure, previousPath, previousStructure);
             if (gate.AssetFailed)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -122,9 +147,9 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
-            var current  = ReadParsePatch(currentPath,  profile, config, messages);
-            var template = ReadParsePatch(templatePath, profile, config, messages);
-            var previous = ReadParsePatch(previousPath, profile, config, messages);
+            var current  = ReadParsePatch(currentPath,  profile,         config,         messages);
+            var template = ReadParsePatch(templatePath, profile,         config,         messages);
+            var previous = ReadParsePatch(previousPath, previousProfile, previousConfig, messages);
 
             ValidationRunResult runResult;
             try
@@ -137,8 +162,9 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
             }
             catch (ConfigException ex)
             {
+                // Unknown severityOverrides ids are only known once the finding catalogue is assembled.
                 messages.Add(new(MessageSeverity.Error,
-                    $"Configuration error ({configPath}): {ex.Message}", DateTimeOffset.Now));
+                    $"Invalid task parameter(s): {ex.Message}", DateTimeOffset.Now));
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
@@ -184,8 +210,55 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
         }
     }
 
+    // Loads an RLQ v01 structure file (questionnaire "rlq" only: RLQ-ED has no validation task).
+    // A problem is reported as one Error message and null is returned.
+    private static async Task<RlqStructure?> LoadStructureAsync(
+        string path, List<TaskMessage> messages, CancellationToken ct)
+    {
+        try
+        {
+            var json = await File.ReadAllTextAsync(path, ct);
+            return RlqStructureLoader.Load(json, Version, [RlqStructure.QuestionnaireId]);
+        }
+        catch (ConfigException ex)
+        {
+            messages.Add(new(MessageSeverity.Error,
+                $"Structure file error ({path}): {ex.Message}", DateTimeOffset.Now));
+            return null;
+        }
+    }
+
+    private StructureGateResult VerifyStructure(
+        string currentPath, string templatePath, RlqStructure structure,
+        string previousPath, RlqStructure previousStructure)
+    {
+        var current = StructureGate.VerifyAll(MediatorFor(structure), new[] {
+            (currentPath,  structure.SchemaRef),
+            (templatePath, structure.SchemaRef),
+        });
+        if (current.AssetFailed)
+            return current;   // first asset error wins, as in one VerifyAll
+
+        var previous = StructureGate.VerifyAll(MediatorFor(previousStructure), new[] {
+            (previousPath, previousStructure.SchemaRef),
+        });
+        if (previous.AssetFailed)
+            return previous;
+
+        return new StructureGateResult(false, null,
+            current.StructureFindings.Concat(previous.StructureFindings).ToList());
+    }
+
+    private InMemoryWorksheetStructureMediator MediatorFor(RlqStructure structure) =>
+        new(_structureReader, _strategies,
+            new Dictionary<WorksheetSchemaRef, WorksheetStructureSchema>
+            {
+                [structure.SchemaRef] = structure.ToWorksheetSchema(),
+            });
+
     // Read rows, parse with the RLQ multi-row parser, then patch each DV role. Patch returns
-    // a NEW list — reassign each time, exactly as ValidationPipeline.Run does.
+    // a NEW list — reassign each time, exactly as ValidationPipeline.Run does. Then resolve
+    // range-ref / named-range List DVs for H (answer) and L (material-change).
     private IReadOnlyList<RlqV01Question> ReadParsePatch(
         string path,
         ValidationPipelineProfile<RlqV01Question> profile,
@@ -197,7 +270,7 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
         foreach (var (column, applyDv) in profile.DvRoles)
             parsed = DvPatcher.Patch(_structureReader, path, profile.SheetName, column, parsed, applyDv);
 
-        // 5a-iv: resolve range-ref List DVs (inline already resolved in the profile ApplyDv; named-range deferred to 5b).
+        // 5a-iv: resolve range-ref List DVs (inline already resolved in the profile ApplyDv).
         parsed = DvRangeRefResolver.Resolve(
             _structureReader, path, profile.SheetName, parsed,
             dvTypeSelector:            q => q.AnswerDvType,

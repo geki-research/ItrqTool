@@ -29,7 +29,10 @@ The four questionnaire injects share one contract: parameter `configurationFullF
 or relative to `AppContext.BaseDirectory`); inputs `previousResponse`, `currentTemplate`; output
 `output`. The inject config names the two **validation configs** (`CurrentConfigFilename`,
 `PreviousConfigFilename`), resolved relative to the inject config's own directory; their column
-letters and parse layout are reused, so inject and validation cannot disagree about the sheet. (ED
+letters and parse layout are reused. (Since GD and RLQ validation moved to structure files —
+`configs/gd-v0x.json`, `configs/rlq-v0x.json` — those validation configs are **legacy, read by inject
+only**; do not delete or edit them. `StructureFileLegacyParityTests` / `GdStructureLegacyParityTests` pin
+that both state the same letters and rows. ED
 is the exception: its `rlq-ed-v0x-columns-config.json` files are standard RLQ config shapes carrying
 ED letters, used only by the inject — there is no ED validation task.)
 

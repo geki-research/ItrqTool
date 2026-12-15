@@ -15,8 +15,10 @@ namespace ItrqTool.Tasks.QuestionnaireStructure;
 // well as the question text; the number has its own column.
 //
 // It maps to the existing RLQ config types (ToV01Config / ToV02Config) because the RLQ parsers read
-// their column letters from them. The existing RLQ tasks still read their config + schema pairs; the
-// files state the same letters, rows and headers (RlqStructureLegacyParityTests).
+// their column letters from them. Read by the identity check and by RLQ validation
+// (RiskLevelQuestionValidation_v01/_v02, questionnaire "rlq" only). RLQ and RLQ-ED inject still read
+// their legacy config + schema pairs; the files state the same letters, rows and headers
+// (StructureFileLegacyParityTests).
 public sealed class RlqStructure
 {
     public string? Questionnaire { get; init; }
@@ -189,9 +191,17 @@ public sealed class RlqStructureColumns
 public static class RlqStructureLoader
 {
     /// <exception cref="ConfigException">The file is unparseable, null, or invalid.</exception>
-    public static RlqStructure Load(string json, string? expectedVersion = null)
+    public static RlqStructure Load(string json, string? expectedVersion = null) =>
+        Load(json, expectedVersion, RlqStructure.SupportedQuestionnaires);
+
+    /// <summary>
+    /// As <see cref="Load(string, string?)"/>, accepting only <paramref name="questionnaires"/> (e.g. just
+    /// "rlq" for RLQ validation, which has no ED variant); another questionnaire is reported as such.
+    /// </summary>
+    /// <exception cref="ConfigException">The file is unparseable, null, invalid, or of another questionnaire.</exception>
+    public static RlqStructure Load(string json, string? expectedVersion, IReadOnlyCollection<string> questionnaires)
     {
-        StructureRules.Peek(json, RlqStructure.SupportedQuestionnaires);
+        StructureRules.Peek(json, questionnaires);
         return ConfigLoader.Load<RlqStructure>(json, s => s.Validate(expectedVersion));
     }
 }

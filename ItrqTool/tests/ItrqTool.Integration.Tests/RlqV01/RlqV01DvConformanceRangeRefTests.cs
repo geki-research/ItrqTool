@@ -28,13 +28,13 @@ public sealed class RlqV01DvConformanceRangeRefTests
     private static RiskLevelQuestionValidationV01Task BuildTask()
     {
         var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
-        return new(reader, StructureGateTestSupport.Mediator(reader),
+        return new(reader, StructureGateTestSupport.Strategies,
             NullLogger<RiskLevelQuestionValidationV01Task>.Instance);
     }
 
     private static TaskExecutionContext BuildContext(
         string currentPath, string templatePath, string previousPath,
-        string configPath, string reportPath, string dir) =>
+        string structurePath, string reportPath, string dir) =>
         new(
             TaskId: "validate",
             InputPaths: new Dictionary<string, string>
@@ -47,10 +47,7 @@ public sealed class RlqV01DvConformanceRangeRefTests
             Logger: NullLogger.Instance,
             WorkingDirectory: dir)
         {
-            Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["configurationFullFilename"] = configPath,
-            },
+            Parameters = RlqV01BaselineFactory.TaskParameters(structurePath),
         };
 
     [Fact]
@@ -66,16 +63,16 @@ public sealed class RlqV01DvConformanceRangeRefTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrentRangeRef(currentPath);
             RlqV01BaselineFactory.WriteTemplateRangeRef(templatePath);
             RlqV01BaselineFactory.WritePreviousRangeRef(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(
@@ -109,13 +106,13 @@ public sealed class RlqV01DvConformanceRangeRefTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrentRangeRef(currentPath);
             RlqV01BaselineFactory.WriteTemplateRangeRef(templatePath);
             RlqV01BaselineFactory.WritePreviousRangeRef(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -125,7 +122,7 @@ public sealed class RlqV01DvConformanceRangeRefTests
             }
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(

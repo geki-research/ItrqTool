@@ -54,32 +54,15 @@ public static class RlqV02BaselineFactory
     private static readonly string[] MergedCols = ["C", "D", "E", "F", "G", "H", "L", "M", "P"];
 
     /// <summary>
-    /// The synthetic config JSON string. Write this to the configs directory at test runtime.
-    /// Property names match <c>RlqV02Config</c> init properties (ConfigLoader is case-insensitive).
-    /// SectionRows match the fixture layout (section headers at rows 5 and 12).
+    /// The synthetic structure file (<c>configs/rlq-v02.json</c> with the fixture's two sections,
+    /// header rows 5 and 12). Write it to the test directory and name it in both structure-file
+    /// parameters (<see cref="RlqV01.RlqStructureTestJson.TaskParameters"/>).
     /// </summary>
-    public const string SyntheticConfigJson = """
-        {
-          "QuestionNumberColumn": "C",
-          "TextColumn": "D",
-          "GuidanceColumn": "E",
-          "RequestedTypeColumn": "F",
-          "PreviousAnswerColumn": "G",
-          "AnswerColumn": "H",
-          "RequestedExplanationColumn": "I",
-          "PreviousExplanationColumn": "J",
-          "CurrentExplanationColumn": "K",
-          "MaterialChangeColumn": "L",
-          "HowExplanationColumn": "M",
-          "ProvidedByColumn": "P",
-          "XrefIdColumn": "R",
-          "SheetName": "IT Risk Level Questions",
-          "SectionRows": ["5:6-10", "12:13-13"],
-          "DeviationThreshold": 0.25,
-          "MaterialChangeExplanationTriggers": ["Yes"],
-          "SeverityOverrides": {}
-        }
-        """;
+    public static string SyntheticStructureJson => RlqV01.RlqStructureTestJson.WithSyntheticSections("v02");
+
+    /// <summary>The task parameters naming <paramref name="structurePath"/> for both years.</summary>
+    public static Dictionary<string, string> TaskParameters(string structurePath, string? previousStructurePath = null) =>
+        RlqV01.RlqStructureTestJson.TaskParameters("v02", structurePath, previousStructurePath);
 
     /// <summary>
     /// Returns the <see cref="RlqV02Config"/> matching the structure this factory produces.

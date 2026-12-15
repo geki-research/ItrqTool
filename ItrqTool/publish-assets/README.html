@@ -554,9 +554,12 @@ file of that day.</p>
       { "key": "report", "description": "Findings report (JSON).", "example": "rlq-v01-validation-report.json" }
     ],
     "parameters": [
-      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration for RLQ v01.", "example": "configs/rlq-v01-validation-config.json" }
+      { "key": "currentStructureFullFilename", "required": true, "description": "RLQ v01 structure file (current response and template): sheet, header row, columns and sections.", "example": "configs/rlq-v01.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "RLQ v01 structure file of the previous year (previous response). It has the same columns as the current file, but their positions, the rows, sections and headers may differ; name the current file again if nothing changed.", "example": "configs/rlq-v01.json" },
+      { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" }
     ],
-    "configs": ["rlq-v01-validation-config.json"]
+    "configs": ["rlq-v01.json"]
   },
   {
     "type": "RiskLevelQuestionValidation_v02",
@@ -573,9 +576,13 @@ file of that day.</p>
       { "key": "report", "description": "Findings report (JSON).", "example": "rlq-v02-validation-report.json" }
     ],
     "parameters": [
-      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration for RLQ v02.", "example": "configs/rlq-v02-validation-config.json" }
+      { "key": "currentStructureFullFilename", "required": true, "description": "RLQ v02 structure file (current response and template): sheet, header row, columns and sections.", "example": "configs/rlq-v02.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "RLQ v02 structure file of the previous year (previous response). It has the same columns as the current file, but their positions, the rows, sections and headers may differ; name the current file again if nothing changed.", "example": "configs/rlq-v02.json" },
+      { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
+      { "key": "materialChangeExplanationTriggers", "required": true, "description": "Values of column L that make column M required, separated by semicolons, e.g. Yes or Yes;Partly. Each must be in L's dropdown list.", "example": "Yes" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" }
     ],
-    "configs": ["rlq-v02-validation-config.json"]
+    "configs": ["rlq-v02.json"]
   },
   {
     "type": "GeneralDataValidation_v01",

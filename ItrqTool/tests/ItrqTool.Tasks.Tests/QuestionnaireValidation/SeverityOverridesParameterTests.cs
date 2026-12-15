@@ -6,7 +6,7 @@ using Xunit;
 namespace ItrqTool.Tasks.Tests.QuestionnaireValidation;
 
 // The shared severityOverrides node parameter (GD and RLE validation). GD's message texts are pinned by
-// GdValidationParametersTests; these cover the shared parser directly.
+// ValidationTaskSettingsTests; these cover the shared parser directly.
 public sealed class SeverityOverridesParameterTests
 {
     [Theory]

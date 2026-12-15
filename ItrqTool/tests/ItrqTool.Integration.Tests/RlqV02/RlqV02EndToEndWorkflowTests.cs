@@ -35,11 +35,10 @@ namespace ItrqTool.Integration.Tests.RlqV02;
 /// </summary>
 public sealed class RlqV02EndToEndWorkflowTests
 {
-    // Fixture-matching trial workflow JSON.
-    // configurationFullFilename points at the synthetic config (rlq-v02-validation-trial-config.json,
-    // SectionRows 5:6-10,12:13-13) NOT the committed production config (SectionRows 3:4-21,...).
-    // The workflow id / task-type / input-output keys / sourcePaths are identical to the
-    // committed production workflow; only the config filename differs.
+    // Fixture-matching trial workflow JSON, identical to the committed
+    // workflows/rlq-v02-validation-trial.json: both structure-file parameters name the synthetic
+    // structure file (rlq-v02-validation-trial-structure.json = configs/rlq-v02.json with the
+    // fixture sections 5:6-10, 12:13-13), staged by this test.
     private const string TrialWorkflowJson = """
         {
           "hierarchicalPath": "rlq-v02-validation-trial",
@@ -82,7 +81,10 @@ public sealed class RlqV02EndToEndWorkflowTests
               },
               "outputs": { "report": "rlq-v02-validation-report.json" },
               "parameters": {
-                "configurationFullFilename": "configs/rlq-v02-validation-trial-config.json"
+                "currentStructureFullFilename": "configs/rlq-v02-validation-trial-structure.json",
+                "previousStructureFullFilename": "configs/rlq-v02-validation-trial-structure.json",
+                "deviationThreshold": "0.25",
+                "materialChangeExplanationTriggers": "Yes"
               }
             },
             {
@@ -124,15 +126,15 @@ public sealed class RlqV02EndToEndWorkflowTests
         RlqV02BaselineFactory.WritePrevious(previousPath);
 
         // ── Stage configs under BaseDirectory so tasks can open them by their
-        //    relative configurationFullFilename ("configs/…") against CWD.
+        //    relative structure-file parameters ("configs/…") against CWD.
         var configsOut = Path.Combine(AppContext.BaseDirectory, "configs");
         Directory.CreateDirectory(configsOut);
 
-        // Synthetic RLQ v02 config — ACTIVE: written here and referenced by TrialWorkflowJson.
-        // SectionRows ["5:6-10","12:13-13"] match the fixture layout (headers at rows 5 and 12).
+        // Synthetic RLQ v02 structure file — written here and referenced by TrialWorkflowJson.
+        // Sections 5:6-10 and 12:13-13 match the fixture layout (headers at rows 5 and 12).
         await File.WriteAllTextAsync(
-            Path.Combine(configsOut, "rlq-v02-validation-trial-config.json"),
-            RlqV02BaselineFactory.SyntheticConfigJson);
+            Path.Combine(configsOut, "rlq-v02-validation-trial-structure.json"),
+            RlqV02BaselineFactory.SyntheticStructureJson);
 
         // FeedbackChecklistAssembler config — copy from repo (same as CLQ/RLQ v01 trials).
         File.Copy(
@@ -150,10 +152,9 @@ public sealed class RlqV02EndToEndWorkflowTests
         try
         {
             // Write the fixture-matching trial workflow (see TrialWorkflowJson constant above).
-            // This differs from the committed production workflow only in configurationFullFilename:
-            // here it references the synthetic config; the production workflow references the
-            // production config (SectionRows 3:4-21,...) which would parse 0 questions against
-            // this fixture — a vacuous zero that cannot verify any check.
+            // The production structure file (sections 3:4-21, ...) would parse 0 questions against
+            // this fixture — a vacuous zero that cannot verify any check — so the workflow names
+            // the synthetic structure file.
             await File.WriteAllTextAsync(
                 Path.Combine(workflowsDir, "rlq-v02-validation-trial.json"),
                 TrialWorkflowJson);

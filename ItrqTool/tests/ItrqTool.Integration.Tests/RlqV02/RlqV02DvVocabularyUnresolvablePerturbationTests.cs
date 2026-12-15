@@ -37,13 +37,13 @@ public sealed class RlqV02DvVocabularyUnresolvablePerturbationTests
     private static RiskLevelQuestionValidationV02Task BuildTask()
     {
         var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
-        return new(reader, StructureGateTestSupport.Mediator(reader),
+        return new(reader, StructureGateTestSupport.Strategies,
             NullLogger<RiskLevelQuestionValidationV02Task>.Instance);
     }
 
     private static async Task<ValidationReport> RunAsync(
         string currentPath, string templatePath, string previousPath,
-        string configPath, string reportPath, string dir)
+        string structurePath, string reportPath, string dir)
     {
         var result = await BuildTask().ExecuteAsync(
             new TaskExecutionContext(
@@ -58,10 +58,7 @@ public sealed class RlqV02DvVocabularyUnresolvablePerturbationTests
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath,
-                },
+                Parameters = RlqV02BaselineFactory.TaskParameters(structurePath),
             },
             CancellationToken.None);
 
@@ -115,7 +112,7 @@ public sealed class RlqV02DvVocabularyUnresolvablePerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
@@ -123,9 +120,9 @@ public sealed class RlqV02DvVocabularyUnresolvablePerturbationTests
             // Current H values (1,2,3,4) are present and non-blank; L DV stays inline "Yes,No".
             WriteTemplateWithUnresolvableHDv(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             var unresolvableFindings = report.Findings
                 .Where(f => f.Check == ValidationCheck.InputConformance
@@ -171,7 +168,7 @@ public sealed class RlqV02DvVocabularyUnresolvablePerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
@@ -179,9 +176,9 @@ public sealed class RlqV02DvVocabularyUnresolvablePerturbationTests
             // Rule-2 fires once per column (ConfigConsistency); DvConformanceCell fires per row (InputConformance).
             WriteTemplateWithUnresolvableLDv(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             // (a) Rule-2: exactly one ConfigConsistency finding at column "L" (unchanged from pre-BL-025).
             var ccFindings = report.Findings
@@ -229,15 +226,15 @@ public sealed class RlqV02DvVocabularyUnresolvablePerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
             RlqV02BaselineFactory.WriteTemplate(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             // H DV is WholeNumber (not a List → evaluator never reaches UnresolvableList).
             // L DV is inline "Yes,No" (ClassifySource → Inline → AnswerDvListValues resolved immediately).

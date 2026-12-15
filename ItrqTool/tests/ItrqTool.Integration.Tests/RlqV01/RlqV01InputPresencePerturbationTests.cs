@@ -43,14 +43,14 @@ public sealed class RlqV01InputPresencePerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             // Write the clean baseline trio (reuse read-only — do NOT modify the factory).
             RlqV01BaselineFactory.WriteCurrent(currentPath);
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             // Reopen the current workbook and blank the two target cells.
             // L6 = MaterialChange on Q1 (single-row, no merge); H7 = Answer on Q2 (single-row).
@@ -64,7 +64,7 @@ public sealed class RlqV01InputPresencePerturbationTests
 
             var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
             var task = new RiskLevelQuestionValidationV01Task(
-                reader, StructureGateTestSupport.Mediator(reader),
+                reader, StructureGateTestSupport.Strategies,
                 NullLogger<RiskLevelQuestionValidationV01Task>.Instance);
 
             var ctx = new TaskExecutionContext(
@@ -79,10 +79,7 @@ public sealed class RlqV01InputPresencePerturbationTests
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath,
-                },
+                Parameters = RlqV01BaselineFactory.TaskParameters(structurePath),
             };
 
             var result = await task.ExecuteAsync(ctx, CancellationToken.None);
@@ -147,13 +144,13 @@ public sealed class RlqV01InputPresencePerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrent(currentPath);
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             // Blank the merged L cell on Q3's anchor row. The continuation cells L9/L10 already
             // carry no value (merged range value lives on the anchor in ClosedXML).
@@ -166,7 +163,7 @@ public sealed class RlqV01InputPresencePerturbationTests
 
             var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
             var task = new RiskLevelQuestionValidationV01Task(
-                reader, StructureGateTestSupport.Mediator(reader),
+                reader, StructureGateTestSupport.Strategies,
                 NullLogger<RiskLevelQuestionValidationV01Task>.Instance);
 
             var ctx = new TaskExecutionContext(
@@ -181,10 +178,7 @@ public sealed class RlqV01InputPresencePerturbationTests
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath,
-                },
+                Parameters = RlqV01BaselineFactory.TaskParameters(structurePath),
             };
 
             var result = await task.ExecuteAsync(ctx, CancellationToken.None);

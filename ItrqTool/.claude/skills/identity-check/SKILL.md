@@ -76,7 +76,8 @@ Strict (`ConfigLoader`): unknown roles/properties, a role of another version (`a
 `ClqStructureLoader.Load(json, expectedVersion?)` / `RlqStructureLoader.Load(...)`; `RlqStructure.ToV01Config` /
 `ToV02Config` map to the RLQ runtime configs (like `GdStructure`).
 
-The existing CLQ/RLQ validation, diff and inject tasks still read their config + schema pairs.
+RLQ validation (`RiskLevelQuestionValidation_v01`/`_v02`) reads `rlq-v0x.json` too (see `rlq-validation`; section
+names are not checked there). The CLQ validation, CLQ/RLQ diff and inject tasks still read their config + schema pairs.
 `StructureFileLegacyParityTests` pin that the files state the same letters, rows, sheet and headers (string for
 string). Chapter and section names are new facts, read from the 2025 template for CLQ v02 and RLQ v01 and
 assumed equal for CLQ v01, RLQ v02 and ED. The headers name the reference year: for another year, use an

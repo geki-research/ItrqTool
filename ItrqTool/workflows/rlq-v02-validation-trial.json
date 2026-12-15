@@ -39,7 +39,10 @@
       },
       "outputs": { "report": "rlq-v02-validation-report.json" },
       "parameters": {
-        "configurationFullFilename": "configs/rlq-v02-validation-config.json"
+        "currentStructureFullFilename": "configs/rlq-v02-validation-trial-structure.json",
+        "previousStructureFullFilename": "configs/rlq-v02-validation-trial-structure.json",
+        "deviationThreshold": "0.25",
+        "materialChangeExplanationTriggers": "Yes"
       }
     },
     {

@@ -31,13 +31,13 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
     private static RiskLevelQuestionValidationV01Task BuildTask()
     {
         var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
-        return new(reader, StructureGateTestSupport.Mediator(reader),
+        return new(reader, StructureGateTestSupport.Strategies,
             NullLogger<RiskLevelQuestionValidationV01Task>.Instance);
     }
 
     private static TaskExecutionContext BuildContext(
         string currentPath, string templatePath, string previousPath,
-        string configPath, string reportPath, string dir) =>
+        string structurePath, string reportPath, string dir) =>
         new(
             TaskId: "validate",
             InputPaths: new Dictionary<string, string>
@@ -50,10 +50,7 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
             Logger: NullLogger.Instance,
             WorkingDirectory: dir)
         {
-            Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["configurationFullFilename"] = configPath,
-            },
+            Parameters = RlqV01BaselineFactory.TaskParameters(structurePath),
         };
 
     private static void WriteBaselineTrio(
@@ -76,14 +73,14 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteBaselineTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(
@@ -113,11 +110,11 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteBaselineTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -126,7 +123,7 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
             }
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(
@@ -170,11 +167,11 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteBaselineTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -189,7 +186,7 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
             }
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(string.Join("; ", result.Messages.Select(m => m.Text)));
@@ -246,11 +243,11 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteDecimalTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             // Non-vacuity pre-asserts on BOTH sides — deviation resolves each operand independently.
             var curH13 = ReadCell(currentPath, RlqV01BaselineFactory.DecX4Row, "H");
@@ -261,7 +258,7 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
             prevH13.NativeValue.Should().BeOfType<double>().Which.Should().Be(1.5);
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(
@@ -303,11 +300,11 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             WriteDecimalTrio(currentPath, templatePath, previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             var curH8 = ReadCell(currentPath, RlqV01BaselineFactory.DecX3Row, "H");
             var prevH8 = ReadCell(previousPath, RlqV01BaselineFactory.DecX3Row, "H");
@@ -317,7 +314,7 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
             prevH8.NativeValue.Should().BeOfType<double>().Which.Should().Be(2.5);
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(

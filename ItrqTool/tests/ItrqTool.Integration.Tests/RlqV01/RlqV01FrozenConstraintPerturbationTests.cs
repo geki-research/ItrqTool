@@ -27,13 +27,13 @@ public sealed class RlqV01FrozenConstraintPerturbationTests
     private static RiskLevelQuestionValidationV01Task BuildTask()
     {
         var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
-        return new(reader, StructureGateTestSupport.Mediator(reader),
+        return new(reader, StructureGateTestSupport.Strategies,
             NullLogger<RiskLevelQuestionValidationV01Task>.Instance);
     }
 
     private static TaskExecutionContext BuildContext(
         string currentPath, string templatePath, string previousPath,
-        string configPath, string reportPath, string dir) =>
+        string structurePath, string reportPath, string dir) =>
         new(
             TaskId: "validate",
             InputPaths: new Dictionary<string, string>
@@ -46,10 +46,7 @@ public sealed class RlqV01FrozenConstraintPerturbationTests
             Logger: NullLogger.Instance,
             WorkingDirectory: dir)
         {
-            Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["configurationFullFilename"] = configPath,
-            },
+            Parameters = RlqV01BaselineFactory.TaskParameters(structurePath),
         };
 
     [Fact]
@@ -66,19 +63,19 @@ public sealed class RlqV01FrozenConstraintPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             // Template and previous use the unperturbed baseline (H-DV ≥ 0 everywhere).
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             // Current: same structure as baseline but H6 DV is WholeNumber ≥ 1 (changed).
             WritePerturbedCurrentHDv(currentPath, perturbedRow: 6, greaterThanOrEqualTo: 1);
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(
@@ -123,18 +120,18 @@ public sealed class RlqV01FrozenConstraintPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             // Current: same structure as baseline but L7 DV is List "Yes,No,Maybe" (changed).
             WritePerturbedCurrentLDv(currentPath, perturbedRow: 7, perturbedList: "\"Yes,No,Maybe\"");
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(
@@ -178,16 +175,16 @@ public sealed class RlqV01FrozenConstraintPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrent(currentPath);
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(

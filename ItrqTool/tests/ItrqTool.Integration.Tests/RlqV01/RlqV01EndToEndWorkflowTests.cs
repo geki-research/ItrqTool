@@ -48,14 +48,15 @@ public sealed class RlqV01EndToEndWorkflowTests
         RlqV01BaselineFactory.WritePrevious(previousPath);
 
         // ── Stage configs under BaseDirectory so tasks can open them by their
-        //    relative configurationFullFilename ("configs/…") against CWD == BaseDirectory.
+        //    relative structure-file parameters ("configs/…") against CWD == BaseDirectory.
         var configsOut = Path.Combine(AppContext.BaseDirectory, "configs");
         Directory.CreateDirectory(configsOut);
 
-        // Synthetic RLQ config — generated at test runtime; NOT a committed production asset.
+        // Synthetic RLQ v01 structure file named by the committed trial workflow (configs/rlq-v01.json
+        // with the fixture sections) — generated at test runtime; NOT a committed asset.
         await File.WriteAllTextAsync(
-            Path.Combine(configsOut, "rlq-v01-validation-trial-config.json"),
-            RlqV01BaselineFactory.SyntheticConfigJson);
+            Path.Combine(configsOut, "rlq-v01-validation-trial-structure.json"),
+            RlqV01BaselineFactory.SyntheticStructureJson);
 
         // FeedbackChecklistAssembler config — copy from repo (same as CLQ-v02 trial).
         File.Copy(

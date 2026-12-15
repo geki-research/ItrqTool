@@ -10,6 +10,9 @@ namespace ItrqTool.Integration.Tests.WorksheetStructure;
 /// </summary>
 public static class StructureGateTestSupport
 {
+    /// <summary>The production verification strategies, for tasks that build in-memory mediators from structure files.</summary>
+    public static IReadOnlyList<ISchemaVerificationStrategy> Strategies => [new SchemaVerificationStrategyV1()];
+
     public static IWorksheetStructureMediator Mediator(IExcelStructureReader reader) =>
         new WorksheetStructureMediator(
             reader,

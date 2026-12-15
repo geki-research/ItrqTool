@@ -1,6 +1,6 @@
 ---
 name: rlq-validation
-description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02"), both on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 14 (v01) / 17 (v02); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters; relative (fraction) DeviationThreshold. Load when working on the RLQ validation tasks, their configs, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
+description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02"), both on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 14 (v01) / 17 (v02); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters. Configured like GD: structure files configs/rlq-v01.json / rlq-v02.json (RlqStructure, currentStructureFullFilename + previousStructureFullFilename, in-memory structure gate, previous read with its own geometry, malformed previous keys at the previous xref column) plus node parameters deviationThreshold (relative fraction), materialChangeExplanationTriggers (v02), severityOverrides (ValidationTaskSettings); the legacy rlq-v0x-validation-config.json files are read by RLQ inject only. Load when working on the RLQ validation tasks, their structure files or parameters, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
 ---
 
 # RLQ — Risk-Level-Question validation (v01 + v02)
@@ -29,25 +29,56 @@ primitives; there is no `ClqBaselineChecks` call (the profile's `RunBaseline` re
 | | |
 |---|---|
 | **TaskType** | `RiskLevelQuestionValidation_v01` / `RiskLevelQuestionValidation_v02` |
-| **Parameter** | `configurationFullFilename` — path to the RLQ config JSON (absolute paths used as-is; relative paths resolved against `AppContext.BaseDirectory` via `ConfigPathResolver`) |
+| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): RLQ structure files of the task's version (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `deviationThreshold` (required), `materialChangeExplanationTriggers` (v02 only, required there), `severityOverrides` (optional) |
 | **Input** `currentResponse` | Current-year response workbook |
 | **Input** `emptyTemplate` | Empty auditor template workbook |
 | **Input** `previousResponse` | Previous-year response workbook |
 | **Output** `report` | `ValidationReport` JSON (via `ValidationReportSerializer`) |
 
-`Succeeded:false` ONLY for an unreadable/missing file or an invalid/under-specified config (including a
-malformed `SectionRows` range — `LayoutParser.Parse` runs inside `…Profile.Build` and throws
-`FormatException`, caught → `Succeeded:false`). A finding — including a `Fatal` — is data in the report; it
-does NOT fail the task. Ctor injects `IExcelStructureReader` + `ILogger<…>`. On a gate halt the report
-carries `Halted=true`; on a normal run the serializer omits the key (`bool?` null) so the report stays
-byte-identical.
+`Succeeded:false` ONLY for missing/invalid parameters (one `Invalid task parameter(s): …` message; an unknown
+`severityOverrides` id is reported the same way once the catalogue is assembled), missing inputs/files, an
+invalid structure file (`Structure file error (<path>): …`), a schema asset error, or an unexpected
+exception (e.g. a missing sheet). A finding — including a `Fatal` — is data in the report; it does NOT fail
+the task. Ctor injects `IExcelStructureReader` + `IEnumerable<ISchemaVerificationStrategy>` + `ILogger<…>`.
+On a gate halt the report carries `Halted=true`; on a normal run the serializer omits the key (`bool?` null)
+so the report stays byte-identical. A node that still names the old `configurationFullFilename` gets the
+plain missing-parameter error (no special case, like GD).
 
-## Config (`RlqV01Config` / `RlqV02Config`)
+## Structure files and task settings
 
-One config governs all three workbooks (shared format + sheet name). Both configs are strict/fail-loud via
-the generic `ConfigLoader.Load<…>(json, c => c.Validate())` (NOT a per-version loader): blank/invalid column
-letters fail, non-distinct column letters fail, empty `SectionRows` fails, negative `DeviationThreshold`
-fails. Like the CLQ configs there is **no `ParsedSections`** — `SectionRows` parses at RUN via `LayoutParser`.
+**Structure lives in one file per RLQ version and reference year; task settings live on the workflow node**
+(the GD model — see `gd-validation`). `configs/rlq-v01.json` / `configs/rlq-v02.json`
+(`QuestionnaireStructure/RlqStructure`, loaded by `RlqStructureLoader.Load(json, "v0x", ["rlq"])` — an
+`rlq-ed` file is refused by name: RLQ-ED has no validation task) state the sheet, header row, each role's
+letter + row-2 header, and the sections (`headerRow`, `firstDataRow`, `lastDataRow`, `expectedName`). The
+format and its rules are documented in the `identity-check` skill, which shares the files. `ToV01Config` /
+`ToV02Config` map a file plus the settings to the unchanged `RlqV01Config` / `RlqV02Config` (parser,
+profile, patcher and checks are unchanged); `ToWorksheetSchema()` feeds the structure gate.
+
+- **Section names are not checked by validation** (user decision 2026-12-15, VCP: findings unchanged).
+  `expectedName` is used by the identity check only; v02's names are assumed equal to v01's.
+- Task settings: `QuestionnaireValidation/Config/ValidationTaskSettings` (shared with GD) — `deviationThreshold`
+  (invariant decimal, finite, ≥ 0: a **relative fraction**, `0.25` = 25 %: a confidently-matched answer whose
+  value moved by `|cur − prev| / |prev|` ≥ the fraction is flagged; WholeNumber/Decimal answers only;
+  `prev == 0` skipped), `materialChangeExplanationTriggers` (v02; `;`-separated, e.g. `"Yes"`; rejected on
+  v01), `severityOverrides` (`"id=Severity;…"`).
+- **Two files, like GD:** the previous response is gated, parsed and DV-patched with
+  `previousStructureFullFilename` (its own letters, rows, headers and sheet name; same role set, because both
+  load as the task's version); current and template use `currentStructureFullFilename`. Naming one file
+  twice is the single-file behaviour. Both files share SchemaRef rlq/v0x, so the gate runs two
+  `InMemoryWorksheetStructureMediator`s (current + template, then previous: same finding order as one
+  gate). A malformed previous key is reported at the previous file's XrefId column (core
+  `MalformedKeyCheck` with `previousColumn`, via `RlqV0xProfile.Build(config, previousXrefIdColumn)`).
+  Read with the current file instead, a shifted previous layout loses its cross-year checks —
+  `RlqV01PreviousStructurePerturbationTests` pins both.
+- The v02 task's previous year is **v02** (its shipped contract); a v02 task with a v01 previous year would be
+  a new task (cf. GD's `_v02_prev_v01`).
+
+**Legacy, inject-only:** `configs/rlq-v0x-validation-config.json` and `schemas/rlq-v0x.structure.json` are no
+longer read by RLQ validation; RLQ and RLQ-ED inject still read them (see `inject-tasks`) — do not delete or
+edit them. `StructureFileLegacyParityTests` pin that the structure files plus the legacy settings equal the
+legacy configs and schemas string for string, and `RlqV0xProductionConfigAssetTests` still pin the legacy
+configs.
 
 **Column maps (source-pinned — the letters are version-specific):**
 
@@ -67,21 +98,7 @@ fails. Like the CLQ configs there is **no `ParsedSections`** — `SectionRows` p
 | ProvidedBy | **O** | **P** |
 | XrefId | **Q** | **R** |
 
-`DeviationThreshold` is a **relative (fractional) cross-year threshold** — e.g. `0.25` = 25 %: a
-confidently-matched answer whose value moved by `|cur − prev| / |prev|` ≥ the fraction is flagged
-(WholeNumber/Decimal answers only; `prev == 0` skipped). v02 additionally carries
-`MaterialChangeExplanationTriggers` (the MaterialChange values that make column M conditionally required —
-empty `[]` is invalid). `SeverityOverrides` (per finding-id) is validated later, inside the pipeline.
-
-### Production configs
-
-- **`configs/rlq-v01-validation-config.json`** — Sheet `"IT Risk Level Questions"`; columns
-  C/D/E/F/G/H/I/J/K/L + ProvidedBy **O** + XrefId **Q**; `SectionRows
-  ["3:4-21","22:23-42","43:44-58","59:60-71"]`; `DeviationThreshold 0.25`; `SeverityOverrides {}`. Pinned by
-  `RlqV01ProductionConfigAssetTests`.
-- **`configs/rlq-v02-validation-config.json`** — same C–L, **plus** HowExplanation **M**, ProvidedBy **P**,
-  XrefId **R**; `MaterialChangeExplanationTriggers ["Yes"]`; `DeviationThreshold 0.25`; `SeverityOverrides
-  {}`. Pinned by `RlqV02ProductionConfigAssetTests`.
+Production sections (both versions): header rows 3 / 22 / 43 / 59, questions 4–21 / 23–42 / 44–58 / 60–71.
 
 ## The multi-row parser
 
@@ -180,7 +197,9 @@ load-empty-template    (StaticFileSource → rlq_empty_template.xlsx)      ─�
 load-previous-response (StaticFileSource → rlq_previous_response.xlsx)  ──┘
 ```
 
-`validate` writes `rlq-v0x-validation-report.json` from `configs/rlq-v0x-validation-config.json`; `assemble`
+`validate` writes `rlq-v0x-validation-report.json`; both structure-file parameters name
+`configs/rlq-v0x-validation-trial-structure.json` (the production file with the two fixture sections, staged by the
+end-to-end tests — not committed), `deviationThreshold "0.25"`, v02 `materialChangeExplanationTriggers "Yes"`; `assemble`
 receives `validate.report` on input key `findings01` and produces an **`.xlsx`** feedback checklist via the
 shared, version-agnostic `configs/feedback-checklist-assembler-config.json`. Committed workflow files:
 `workflows/rlq-v01-validation-trial.json`, `workflows/rlq-v02-validation-trial.json`.
@@ -189,8 +208,9 @@ shared, version-agnostic `configs/feedback-checklist-assembler-config.json`. Com
 
 Integration trials live under `tests/ItrqTool.Integration.Tests/RlqV01/` and `…/RlqV02/`:
 
-- **`RlqV01BaselineFactory` / `RlqV02BaselineFactory`** build a fully-consistent **zero-findings** trio from
-  the config structure; **`RlqV01WorkbookWriter`** emits the multi-row workbooks (with the answer/material-change
+- **`RlqV01BaselineFactory` / `RlqV02BaselineFactory`** build a fully-consistent **zero-findings** trio;
+  `SyntheticStructureJson` (= `RlqStructureTestJson.WithSyntheticSections`: the production structure file with the
+  fixture sections 5:6-10 and 12:13-13) and `TaskParameters(structurePath, previousStructurePath?)` wire the task; **`RlqV01WorkbookWriter`** emits the multi-row workbooks (with the answer/material-change
   DVs) for perturbation.
 - **v01** proves each finding family as an exact set via per-family `RlqV01*PerturbationTests` (input-presence,
   XrefId-integrity, structure, frozen-constraint, DV-conformance + range-ref/named-range,
@@ -200,8 +220,13 @@ Integration trials live under `tests/ItrqTool.Integration.Tests/RlqV01/` and `�
   `RlqV02DvVocabularyUnresolvablePerturbationTests`, and **`RlqV02InheritedFindingSetReproofTests`** (the 14
   baseline ids carried into v02). `RlqV02ProfileCatalogueTests` (in `ItrqTool.Tasks.Tests`) pins the 14/17
   catalogue counts and the three new descriptors' check+severity.
-- **`RlqV01EndToEndWorkflowTests` / `RlqV02EndToEndWorkflowTests`** run the committed trial workflows through
-  the full engine (all five tasks) and assert the workflow succeeds and the checklist XLSX is produced.
+- **`RlqV01EndToEndWorkflowTests` / `RlqV02EndToEndWorkflowTests`** run the trial workflows through the full
+  engine (all five tasks) and assert the workflow succeeds and the checklist XLSX is produced.
+- **Previous structure:** `RlqV01PreviousStructurePerturbationTests` (previous with "Section Two" one row lower and
+  a changed xrefId header: own file → exactly the H13 deviation; current file for both → one Fatal gate finding).
+- **Task unit tests:** `tests/ItrqTool.Tasks.Tests/RiskLevelQuestionValidationV01/RiskLevelQuestionValidationTaskTests`
+  (both tasks, mocked reader): parameters, files, structure-file version/role/ED rejections, settings, overrides,
+  gate per file, previous with its own geometry, malformed previous key at the previous xref column, cancellation.
 
 ## RLQ inject (v01 → v02) — pointer
 

@@ -30,12 +30,18 @@ namespace ItrqTool.Tasks.RiskLevelQuestionValidationV01;
 /// </summary>
 public static class RlqV01Profile
 {
-    public static ValidationPipelineProfile<RlqV01Question> Build(RlqV01Config config)
+    /// <param name="config">The runtime config of the current response and the empty template.</param>
+    /// <param name="previousXrefIdColumn">
+    /// XrefId column of the previous response when it is read with its own structure file; a malformed
+    /// previous key is reported there. Null = <c>config.XrefIdColumn</c> (inject and single-file callers).
+    /// </param>
+    public static ValidationPipelineProfile<RlqV01Question> Build(RlqV01Config config, string? previousXrefIdColumn = null)
     {
         // Identity-integrity gate check: surfaces blank/duplicate XrefId keys (column Q) as
         // structure.xrefid-empty-or-duplicated (Fatal). Lifted out of Extensions into the gate
         // slot so that any malformed key halts the chain before the input/structure checks run.
-        var gateCheck = new MalformedKeyCheck<RlqV01Question>(config.XrefIdColumn);
+        var gateCheck = new MalformedKeyCheck<RlqV01Question>(
+            config.XrefIdColumn, previousColumn: previousXrefIdColumn ?? config.XrefIdColumn);
 
         return new ValidationPipelineProfile<RlqV01Question>(
             SheetName: config.SheetName,

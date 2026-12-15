@@ -178,4 +178,42 @@ public sealed class MalformedKeyCheckTests
         act1.Should().Throw<ArgumentException>();
         act2.Should().Throw<ArgumentException>();
     }
+
+    // ── previousColumn (RLQ reads the previous response with its own structure file) ──
+
+    private static readonly MalformedKey[] OnePerWorkbook =
+    [
+        new(ValidationWorkbook.CurrentResponse,  5, null,  MalformedKeyReason.Blank),
+        new(ValidationWorkbook.EmptyTemplate,    6, "dup", MalformedKeyReason.Duplicate),
+        new(ValidationWorkbook.PreviousResponse, 7, null,  MalformedKeyReason.Blank),
+    ];
+
+    [Fact]
+    public void PreviousColumn_AddressesOnlyThePreviousResponsesKeys()
+    {
+        var primitive = new MalformedKeyCheck<CheckTestQuestion>("R", previousColumn: "Q");
+
+        var findings = primitive.Run(Result(OnePerWorkbook), Emitter(primitive));
+
+        findings.Select(f => f.CellAddresses).Should().Equal("R5", "R6", "Q7");
+        findings[2].CheckResult.Should().Contain("the previous response");
+    }
+
+    [Fact]
+    public void PreviousColumn_EqualToColumn_IsIdenticalToTheSingleColumnCheck()
+    {
+        var single = Primitive();
+        var twice = new MalformedKeyCheck<CheckTestQuestion>(Column, previousColumn: Column);
+
+        twice.Run(Result(OnePerWorkbook), Emitter(twice))
+            .Should().Equal(single.Run(Result(OnePerWorkbook), Emitter(single)));
+        twice.Descriptors.Should().BeEquivalentTo(single.Descriptors);
+    }
+
+    [Fact]
+    public void PreviousColumnGuard_ThrowsOnWhitespace()
+    {
+        var act = () => new MalformedKeyCheck<CheckTestQuestion>("R", previousColumn: " ");
+        act.Should().Throw<ArgumentException>();
+    }
 }

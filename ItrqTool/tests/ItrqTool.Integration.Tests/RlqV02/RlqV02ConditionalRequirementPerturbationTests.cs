@@ -26,13 +26,13 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
     private static RiskLevelQuestionValidationV02Task BuildTask()
     {
         var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
-        return new(reader, StructureGateTestSupport.Mediator(reader),
+        return new(reader, StructureGateTestSupport.Strategies,
             NullLogger<RiskLevelQuestionValidationV02Task>.Instance);
     }
 
     private static async Task<ValidationReport> RunAsync(
         string currentPath, string templatePath, string previousPath,
-        string configPath, string reportPath, string dir)
+        string structurePath, string reportPath, string dir)
     {
         var result = await BuildTask().ExecuteAsync(
             new TaskExecutionContext(
@@ -47,10 +47,7 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath,
-                },
+                Parameters = RlqV02BaselineFactory.TaskParameters(structurePath),
             },
             CancellationToken.None);
 
@@ -75,13 +72,13 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
             RlqV02BaselineFactory.WriteTemplate(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             // Perturb Q1 (row 6): set L6="Yes" (trigger met), clear M6 (target blank).
             using (var wb = new XLWorkbook(currentPath))
@@ -92,7 +89,7 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             var crFindings = report.Findings
                 .Where(f => f.Check == ValidationCheck.ConditionalRequirement)
@@ -127,13 +124,13 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
             RlqV02BaselineFactory.WriteTemplate(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             // Perturb Q1 (row 6): set L6="Yes" (trigger met); M6 stays non-blank (factory wrote it).
             using (var wb = new XLWorkbook(currentPath))
@@ -143,7 +140,7 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             var crFindings = report.Findings
                 .Where(f => f.Check == ValidationCheck.ConditionalRequirement)
@@ -172,13 +169,13 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
             RlqV02BaselineFactory.WriteTemplate(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             // Perturb Q1 (row 6): L6 stays "No" (trigger not met), clear M6 (target blank).
             using (var wb = new XLWorkbook(currentPath))
@@ -188,7 +185,7 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             var crFindings = report.Findings
                 .Where(f => f.Check == ValidationCheck.ConditionalRequirement)
@@ -222,13 +219,13 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
             RlqV02BaselineFactory.WriteTemplate(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
             // Perturb Q3 (anchor row 8): set L8="Yes" (trigger met), clear M8 (once-per-question
             // merged cell — its anchor value drives the parsed MaterialChange/HowExplanation fields).
@@ -240,7 +237,7 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
                 wb.Save();
             }
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             var crFindings = report.Findings
                 .Where(f => f.Check == ValidationCheck.ConditionalRequirement)
@@ -287,15 +284,15 @@ public sealed class RlqV02ConditionalRequirementPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV02BaselineFactory.WriteCurrent(currentPath);
             RlqV02BaselineFactory.WriteTemplate(templatePath);
             RlqV02BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV02BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV02BaselineFactory.SyntheticStructureJson);
 
-            var report = await RunAsync(currentPath, templatePath, previousPath, configPath, reportPath, dir);
+            var report = await RunAsync(currentPath, templatePath, previousPath, structurePath, reportPath, dir);
 
             var crFindings = report.Findings
                 .Where(f => f.Check == ValidationCheck.ConditionalRequirement)

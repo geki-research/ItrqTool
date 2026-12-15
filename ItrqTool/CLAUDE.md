@@ -293,8 +293,8 @@ Diff tasks come in two families:
 compare this year's EMPTY template with last year's, id first, and report ids that may no longer mean the same
 question (wording changed, conflict / swapped ids, new id with known wording, unusable ids; GD also answer ids).
 HTML report only; separate from validation, diff and inject. CLQ/RLQ use the first CLQ/RLQ structure files
-(`configs/clq-v0x.json`, `rlq-v0x.json`, `rlq-ed-v0x.json`; the existing CLQ/RLQ tasks still read their legacy
-pairs). See the `identity-check` skill.
+(`configs/clq-v0x.json`, `rlq-v0x.json`, `rlq-ed-v0x.json`; RLQ validation reads `rlq-v0x.json` as well, the other
+CLQ/RLQ tasks still read their legacy pairs). See the `identity-check` skill.
 
 ### Validation tasks
 
@@ -331,7 +331,7 @@ version's skill:
 
 Every questionnaire validation and inject task first proves each input worksheet IS the expected
 version: `StructureGate.VerifyAll` → `IWorksheetStructureMediator` compares header cells against the
-shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD and RLE validation and the identity checks use the headers of their structure files (`configs/gd-vNN.json`, `configs/rle-v01.json`, `configs/clq-vNN.json`, …) instead. Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
+shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD, RLQ and RLE validation and the identity checks use the headers of their structure files (`configs/gd-vNN.json`, `configs/rlq-vNN.json`, `configs/rle-v01.json`, `configs/clq-vNN.json`, …) instead. Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
 `structure.unexpected-worksheet-structure` finding per workbook (validation: prepended to the report,
 task still succeeds; inject: emitted as Errors, task fails, nothing written; identity check: listed in the report, comparison continues); **AssetError** (schema
 missing/unparseable/unsupported `schemaFormatVersion`) → `Succeeded:false`. A new shipped version

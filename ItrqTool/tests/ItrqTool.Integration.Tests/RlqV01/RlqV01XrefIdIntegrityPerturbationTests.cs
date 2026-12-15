@@ -53,13 +53,13 @@ public sealed class RlqV01XrefIdIntegrityPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrent(currentPath);
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             // Reopen the current workbook and apply all perturbations.
             using (var wb = new XLWorkbook(currentPath))
@@ -86,7 +86,7 @@ public sealed class RlqV01XrefIdIntegrityPerturbationTests
 
             var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
             var task = new RiskLevelQuestionValidationV01Task(
-                reader, StructureGateTestSupport.Mediator(reader),
+                reader, StructureGateTestSupport.Strategies,
                 NullLogger<RiskLevelQuestionValidationV01Task>.Instance);
 
             var ctx = new TaskExecutionContext(
@@ -101,10 +101,7 @@ public sealed class RlqV01XrefIdIntegrityPerturbationTests
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath,
-                },
+                Parameters = RlqV01BaselineFactory.TaskParameters(structurePath),
             };
 
             var result = await task.ExecuteAsync(ctx, CancellationToken.None);
@@ -172,13 +169,13 @@ public sealed class RlqV01XrefIdIntegrityPerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrent(currentPath);
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -190,7 +187,7 @@ public sealed class RlqV01XrefIdIntegrityPerturbationTests
 
             var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
             var task = new RiskLevelQuestionValidationV01Task(
-                reader, StructureGateTestSupport.Mediator(reader),
+                reader, StructureGateTestSupport.Strategies,
                 NullLogger<RiskLevelQuestionValidationV01Task>.Instance);
 
             var ctx = new TaskExecutionContext(
@@ -205,10 +202,7 @@ public sealed class RlqV01XrefIdIntegrityPerturbationTests
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath,
-                },
+                Parameters = RlqV01BaselineFactory.TaskParameters(structurePath),
             };
 
             var result = await task.ExecuteAsync(ctx, CancellationToken.None);

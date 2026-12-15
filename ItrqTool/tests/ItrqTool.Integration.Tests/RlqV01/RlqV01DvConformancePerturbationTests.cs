@@ -28,13 +28,13 @@ public sealed class RlqV01DvConformancePerturbationTests
     private static RiskLevelQuestionValidationV01Task BuildTask()
     {
         var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
-        return new(reader, StructureGateTestSupport.Mediator(reader),
+        return new(reader, StructureGateTestSupport.Strategies,
             NullLogger<RiskLevelQuestionValidationV01Task>.Instance);
     }
 
     private static TaskExecutionContext BuildContext(
         string currentPath, string templatePath, string previousPath,
-        string configPath, string reportPath, string dir) =>
+        string structurePath, string reportPath, string dir) =>
         new(
             TaskId: "validate",
             InputPaths: new Dictionary<string, string>
@@ -47,10 +47,7 @@ public sealed class RlqV01DvConformancePerturbationTests
             Logger: NullLogger.Instance,
             WorkingDirectory: dir)
         {
-            Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["configurationFullFilename"] = configPath,
-            },
+            Parameters = RlqV01BaselineFactory.TaskParameters(structurePath),
         };
 
     [Fact]
@@ -68,13 +65,13 @@ public sealed class RlqV01DvConformancePerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrent(currentPath);
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -83,7 +80,7 @@ public sealed class RlqV01DvConformancePerturbationTests
             }
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(
@@ -131,13 +128,13 @@ public sealed class RlqV01DvConformancePerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrent(currentPath);
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             using (var wb = new XLWorkbook(currentPath))
             {
@@ -146,7 +143,7 @@ public sealed class RlqV01DvConformancePerturbationTests
             }
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(
@@ -192,16 +189,16 @@ public sealed class RlqV01DvConformancePerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrent(currentPath);
             RlqV01BaselineFactory.WriteTemplate(templatePath);
             RlqV01BaselineFactory.WritePrevious(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(
@@ -258,13 +255,13 @@ public sealed class RlqV01DvConformancePerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrentDecimal(currentPath);
             RlqV01BaselineFactory.WriteTemplateDecimal(templatePath);
             RlqV01BaselineFactory.WritePreviousDecimal(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             // Non-vacuity pre-asserts: the cell is genuinely numeric AND its text renders comma-form.
             var h6 = ReadCell(currentPath, RlqV01BaselineFactory.DecX1Row, "H");
@@ -275,7 +272,7 @@ public sealed class RlqV01DvConformancePerturbationTests
             h6.DataValidationType.Should().Be("Decimal", "the answer DV is the Decimal variant");
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(
@@ -314,20 +311,20 @@ public sealed class RlqV01DvConformancePerturbationTests
             var currentPath  = Path.Combine(dir, "current.xlsx");
             var templatePath = Path.Combine(dir, "template.xlsx");
             var previousPath = Path.Combine(dir, "previous.xlsx");
-            var configPath   = Path.Combine(dir, "config.json");
+            var structurePath = Path.Combine(dir, "structure.json");
             var reportPath   = Path.Combine(dir, "report.json");
 
             RlqV01BaselineFactory.WriteCurrentDecimal(currentPath);
             RlqV01BaselineFactory.WriteTemplateDecimal(templatePath);
             RlqV01BaselineFactory.WritePreviousDecimal(previousPath);
-            await File.WriteAllTextAsync(configPath, RlqV01BaselineFactory.SyntheticConfigJson);
+            await File.WriteAllTextAsync(structurePath, RlqV01BaselineFactory.SyntheticStructureJson);
 
             var h7 = ReadCell(currentPath, RlqV01BaselineFactory.DecX2Row, "H");
             h7.TextValue.Should().Contain(",", "the out-of-range cell must also render comma-form");
             h7.NativeValue.Should().BeOfType<double>().Which.Should().Be(150.5);
 
             var result = await BuildTask().ExecuteAsync(
-                BuildContext(currentPath, templatePath, previousPath, configPath, reportPath, dir),
+                BuildContext(currentPath, templatePath, previousPath, structurePath, reportPath, dir),
                 CancellationToken.None);
 
             result.Succeeded.Should().BeTrue(

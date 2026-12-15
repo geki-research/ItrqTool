@@ -51,30 +51,15 @@ public static class RlqV01BaselineFactory
     private static readonly string[] MergedCols = ["C", "D", "E", "F", "G", "H", "L", "O"];
 
     /// <summary>
-    /// The synthetic config JSON string. Write this to the configs directory at test runtime.
-    /// Property names match <c>RlqV01Config</c> init properties (ConfigLoader is case-insensitive).
-    /// SectionRows match <c>RlqV01WorkbookWriter.Config().SectionRows</c> exactly.
+    /// The synthetic structure file (<c>configs/rlq-v01.json</c> with the fixture's two sections,
+    /// header rows 5 and 12). Write it to the test directory and name it in both structure-file
+    /// parameters (<see cref="RlqV01.RlqStructureTestJson.TaskParameters"/>).
     /// </summary>
-    public const string SyntheticConfigJson = """
-        {
-          "QuestionNumberColumn": "C",
-          "TextColumn": "D",
-          "GuidanceColumn": "E",
-          "RequestedTypeColumn": "F",
-          "PreviousAnswerColumn": "G",
-          "AnswerColumn": "H",
-          "RequestedExplanationColumn": "I",
-          "PreviousExplanationColumn": "J",
-          "CurrentExplanationColumn": "K",
-          "MaterialChangeColumn": "L",
-          "ProvidedByColumn": "O",
-          "XrefIdColumn": "Q",
-          "SheetName": "IT Risk Level Questions",
-          "SectionRows": ["5:6-10", "12:13-13"],
-          "DeviationThreshold": 0.25,
-          "SeverityOverrides": {}
-        }
-        """;
+    public static string SyntheticStructureJson => RlqV01.RlqStructureTestJson.WithSyntheticSections("v01");
+
+    /// <summary>The task parameters naming <paramref name="structurePath"/> for both years.</summary>
+    public static Dictionary<string, string> TaskParameters(string structurePath, string? previousStructurePath = null) =>
+        RlqV01.RlqStructureTestJson.TaskParameters("v01", structurePath, previousStructurePath);
 
     /// <summary>Writes the current-response workbook (all answer/explanation fields filled).</summary>
     public static void WriteCurrent(string outputPath, bool stampHeader = true)

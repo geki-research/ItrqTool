@@ -1,11 +1,11 @@
 using FluentAssertions;
 using ItrqTool.Domain.Validation;
-using ItrqTool.Tasks.GeneralData;
+using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using Xunit;
 
-namespace ItrqTool.Tasks.Tests.GeneralData;
+namespace ItrqTool.Tasks.Tests.QuestionnaireValidation;
 
-public sealed class GdValidationParametersTests
+public sealed class ValidationTaskSettingsTests
 {
     private static Dictionary<string, string> Params(params (string Key, string Value)[] entries)
     {
@@ -15,12 +15,12 @@ public sealed class GdValidationParametersTests
     }
 
     private static IReadOnlyList<string> Errors(Dictionary<string, string> p, bool withTriggers) =>
-        GdValidationParameters.TryParse(p, withTriggers, out _);
+        ValidationTaskSettings.TryParse(p, withTriggers, out _);
 
     [Fact]
     public void V02Settings_AreParsed()
     {
-        var errors = GdValidationParameters.TryParse(Params(
+        var errors = ValidationTaskSettings.TryParse(Params(
                 ("deviationThreshold", " 0.25 "),
                 ("materialChangeExplanationTriggers", "Yes; Partly"),
                 ("severityOverrides", "cross-year.answer-deviation=information; input-cell.answer.missing=Warning")),
@@ -39,7 +39,7 @@ public sealed class GdValidationParametersTests
     [Fact]
     public void V01Settings_WithoutOverrides_AreParsed()
     {
-        var errors = GdValidationParameters.TryParse(Params(("deviationThreshold", "0")), withTriggers: false, out var result);
+        var errors = ValidationTaskSettings.TryParse(Params(("deviationThreshold", "0")), withTriggers: false, out var result);
 
         errors.Should().BeEmpty();
         result!.DeviationThreshold.Should().Be(0);
@@ -92,7 +92,7 @@ public sealed class GdValidationParametersTests
     [Fact]
     public void EveryProblem_IsReported_AndNoResultIsReturned()
     {
-        var errors = GdValidationParameters.TryParse(
+        var errors = ValidationTaskSettings.TryParse(
             Params(("severityOverrides", "x")), withTriggers: true, out var result);
 
         result.Should().BeNull();

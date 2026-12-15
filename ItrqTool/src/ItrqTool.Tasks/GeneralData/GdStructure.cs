@@ -12,7 +12,7 @@ namespace ItrqTool.Tasks.GeneralData;
 // fact exactly once: the sheet name, the header row, each role's column letter together with the
 // header text expected above it, and the declared sections. It holds STRUCTURE ONLY — task settings
 // (deviation threshold, M triggers, severity overrides) are node parameters of the workflow task
-// (see GdValidationParameters).
+// (see ValidationTaskSettings).
 //
 // It replaces, for GD validation, the pair schemas/gd-v0x.structure.json (headers, read by the
 // worksheet-structure gate) + configs/gd-v0x-validation-config.json (letters + sections + settings,

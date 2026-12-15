@@ -32,7 +32,7 @@ namespace ItrqTool.Tasks;
 /// <see cref="GdStructure"/>); both are absolute, or relative to the application directory
 /// (AppContext.BaseDirectory). Task settings: <c>deviationThreshold</c> and
 /// <c>materialChangeExplanationTriggers</c> (required) and <c>severityOverrides</c> (optional) — see
-/// <see cref="GdValidationParameters"/>. Optional <c>allowedEmptyAnswersFullFilename</c>: a
+/// <see cref="ValidationTaskSettings"/>. Optional <c>allowedEmptyAnswersFullFilename</c>: a
 /// <see cref="GdAllowedEmptyAnswers"/> file mirroring the CURRENT structure file's questionnaire/version
 /// (it affects current-response checks only), listing answers whose H and L cells may be blank (while H
 /// is blank, its requested explanations in K are not required either); every
@@ -82,7 +82,7 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
             var currentStructurePath  = ConfigPathResolver.Resolve(currentStructureRaw);
             var previousStructurePath = ConfigPathResolver.Resolve(previousStructureRaw);
 
-            var parameterErrors = GdValidationParameters.TryParse(ctx.Parameters, withTriggers: true, out var settings);
+            var parameterErrors = ValidationTaskSettings.TryParse(ctx.Parameters, withTriggers: true, out var settings);
             if (parameterErrors.Count > 0)
             {
                 messages.Add(new(MessageSeverity.Error,
