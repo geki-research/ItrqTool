@@ -262,6 +262,7 @@ the file. Index of type family → location:
 | CLQ/RLQ reporting: `HtmlDiffReportData`, `HtmlDiffQuestion`, `HtmlDiffChangedQuestion`, `HtmlDiffUnchangedQuestion`, `IHtmlReportWriter` | `Reporting/HtmlDiffReportData.cs`, `Reporting/IHtmlReportWriter.cs` |
 | General Data reporting: `HtmlDiffGeneralDataReportData` + `HtmlDiffGeneralData*` members, `IHtmlGeneralDataDiffReportWriter` | `Reporting/HtmlDiffGeneralDataReportData.cs`, `Reporting/IHtmlGeneralDataDiffReportWriter.cs` |
 | Cell-range reporting: `HtmlDiffCellRangeReportData`, `HtmlDiffCellRangeChangedCell`, `HtmlDiffCellRangeUnchangedCell`, `IHtmlCellRangeDiffReportWriter` | `Reporting/HtmlDiffCellRangeReportData.cs`, `Reporting/IHtmlCellRangeDiffReportWriter.cs` |
+| Identity check reporting: `HtmlIdentityCheckReportData` + `HtmlIdentity*` members, `IHtmlIdentityCheckReportWriter` | `Reporting/HtmlIdentityCheckReportData.cs`, `Reporting/IHtmlIdentityCheckReportWriter.cs` |
 
 Non-obvious semantics live where they apply: workflow identity/group derivation under "Workflow
 definition format" below; DV/CF capture, display and comparison (no muting — the old List-CF mute is
@@ -285,6 +286,15 @@ Diff tasks come in two families:
   at the same address over configured ranges — no matching, no sections — and is reusable across
   structurally simple sheets. It has **no config file**: all settings (files, sheets, A1 `ranges`,
   `compareScope`) are inline node parameters — see the `cell-range-diff` skill.
+
+### Identity check tasks
+
+`ControlLevelQuestionIdentityCheck`, `RiskLevelQuestionIdentityCheck` (incl. RLQ-ED), `GeneralDataIdentityCheck`
+compare this year's EMPTY template with last year's, id first, and report ids that may no longer mean the same
+question (wording changed, conflict / swapped ids, new id with known wording, unusable ids; GD also answer ids).
+HTML report only; separate from validation, diff and inject. CLQ/RLQ use the first CLQ/RLQ structure files
+(`configs/clq-v0x.json`, `rlq-v0x.json`, `rlq-ed-v0x.json`; the existing CLQ/RLQ tasks still read their legacy
+pairs). See the `identity-check` skill.
 
 ### Validation tasks
 
@@ -321,9 +331,9 @@ version's skill:
 
 Every questionnaire validation and inject task first proves each input worksheet IS the expected
 version: `StructureGate.VerifyAll` → `IWorksheetStructureMediator` compares header cells against the
-shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD and RLE validation use the headers of their structure files (`configs/gd-vNN.json`, `configs/rle-v01.json`) instead. Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
+shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD and RLE validation and the identity checks use the headers of their structure files (`configs/gd-vNN.json`, `configs/rle-v01.json`, `configs/clq-vNN.json`, …) instead. Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
 `structure.unexpected-worksheet-structure` finding per workbook (validation: prepended to the report,
-task still succeeds; inject: emitted as Errors, task fails, nothing written); **AssetError** (schema
+task still succeeds; inject: emitted as Errors, task fails, nothing written; identity check: listed in the report, comparison continues); **AssetError** (schema
 missing/unparseable/unsupported `schemaFormatVersion`) → `Succeeded:false`. A new shipped version
 needs its own schema file. `CellRangeInject` and the diff tasks have no gate.
 
@@ -552,8 +562,8 @@ Per-sheet diff-task test specifics are documented in the relevant sheet skill
 (`.claude/skills/{clq-diff,rlq-diff,gd-diff}/`).
 
 **Current test counts (baseline — the always-on verification anchor):**
-Architecture 14, Domain 13, Application 57, Tasks 1706, Infrastructure 178, Integration 323
-— **2291 total**.
+Architecture 14, Domain 13, Application 57, Tasks 1775, Infrastructure 182, Integration 333
+— **2374 total**.
 
 ### Integration tests (`ItrqTool.Integration.Tests`)
 The workflow-level tests build the real object graph via `CompositionRoot.AddItrqToolServices`.
@@ -639,7 +649,7 @@ This codebase uses Claude Code's layered documentation model:
   force-load it. Sheet-specific specs and infrequent task guides (publishing) live
   here. Current skills: `diff-task-conventions`, `clq-diff`, `rlq-diff`, `gd-diff`,
   `cell-range-diff`, `clq-validation`, `clq-validation-v02`, `rlq-validation`, `gd-validation`,
-  `rle-validation`, `inject-tasks`, `auditor-change-runbook`, `presentation-conventions`, `json-editor`,
+  `rle-validation`, `inject-tasks`, `identity-check`, `auditor-change-runbook`, `presentation-conventions`, `json-editor`,
   `deployment`.
 
 **Hard constraints never move to a skill.** Every non-negotiable rule, the
