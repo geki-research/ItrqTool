@@ -115,22 +115,40 @@ public sealed class GdAnswerTextDivergedCellTests
         findings.Should().ContainSingle().Which.CellAddresses.Should().Be("Q10");
     }
 
-    // ── message: expected (previous) and actual (current) text, whitespace visible ──
+    // ── message: what happened, then expected and actual text, whitespace visible ──
 
     [Fact]
-    public void Message_EndsWithExpectedAndActualTextLines_WhitespaceAsGlyphs()
+    public void Message_TextChangedInTheResponse_ComparesWithTheTemplate_WhitespaceAsGlyphs()
     {
         var cur  = Question([Answer(20)], row: 10, xrefId: "Q1") with { QuestionText = "IT employees\u00A0at 31 December" };
-        var prev = Question([Answer(22)], row: 22, xrefId: "Q1") with { QuestionText = "IT staff (FTE)\r\nInclude\tcontractors " };
+        var tmpl = Question([Answer(20)], row: 10, xrefId: "Q1") with { QuestionText = "IT staff (FTE)\r\nInclude\tcontractors " };
+        var prev = Question([Answer(22)], row: 22, xrefId: "Q1") with { QuestionText = "Last year's wording" };
+        var aq   = AqDiverged(cur, xrefCounterpart: prev) with { TemplateMatch = tmpl, TextMismatched = true };
+        var check = Check();
+
+        var f = check.Run(Result(aq), Emitter(check)).Should().ContainSingle().Subject;
+
+        f.CheckResult.Should().Be(
+            "Question text of 'Q1' was changed in the response: it differs from the empty template and from the " +
+            "previous year. The answer was not compared with the previous year's.\n" +
+            "Expected (template): IT·staff·(FTE)¬Include→contractors·\n" +
+            "Actual (response): IT·employees°at·31·December");
+    }
+
+    [Fact]
+    public void Message_QuestionNotInTheTemplate_ComparesWithThePreviousYear()
+    {
+        var cur  = Question([Answer(20)], row: 10, xrefId: "Q1") with { QuestionText = "New wording" };
+        var prev = Question([Answer(22)], row: 22, xrefId: "Q1") with { QuestionText = "Old wording" };
         var check = Check();
 
         var f = check.Run(Result(AqDiverged(cur, xrefCounterpart: prev)), Emitter(check)).Should().ContainSingle().Subject;
 
         f.CheckResult.Should().Be(
-            "Identity key 'Q1' is shared with previous row 22 ('Q1') but the question text has diverged beyond " +
-            "the match threshold. Verify whether this is a heavy rewrite or a reused key.\n" +
-            "Expected (previous): IT·staff·(FTE)¬Include→contractors·\n" +
-            "Actual (current): IT·employees°at·31·December");
+            "Question 'Q1' is not in the empty template, and its text differs from the previous year's. " +
+            "The answer was not compared with the previous year's.\n" +
+            "Expected (previous): Old·wording\n" +
+            "Actual (response): New·wording");
     }
 
     [Fact]
@@ -141,6 +159,6 @@ public sealed class GdAnswerTextDivergedCellTests
 
         var f = check.Run(Result(AqDiverged(cur)), Emitter(check)).Should().ContainSingle().Subject;
 
-        f.CheckResult.Should().EndWith("\nExpected (previous): (not available)\nActual (current): (empty)");
+        f.CheckResult.Should().EndWith("\nExpected (previous): (not available)\nActual (response): (empty)");
     }
 }

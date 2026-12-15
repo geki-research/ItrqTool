@@ -176,9 +176,10 @@ public sealed class GdV01CrossYearPerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.Structure, FindingEvaluation.Warning,
-                    "Q11", "question text has diverged"));
-            result.Findings.Single().CheckResult.Should().EndWith(
-                "a reused key.\nExpected (previous): Q2·text\nActual (current): Completely·rewritten·question·content");
+                    "Q11",
+                    "Question text of 'Q2' was changed in the response: it differs from the empty template and " +
+                    "from the previous year. The answer was not compared with the previous year's.\n" +
+                    "Expected (template): Q2·text\nActual (response): Completely·rewritten·question·content"));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }

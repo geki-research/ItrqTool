@@ -171,8 +171,9 @@ v01 only: `cross-year.same-xrefid-text-diverged` (Warning, Structure, xref colum
 wording differs from last year's AND from the empty template's (or the question is not in the template); no deviation
 for that question. A question the auditor reworded (response text = template text) is `Agree`: no finding, deviation
 runs (standard rule of all response validators; `GdV01Aligner`, core twin in `AlignmentEngine`).
-Its message ends with two lines, `Expected (previous): …` and `Actual (current): …`, whitespace shown as Calibri
-glyphs (`Shared/WhitespaceGlyphs`): space `·`, tab `→`, line break `¬` (CRLF once), no-break space `°`,
+Its message says what happened and that the answer was not compared, then shows two lines: text changed in the
+response → `Expected (template): …`; question not in the template → `Expected (previous): …`; each followed by
+`Actual (response): …`. (CLQ's finding of the same id keeps its own text.) Whitespace is shown as Calibri glyphs (`Shared/WhitespaceGlyphs`): space `·`, tab `→`, line break `¬` (CRLF once), no-break space `°`,
 other whitespace `¤`.
 
 v02 only (mirrors RLQ-v02 Rules 1/2):

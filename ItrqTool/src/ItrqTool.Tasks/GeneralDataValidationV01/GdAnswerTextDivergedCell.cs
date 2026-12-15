@@ -8,15 +8,17 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 
 // ── GdAnswerTextDivergedCell — cross-year text-diverged signal at QID grain ──
 //
-// Surfaces the SameXrefIdTextDiverged cross-year outcome: the identity key matches a previous-year
-// question but the question text has diverged beyond the match threshold — possibly a heavy
-// rewrite or a reused key that should have been retired. Fires once per question (not per answer).
+// Surfaces the SameXrefIdTextDiverged cross-year outcome of GdV01Aligner: the identity key matches a
+// previous-year question, but the response's question text differs from last year's and is not the
+// empty template's either — so last year's answer is not compared. Either the response changed the
+// text, or the question is not in the template at all. (A question the auditor reworded is Agree.)
+// Fires once per question (not per answer).
 //
 // Finding id + Check reused from ClqBaselineFindings (lesson 107):
 //   cross-year.same-xrefid-text-diverged — ValidationCheck.Structure, Warning default.
 //
-// Message: the explanation, then one line each for the previous (expected) and current (actual)
-// question text, whitespace shown as glyphs (WhitespaceGlyphs).
+// Message: what happened, then one line each for the expected text (the template's; last year's when
+// the question is not in the template) and the response's, whitespace shown as glyphs (WhitespaceGlyphs).
 //
 // Emit at {column}{aq.Current.RowNumber} (the XrefId column at the question's anchor row).
 // providedBySelector: typically q => q.Answers.FirstOrDefault()?.ProvidedBy (wired in C2b).
@@ -40,7 +42,7 @@ public sealed class GdAnswerTextDivergedCell : IExtensionCheck<GdV01Question>
         _descriptors = new[]
         {
             new FindingDescriptor(_divergedId, divergedDefault, ValidationCheck.Structure,
-                "The question shares an identity key with a previous-year question but its text has diverged beyond the match threshold — possibly a heavy rewrite or a reused key that should have been retired."),
+                "The question shares an identity key with a previous-year question, but its text in the response differs from both the previous year's and the empty template's (or the question is not in the template); the answer is not compared with the previous year's."),
         };
     }
 
@@ -57,23 +59,29 @@ public sealed class GdAnswerTextDivergedCell : IExtensionCheck<GdV01Question>
             if (aq.CrossYear != CrossYearOutcome.SameXrefIdTextDiverged)
                 continue;
 
-            var cur  = aq.Current;
-            int row  = cur.RowNumber;
-            var prev = aq.XrefIdCounterpart;   // the previous question sharing this XrefId
-            var prevDesc = prev is not null
-                ? $"row {prev.RowNumber} ('{prev.XrefId}')"
-                : "a previous question";
+            var cur = aq.Current;
+            int row = cur.RowNumber;
 
             findings.Add(emitter.Emit(_divergedId,
                 $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
                 requestedData: null, providedBy: _providedBy(cur),
-                $"Identity key '{cur.XrefId}' is shared with previous {prevDesc} but the " +
-                "question text has diverged beyond the match threshold. Verify whether this is a heavy rewrite " +
-                "or a reused key." +
-                $"\nExpected (previous): {(prev is null ? "(not available)" : Visible(prev.QuestionText))}" +
-                $"\nActual (current): {Visible(cur.QuestionText)}"));
+                Message(cur, aq.TemplateMatch, aq.XrefIdCounterpart)));
         }
         return findings;
+    }
+
+    private static string Message(GdV01Question cur, GdV01Question? template, GdV01Question? previous)
+    {
+        var (what, expected) = template is not null
+            ? ($"Question text of '{cur.XrefId}' was changed in the response: it differs from the empty template " +
+               "and from the previous year.",
+               $"Expected (template): {Visible(template.QuestionText)}")
+            : ($"Question '{cur.XrefId}' is not in the empty template, and its text differs from the previous year's.",
+               $"Expected (previous): {(previous is null ? "(not available)" : Visible(previous.QuestionText))}");
+
+        return $"{what} The answer was not compared with the previous year's." +
+               $"\n{expected}" +
+               $"\nActual (response): {Visible(cur.QuestionText)}";
     }
 
     // Whitespace made visible (WhitespaceGlyphs) so the two texts can be compared character by character.
