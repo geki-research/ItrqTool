@@ -1,0 +1,109 @@
+---
+paths:
+  - "workflows/**"
+  - "src/ItrqTool.Application/**"
+  - "src/ItrqTool.Infrastructure/JsonWorkflowLoader.cs"
+  - "src/ItrqTool.Domain/Workflow*.cs"
+  - "src/ItrqTool.Domain/TaskNode.cs"
+  - "src/ItrqTool.Tasks/Tasks/*File*Task.cs"
+  - "tests/ItrqTool.Application.Tests/**"
+---
+
+# Workflow files and their execution: the workflow JSON format, output-name placeholders and WorkflowSession.
+
+Moved from CLAUDE.md; loads when Claude reads or edits a matching file. The hard constraints in CLAUDE.md (non-negotiable rules, input posture, VCP) apply here too.
+
+## Workflow definition format (JSON)
+
+Files live in `/workflows/*.json`. The loader reads all files in that directory at startup.
+
+```json
+{
+  "hierarchicalPath": "ITRQ RefYear 2025:Stage 0",
+  "name": "RLQ v02 Validation",
+  "tasks": [
+    { "id": "load-current", "type": "StaticFileSource", "inputs": {},
+      "outputs": { "output": "current.xlsx" },
+      "parameters": { "sourcePath": "trial-workbooks/rlq-v02/current.xlsx" } },
+    { "id": "validate", "type": "RiskLevelQuestionValidation_v02",
+      "inputs": { "currentResponse": "load-current.output", "…": "…" },
+      "outputs": { "report": "rlq-v02-validation-report.json" },
+      "parameters": { "currentStructureFullFilename": "configs/rlq-v02.json",
+        "previousStructureFullFilename": "configs/rlq-v02.json",
+        "deviationThreshold": "0.25", "materialChangeExplanationTriggers": "Yes" } }
+  ]
+}
+```
+
+`inputs`/`outputs` are required (may be `{}`); `parameters` is optional, string-valued, and
+case-insensitively keyed. Output values are file names placed in the working directory. Relative
+structure-file and config paths, `StaticFileSource.sourcePath` and
+`SelectFileFromFolderSource.sourceFolder` resolve against `AppContext.BaseDirectory`; diff-task workbook paths
+are used verbatim.
+
+**Output-name placeholders** (`OutputNamePlaceholders`, checked by `WorkflowGraph` at load time):
+`[[runTimestamp]]` and `[[taskId.outputKey:fileNameInclExt|fileNameExclExt]]` (an ancestor's output) are filled
+in by the session; `[[fileNameInclExt]]`/`[[fileNameExclExt]]` by a task that picks its own file. File tasks,
+placeholders and the sink's `destinationFileName` placeholders: `file-tasks` skill.
+
+**Input reference syntax:** `"taskId.outputKey"` — the loader splits on the first `.`.
+A task with no inputs declares `"inputs": {}`.
+Circular references and missing upstream keys are detected at load time (`WorkflowGraph` throws
+`WorkflowDefinitionException`); `JsonWorkflowLoader` records the file as a `WorkflowLoadFailure`.
+
+**Workflow identity (`hierarchicalPath` + `name`, both required):**
+The legacy top-level `"id"` field is rejected with a rename message. `hierarchicalPath` may contain
+`:` separators (e.g. `"ITRQ RefYear 2025:Stage 0"`); every path segment and the `name` must be a
+filesystem-legal Windows folder name (no `<>:"/\|?*` or control chars, no trailing `.`/space, no
+reserved device name). Identity = (`hierarchicalPath`, `name`): `IdentitySegments` = path segments +
+`name`, `IdentityKey` joins them with `/`; a duplicate identity is a load failure, as is a resolved
+working-directory path over 199 chars (259 minus a 60-char budget for output file names).
+
+**Grouping:** an explicit `"group"` field wins; otherwise a `hierarchicalPath` containing `:` becomes the group
+hierarchy in the list, and one without `:` appears under "Ungrouped". The leaf label is `name`. Exact rules:
+`presentation-conventions` skill.
+
+## Execution model — WorkflowSession
+
+`WorkflowSession` lives in `ItrqTool.Application`. It manages all state for a single
+workflow run. The user advances manually — there is no automatic execution loop.
+
+```
+WorkflowSessionStatus values:
+  ReadyToRun      → a task is queued; the Run button is enabled
+  Running         → current task is executing; the Run button is disabled
+  AwaitingReview  → last task completed; user is reading results before advancing
+  Completed       → all tasks finished successfully
+  Failed          → a task returned Succeeded = false; no further advancement possible
+```
+
+**Execution sequence (per task):**
+1. Resolve `InputPaths` from the completed tasks' recorded `OutputPaths`.
+2. Resolve `OutputPaths` into the workflow's working directory (`<workflowDataRoot>/<IdentitySegments…>`),
+   filling in session output-name placeholders (`file-tasks` skill).
+3. Call `task.ExecuteAsync(context, ct)`.
+4. If `result.Succeeded` is false → set status to `Failed`, stop.
+5. Record the result; a reported `ProducedOutputPaths` entry replaces that output's recorded path for downstream
+   inputs (declared key and a file directly in the working directory, else `Failed` with an Error). Advance
+   `CurrentIndex`. Set status to `AwaitingReview` or `Completed`.
+
+Each workflow has a dedicated, persistent working directory at
+`<workflowDataRoot>/<path segment>/…/<name>` (one folder per `IdentitySegments` entry). `workflowDataRoot` comes from
+appsettings.json `ItrqTool:WorkflowDataRoot` (env vars expanded; default `%USERPROFILE%\Documents\ItrqTool`).
+`WorkflowSessionFactory.Create` computes the directory; `WorkflowSession`
+exposes it via the `WorkingDirectory` property. The directory is
+NOT created in the factory.
+
+Files persist between tasks within a session. The first task execution of a fresh session wipes the
+directory's contents first (stale files never bleed into a new run); later executions do NOT wipe. The
+app never cleans working directories on close or startup — users collect deliverables when they choose.
+
+If the wipe fails (e.g. a file locked by Excel), the session sets `Status = Failed` and returns one
+`Error` message; the "first execution" flag flips only on a successful wipe, so the user can close
+Excel and re-run.
+
+### Adding a new workflow
+1. Create `{name}.json` in `/workflows/`.
+2. All referenced `"type"` values must match existing task `TaskType` strings.
+3. Verify the JSON loads without error by running the application.
+4. No code changes required.

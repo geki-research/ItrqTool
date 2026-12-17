@@ -1,0 +1,73 @@
+---
+paths:
+  - "src/ItrqTool.Tasks/*Validation*/**"
+  - "src/ItrqTool.Tasks/Tasks/*Validation*.cs"
+  - "tests/**/*Validation*/**"
+  - "tests/ItrqTool.Integration.Tests/ClqV0*/**"
+  - "tests/ItrqTool.Integration.Tests/RlqV0*/**"
+  - "tests/ItrqTool.Integration.Tests/GdV0*/**"
+  - "tests/ItrqTool.Integration.Tests/RleV0*/**"
+  - "configs/**"
+---
+
+# Validation tasks: the stacks on the QuestionnaireValidation core, the standard rules for all validators, and auditor-mandated column changes.
+
+Moved from CLAUDE.md; loads when Claude reads or edits a matching file. The hard constraints in CLAUDE.md (non-negotiable rules, input posture, VCP) apply here too.
+
+### Validation tasks
+
+Questionnaire **validation** tasks check a current-year response against the empty auditor template
+(within-year: structure, frozen values, frozen constraints, input validity) and the previous-year
+response (cross-year: question identity), emitting a `ValidationReport` consumed by
+`FeedbackChecklistAssembler`. They are documented in skills, loaded on demand:
+`.claude/skills/{clq-validation,clq-validation-v02,rlq-validation,gd-validation,rle-validation}/SKILL.md`.
+
+**Standard rule — auditor rewording** (PO decision 2026-12-14, all response validators, shipped versions included):
+when the response's question text is identical to the empty template's, a wording change since last year is the
+auditor's; the identity key carries the identity, so there is no diverged-text finding and the cross-year checks run.
+Whether a template key still means the same question as last year is for separate template tasks, not validation.
+
+**Standard rule — `RequestedData`** (PO decision 2026-12-17, all validation tasks, shipped versions included): GD/RLQ question and answer findings carry the sheet's
+requested-type cell (F) as-is; findings about the requested explanations carry F plus the requested explanation (I)
+on a second line; everything else (CLQ, RLE, findings not about one question) carries the optional node parameter
+`requestedDataNotApplicable` (default `N/A`). Details: `clq-validation-v02`.
+
+**Standard rule — answer deviation** (PO decision 2026-12-17, all validators, shipped versions included):
+`cross-year.answer-deviation` is Information by default. GD/RLQ (relative) quote both values plus the material-change
+answer (L) (`DeviationMessages`); CLQ (absolute) keeps its message. Details: `rlq-validation`, `gd-validation`, `clq-validation`.
+
+**Standard rule — changed DV rule** (2026-12-17, all validators, shipped versions included): `…validation-rule-changed`
+names both rules (`DvRuleMessages.RuleChanged`).
+
+All validation stacks run on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core: a per-version
+record, a config, a `…Profile.Build` that composes declarative extension primitives, and a thin task that
+calls into `ValidationPipeline`. The core and its entry points (`Run`, `RunFromParsed`, `RunFromParsedGated`,
+`RunFromAlignedGated`) are documented in `clq-validation-v02`; column maps, parsers, gates and findings in each
+version's skill:
+
+| TaskType | Skill |
+|---|---|
+| `ControlLevelQuestionValidation_v01` / `_v02` | `clq-validation` / `clq-validation-v02` |
+| `RiskLevelQuestionValidation_v01` / `_v02` | `rlq-validation` |
+| `GeneralDataValidation_v01`; `GeneralDataValidation_v02_prev_v01` (v02 current/template, v01 previous) | `gd-validation` |
+| `RiskLevelExposureValidation_v01` (sheet "IT Risk Level Assessment") | `rle-validation` |
+
+**Inject tasks** (previous-year response → current-year template; each version pair VCP-frozen):
+`ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
+`RiskLevelQuestionInjectED_v01_to_v02`, `GeneralDataInject_v01_to_v02`, and the parameter-driven
+`CellRangeInject`. See the `inject-tasks` skill.
+
+### Implementing an auditor-mandated column change
+
+> **Read under "Version contract permanence" (VCP):** this applies to a NEW or under-development version's
+> stack, never to a *shipped* version in place. When the auditor changes a shipped version's structure, that is
+> a new version (vN → vN+1).
+
+**Scope gate — decide this first:**
+- **Within-year input column** added, removed, moved or altered: the cheap, supported path on the core. Follow
+  the `auditor-change-runbook` skill (worked v02 "add column K" example). Express checks through the profile's
+  extension primitives, not bespoke checks, and prove the new findings as an exact set.
+- **Cross-year identity or matching** affected (a new identity key, a different alignment basis): out of the
+  core's scope → duplicate-and-defer to a new versioned stack; never retrofit the shared core.
+
+Human developers doing the change by hand use `docs/guides/auditor-mandated-changes.md`.

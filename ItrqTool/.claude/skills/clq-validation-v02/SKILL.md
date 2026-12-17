@@ -172,5 +172,5 @@ v01 also runs on the core (`ClqV01Profile`, column map D/E/F/H/I/J/M/N, no K sta
 v02 adds the answer-stability extension (K). New *fitting* validators follow the same shape — a per-version record
 (`: IAlignmentIdentity`), a config (`: IClqBaselineConfig`), a `…Profile.Build` composing the baseline checks
 plus extension primitives, and a thin task. Adding a within-year input column is the cheap path — see the
-**auditor-change-runbook** skill and CLAUDE.md "Implementing an auditor-mandated column change". A
+**auditor-change-runbook** skill and "Implementing an auditor-mandated column change" in `.claude/rules/validation.md`. A
 **cross-year-relevant** change (new identity key, a different matching basis) is out of scope → duplicate-and-defer.

@@ -286,7 +286,7 @@ checklist assembler, other checks), reconcile those too.
 ## See also
 
 - `.claude/skills/auditor-change-runbook/` — the condensed runbook Claude Code loads when assisting.
-- `CLAUDE.md` → "Implementing an auditor-mandated column change" (the always-on scope gate:
+- `.claude/rules/validation.md` → "Implementing an auditor-mandated column change" (the scope gate:
   the within-year/cross-year boundary) and "Validation tasks" (the core pattern).
 - `.claude/skills/clq-validation-v02/` — the reference for the v02 stack this example lives in.
 - `docs/design/validation-core-and-clq-v02.md` — the architecture and the *why* behind the scope boundary.
