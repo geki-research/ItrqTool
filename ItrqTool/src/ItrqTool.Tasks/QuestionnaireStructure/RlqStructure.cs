@@ -76,7 +76,8 @@ public sealed class RlqStructure
 
     /// <summary>Maps a validated v01 file plus task settings to the RLQ v01 runtime config.</summary>
     public RlqV01Config ToV01Config(
-        double deviationThreshold, IReadOnlyDictionary<string, FindingEvaluation> severityOverrides)
+        double deviationThreshold, IReadOnlyDictionary<string, FindingEvaluation> severityOverrides,
+        double deviationMinimumValue = 0)
     {
         var c = Columns!;
         return new RlqV01Config
@@ -96,6 +97,7 @@ public sealed class RlqStructure
             SheetName                  = SheetName!,
             SectionRows                = SectionRows(),
             DeviationThreshold         = deviationThreshold,
+            DeviationMinimumValue      = deviationMinimumValue,
             SeverityOverrides          = severityOverrides,
         };
     }
@@ -104,7 +106,8 @@ public sealed class RlqStructure
     public RlqV02Config ToV02Config(
         double deviationThreshold,
         IReadOnlyList<string> materialChangeExplanationTriggers,
-        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides)
+        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides,
+        double deviationMinimumValue = 0)
     {
         var c = Columns!;
         return new RlqV02Config
@@ -125,6 +128,7 @@ public sealed class RlqStructure
             SheetName                  = SheetName!,
             SectionRows                = SectionRows(),
             DeviationThreshold         = deviationThreshold,
+            DeviationMinimumValue      = deviationMinimumValue,
             MaterialChangeExplanationTriggers = materialChangeExplanationTriggers,
             SeverityOverrides          = severityOverrides,
         };

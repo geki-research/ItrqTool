@@ -20,7 +20,8 @@ public sealed class RlqV01ConfigTests
         string providedBy = "O",
         string xrefId = "Q",
         string sheetName = "IT Risk Level Questions",
-        IReadOnlyList<string>? sectionRows = null)
+        IReadOnlyList<string>? sectionRows = null,
+        double deviationMinimumValue = 0)
         => new()
         {
             QuestionNumberColumn = questionNumber,
@@ -37,12 +38,25 @@ public sealed class RlqV01ConfigTests
             XrefIdColumn = xrefId,
             SheetName = sheetName,
             SectionRows = sectionRows ?? ["2:3-20"],
+            DeviationMinimumValue = deviationMinimumValue,
         };
 
     [Fact]
     public void Validate_ValidConfig_ReturnsNoErrors()
     {
         MakeConfig().Validate().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Validate_NegativeDeviationMinimumValue_ReturnsError() =>
+        MakeConfig(deviationMinimumValue: -1).Validate().Should().ContainSingle()
+            .Which.Should().Be("DeviationMinimumValue must be >= 0.");
+
+    [Fact]
+    public void Validate_DeviationMinimumValue_ZeroAndPositive_AreAllowed()
+    {
+        MakeConfig(deviationMinimumValue: 0).Validate().Should().BeEmpty();
+        MakeConfig(deviationMinimumValue: 10).Validate().Should().BeEmpty();
     }
 
     [Fact]

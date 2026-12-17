@@ -36,6 +36,10 @@ public sealed class RlqV01Config
     // is flagged. Required, no code default: a negative value is a config error (see Validate()).
     public double DeviationThreshold { get; init; }
 
+    // Minimum magnitude for the cross-year deviation check: it runs only when max(|current|, |previous|) is at
+    // least this value. 0 (the default) = no minimum. Node parameter deviationMinimumValue.
+    public double DeviationMinimumValue { get; init; }
+
     public IReadOnlyDictionary<string, FindingEvaluation> SeverityOverrides { get; init; }
         = new Dictionary<string, FindingEvaluation>();
 
@@ -77,6 +81,8 @@ public sealed class RlqV01Config
 
         if (DeviationThreshold < 0)
             errors.Add("DeviationThreshold must be >= 0.");
+        if (DeviationMinimumValue < 0)
+            errors.Add("DeviationMinimumValue must be >= 0.");
 
         return errors;
     }

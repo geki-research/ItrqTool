@@ -11,6 +11,9 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 ///   (<c>"0.25"</c> = 25 %), invariant culture, finite, ≥ 0.</item>
 /// <item><c>materialChangeExplanationTriggers</c> — GD v02 and RLQ v02 only, required there; the L values that make
 ///   M required, semicolon-separated (<c>"Yes"</c>, <c>"Yes;Partly"</c>).</item>
+/// <item><c>deviationMinimumValue</c> — optional, default 0; the cross-year deviation is checked only when the
+///   larger of |current| and |previous| is at least this value (<c>"10"</c>: 2 → 4 is not checked, 5 → 500 is).
+///   Invariant culture, finite, ≥ 0.</item>
 /// <item><c>severityOverrides</c> — optional; <c>id=Severity</c> pairs, semicolon-separated
 ///   (<c>"cross-year.answer-deviation=Warning"</c>). Severity is a <see cref="FindingEvaluation"/>
 ///   name. Ids are checked against the finding catalogue later, by the pipeline.</item>
@@ -21,10 +24,12 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 public sealed record ValidationTaskSettings(
     double DeviationThreshold,
     IReadOnlyList<string> MaterialChangeExplanationTriggers,
-    IReadOnlyDictionary<string, FindingEvaluation> SeverityOverrides)
+    IReadOnlyDictionary<string, FindingEvaluation> SeverityOverrides,
+    double DeviationMinimumValue = 0)
 {
     public const string DeviationThresholdKey = "deviationThreshold";
     public const string TriggersKey           = "materialChangeExplanationTriggers";
+    public const string DeviationMinimumValueKey = "deviationMinimumValue";
     public const string SeverityOverridesKey  = SeverityOverridesParameter.Key;
 
     /// <summary>
@@ -49,6 +54,17 @@ public sealed record ValidationTaskSettings(
             errors.Add($"{DeviationThresholdKey} '{rawThreshold}' is not a number (use a decimal point, e.g. 0.25).");
         else if (threshold < 0)
             errors.Add($"{DeviationThresholdKey} must be >= 0 (found {rawThreshold.Trim()}).");
+
+        // deviationMinimumValue (optional; absent or blank = 0 = no minimum)
+        double minimumValue = 0;
+        if (parameters.TryGetValue(DeviationMinimumValueKey, out var rawMinimum) && !string.IsNullOrWhiteSpace(rawMinimum))
+        {
+            if (!double.TryParse(rawMinimum.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out minimumValue)
+                || !double.IsFinite(minimumValue))
+                errors.Add($"{DeviationMinimumValueKey} '{rawMinimum}' is not a number (use a decimal point, e.g. 10 or 0.5).");
+            else if (minimumValue < 0)
+                errors.Add($"{DeviationMinimumValueKey} must be >= 0 (found {rawMinimum.Trim()}).");
+        }
 
         // materialChangeExplanationTriggers
         IReadOnlyList<string> triggers = [];
@@ -75,7 +91,7 @@ public sealed record ValidationTaskSettings(
         parameters.TryGetValue(SeverityOverridesKey, out var rawOverrides);
         var overrides = SeverityOverridesParameter.Parse(rawOverrides, errors);
 
-        result = errors.Count == 0 ? new ValidationTaskSettings(threshold, triggers, overrides) : null;
+        result = errors.Count == 0 ? new ValidationTaskSettings(threshold, triggers, overrides, minimumValue) : null;
         return errors;
     }
 }

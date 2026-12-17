@@ -20,6 +20,7 @@ public sealed class GdV02AnswerRequiredInputCell : IExtensionCheck<GdV02Question
     private readonly string _missingId;
     private readonly Func<GdV02Question, bool> _sectionGate;
     private readonly IReadOnlySet<string>? _allowedEmptyAnswers;
+    private readonly string _missingMessage;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
 
     public GdV02AnswerRequiredInputCell(
@@ -29,7 +30,8 @@ public sealed class GdV02AnswerRequiredInputCell : IExtensionCheck<GdV02Question
         string column,
         Func<GdV02Question, bool> sectionGate,
         FindingEvaluation missingDefault = FindingEvaluation.Error,
-        IReadOnlySet<string>? allowedEmptyAnswers = null)
+        IReadOnlySet<string>? allowedEmptyAnswers = null,
+        string? missingMessage = null)
     {
         _value      = valueSelector      ?? throw new ArgumentNullException(nameof(valueSelector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
@@ -41,6 +43,9 @@ public sealed class GdV02AnswerRequiredInputCell : IExtensionCheck<GdV02Question
         // Answers the allowed-empty list names (GdAllowedEmptyAnswers keys) may leave this cell blank;
         // null = none (the shipped behaviour).
         _allowedEmptyAnswers = allowedEmptyAnswers;
+        // Fixed finding message; null keeps "Missing data." (the material-change role passes
+        // InputCellMessages.MaterialChangeMissing).
+        _missingMessage = missingMessage ?? "Missing data.";
         _descriptors = new[]
         {
             new FindingDescriptor(_missingId, missingDefault, ValidationCheck.MissingResponse,
@@ -74,7 +79,7 @@ public sealed class GdV02AnswerRequiredInputCell : IExtensionCheck<GdV02Question
                     findings.Add(emitter.Emit(_missingId,
                         cell, cur.QuestionNumber, cur.QuestionText,
                         requestedData: answer.RequestedType, providedBy: _providedBy(answer),
-                        "Missing data."));
+                        _missingMessage));
                 }
             }
         }

@@ -62,6 +62,44 @@ public sealed class ValidationTaskSettingsTests
     }
 
     [Theory]
+    [InlineData(null,   0d)]
+    [InlineData(" ",    0d)]
+    [InlineData("10",   10d)]
+    [InlineData(" 0.5 ", 0.5d)]
+    [InlineData("0",    0d)]
+    public void DeviationMinimumValue_IsParsed_AbsentIsZero(string? value, double expected)
+    {
+        var p = Params(("deviationThreshold", "0.25"));
+        if (value is not null) p["deviationMinimumValue"] = value;
+
+        ValidationTaskSettings.TryParse(p, withTriggers: false, out var result).Should().BeEmpty();
+        result!.DeviationMinimumValue.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("abc", "deviationMinimumValue 'abc' is not a number (use a decimal point, e.g. 10 or 0.5).")]
+    [InlineData("1,5", "deviationMinimumValue '1,5' is not a number (use a decimal point, e.g. 10 or 0.5).")]
+    [InlineData("Infinity", "deviationMinimumValue 'Infinity' is not a number (use a decimal point, e.g. 10 or 0.5).")]
+    [InlineData("-1",  "deviationMinimumValue must be >= 0 (found -1).")]
+    public void BadDeviationMinimumValue_IsReported(string value, string expected)
+    {
+        var p = Params(("deviationThreshold", "0.25"), ("deviationMinimumValue", value));
+
+        Errors(p, withTriggers: false).Should().ContainSingle().Which.Should().Be(expected);
+    }
+
+    [Fact]
+    public void BadDeviationMinimumValue_IsReportedWithTheOtherProblems()
+    {
+        var p = Params(("deviationMinimumValue", "-1"));
+
+        Errors(p, withTriggers: true).Should().BeEquivalentTo(
+            "deviationThreshold is required.",
+            "deviationMinimumValue must be >= 0 (found -1).",
+            "materialChangeExplanationTriggers is required.");
+    }
+
+    [Theory]
     [InlineData(null,      true,  "materialChangeExplanationTriggers is required.")]
     [InlineData("",        true,  "materialChangeExplanationTriggers is required.")]
     [InlineData("Yes;;No", true,  "materialChangeExplanationTriggers 'Yes;;No' contains an empty entry.")]

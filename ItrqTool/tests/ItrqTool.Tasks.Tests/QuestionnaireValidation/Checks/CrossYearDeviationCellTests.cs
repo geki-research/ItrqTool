@@ -362,4 +362,41 @@ public sealed class CrossYearDeviationCellTests
         f.CheckResult.Should().Be(
             "The value in cell H6 (5) indicates a significant relative change compared to the previous value (4).");
     }
+
+    // ── Minimum-value gate (deviationMinimumValue) ────────────────────────────────
+
+    private static CrossYearDeviationCell<RlqV01Question> WithMinimum(double minimum) =>
+        new(q => q.Answer, q => q.AnswerDvType, q => q.AnswerDvType, q => q.ProvidedBy,
+            Role, Column, Threshold, minimumValue: minimum);
+
+    [Theory]
+    [InlineData("2", "4", false)]       // both below 10 → not checked (100 % move ignored)
+    [InlineData("10", "20", true)]      // at the minimum → checked (inclusive)
+    [InlineData("5", "500", true)]      // the larger value counts
+    [InlineData("500", "5", true)]      // … on either side
+    [InlineData("-20", "-40", true)]    // absolute value
+    [InlineData("2", "9.9", false)]     // 395 % move, but 9.9 is just below the minimum
+    public void MinimumValue_LargerAbsoluteValueMustReachIt(string previous, string current, bool reported)
+    {
+        var p = WithMinimum(10);
+        var findings = p.Run(Result(Aq(Q(6, current, dvType: "Decimal"), Q(6, previous, dvType: "Decimal"))), Emitter(p));
+
+        findings.Should().HaveCount(reported ? 1 : 0);
+    }
+
+    [Fact]
+    public void MinimumValue_Zero_IsTheDefault_NoExtraSkip()
+    {
+        var p = WithMinimum(0);
+        p.Run(Result(Aq(Q(6, "4"), Q(6, "2"))), Emitter(p)).Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(-1d)]
+    [InlineData(double.NaN)]
+    public void MinimumValue_NegativeOrNaN_IsRejected(double minimum)
+    {
+        var act = () => WithMinimum(minimum);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
 }

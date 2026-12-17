@@ -330,6 +330,33 @@ public sealed class GeneralDataValidationV01TaskTests
             f.CheckResult.Contains("the previous response") && f.RequestedData == "N/A");
     });
 
+    // deviationMinimumValue: 100 (current) vs 5 (previous) is reported by default; with a minimum of 1000 the
+    // larger value (100) is below it, so the pair is not checked.
+    [Fact]
+    public Task ExecuteAsync_DeviationMinimumValue_SkipsSmallNumbers() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+        var reader = Reader(i.Current, currentAnswer: "100");
+        // The default stub gives every workbook H4 = 5 (native); the current response holds 100.
+        reader.ReadCells(i.Current, "General Data", Arg.Any<IReadOnlyList<string>>())
+            .Returns(new Dictionary<string, ExcelCellStructure>
+            {
+                ["H4"] = new("100", "WholeNumber", "0", null, "EqualOrGreaterThan", NativeValue: 100.0),
+                ["L4"] = new("No", "List", "\"No,Yes\"", null),
+            });
+
+        var withoutMinimum = await MakeTask(reader).ExecuteAsync(Ctx(dir, i, out var reportPath1), CancellationToken.None);
+        withoutMinimum.Succeeded.Should().BeTrue(string.Join("; ", withoutMinimum.Messages.Select(m => m.Text)));
+        ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath1))
+            .Findings.Should().ContainSingle(f => f.Check == ValidationCheck.Deviation);
+
+        var settings = new Dictionary<string, string> { ["deviationThreshold"] = "0.25", ["deviationMinimumValue"] = "1000" };
+        var withMinimum = await MakeTask(reader).ExecuteAsync(Ctx(dir, i, out var reportPath2, settings: settings), CancellationToken.None);
+        withMinimum.Succeeded.Should().BeTrue(string.Join("; ", withMinimum.Messages.Select(m => m.Text)));
+        ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath2))
+            .Findings.Should().NotContain(f => f.Check == ValidationCheck.Deviation);
+    });
+
     // RequestedData: an answer finding carries the answer's requested type (F); a finding not about one
     // question (here the section-header gate) carries the requestedDataNotApplicable text.
     [Fact]

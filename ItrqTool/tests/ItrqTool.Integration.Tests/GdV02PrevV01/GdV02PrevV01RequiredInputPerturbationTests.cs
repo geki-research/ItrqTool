@@ -85,7 +85,7 @@ public sealed class GdV02PrevV01RequiredInputPerturbationTests
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
                     ValidationCheck.MissingResponse, FindingEvaluation.Error,
-                    "L11", "Missing data."));
+                    "L11", "Material change of definition: No answer provided."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }

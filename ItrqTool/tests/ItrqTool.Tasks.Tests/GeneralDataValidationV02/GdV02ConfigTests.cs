@@ -25,7 +25,8 @@ public sealed class GdV02ConfigTests
         string sheetName = "General Data",
         IReadOnlyList<GdSectionSpec>? sections = null,
         double deviationThreshold = 0.25,
-        IReadOnlyList<string>? triggers = null)
+        IReadOnlyList<string>? triggers = null,
+        double deviationMinimumValue = 0)
         => new()
         {
             QuestionNumberColumn = questionNumber,
@@ -45,12 +46,25 @@ public sealed class GdV02ConfigTests
             Sections = sections ?? [new GdSectionSpec(3, 4, 9, "G-CO", false)],
             DeviationThreshold = deviationThreshold,
             MaterialChangeExplanationTriggers = triggers ?? ["Yes"],
+            DeviationMinimumValue = deviationMinimumValue,
         };
 
     [Fact]
     public void Validate_ValidConfig_ReturnsNoErrors()
     {
         MakeConfig().Validate().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Validate_NegativeDeviationMinimumValue_ReturnsError() =>
+        MakeConfig(deviationMinimumValue: -1).Validate().Should().ContainSingle()
+            .Which.Should().Be("DeviationMinimumValue must be >= 0.");
+
+    [Fact]
+    public void Validate_DeviationMinimumValue_ZeroAndPositive_AreAllowed()
+    {
+        MakeConfig(deviationMinimumValue: 0).Validate().Should().BeEmpty();
+        MakeConfig(deviationMinimumValue: 10).Validate().Should().BeEmpty();
     }
 
     [Fact]

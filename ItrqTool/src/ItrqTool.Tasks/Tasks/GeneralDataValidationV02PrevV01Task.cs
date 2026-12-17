@@ -153,7 +153,8 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
             // The task settings govern the findings; the previous file contributes geometry only
             // (columns, sheet, sections), so its config carries no threshold and no overrides.
             var config = structure.ToV02Config(
-                settings!.DeviationThreshold, settings.MaterialChangeExplanationTriggers, settings.SeverityOverrides);
+                settings!.DeviationThreshold, settings.MaterialChangeExplanationTriggers, settings.SeverityOverrides,
+                settings.DeviationMinimumValue);
             var previousConfig = previousStructure.ToV01Config(
                 0, new Dictionary<string, FindingEvaluation>());
 

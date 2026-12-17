@@ -13,6 +13,8 @@ namespace ItrqTool.Tasks.GeneralDataValidationV02;
 // record of GdAnswer, not a subtype, so the v01 class cannot accept it). Behaviour, finding ids,
 // messages and gates are identical to GdAnswerDeviationCell; see that file for the full design notes.
 
+// Minimum-value gate (optional, default 0): a pair whose larger magnitude max(|cur|, |prev|) is below
+// minimumValue (node parameter deviationMinimumValue) is skipped, so small numbers (2 → 4) do not flag.
 public sealed class GdV02AnswerDeviationCell : IExtensionCheck<GdV02Question>
 {
     private readonly Func<GdV02Answer, string?> _currentValue;
@@ -24,6 +26,7 @@ public sealed class GdV02AnswerDeviationCell : IExtensionCheck<GdV02Question>
     private readonly Func<GdV02Question, bool>? _hasMaterialChangeQuestion;
     private readonly string _column;
     private readonly double _threshold;
+    private readonly double _minimumValue;
     private readonly string _deviationId;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
 
@@ -37,7 +40,8 @@ public sealed class GdV02AnswerDeviationCell : IExtensionCheck<GdV02Question>
         FindingEvaluation deviationDefault = FindingEvaluation.Information,
         Func<GdV02Answer, object?>? currentNativeSelector = null,
         Func<GdV02Answer, object?>? previousNativeSelector = null,
-        Func<GdV02Question, bool>? materialChangeQuestionGate = null)
+        Func<GdV02Question, bool>? materialChangeQuestionGate = null,
+        double minimumValue = 0)
     {
         _currentValue  = currentValueSelector  ?? throw new ArgumentNullException(nameof(currentValueSelector));
         _previousValue = previousValueSelector ?? throw new ArgumentNullException(nameof(previousValueSelector));
@@ -54,6 +58,9 @@ public sealed class GdV02AnswerDeviationCell : IExtensionCheck<GdV02Question>
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column       = column;
         _threshold    = threshold;
+        if (minimumValue < 0 || !double.IsFinite(minimumValue))
+            throw new ArgumentOutOfRangeException(nameof(minimumValue), minimumValue, "minimumValue must be a finite number >= 0.");
+        _minimumValue = minimumValue;
         _deviationId  = "cross-year.answer-deviation";
         _descriptors  = new[]
         {
@@ -106,6 +113,12 @@ public sealed class GdV02AnswerDeviationCell : IExtensionCheck<GdV02Question>
                 // rendering of it, so per-side is strictly more correct in the mixed-rendering case.
                 if (!TryResolve(_currentNative, answer, curS, out var curVal)
                     || !TryResolve(_previousNative, prevAnswer, prevS, out var prevVal))
+                    continue;
+
+                // Minimum-value gate (deviationMinimumValue): below the configured magnitude the relative change is
+                // not evaluated — only when the LARGER of |current| and |previous| reaches the minimum (inclusive).
+                // Uses the resolved numbers (native-first), as the deviation itself does. 0 = no minimum.
+                if (Math.Max(Math.Abs(curVal), Math.Abs(prevVal)) < _minimumValue)
                     continue;
 
                 // Zero-base gate: relative change undefined when previous is zero.

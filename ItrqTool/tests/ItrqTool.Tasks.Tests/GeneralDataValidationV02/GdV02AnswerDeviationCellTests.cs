@@ -327,4 +327,37 @@ public sealed class GdV02AnswerDeviationCellTests
     [Fact]
     public void DefaultSeverity_IsInformation() =>
         Check().Descriptors.Should().ContainSingle().Which.DefaultEvaluation.Should().Be(FindingEvaluation.Information);
+
+    // ── Minimum-value gate (deviationMinimumValue) ────────────────────────────────
+
+    private static GdV02AnswerDeviationCell WithMinimum(double minimum) =>
+        new(currentValueSelector:  a => a.Answer,
+            previousValueSelector: a => a.Answer,
+            dvTypeSelector:        a => a.AnswerDvType,
+            providedBySelector:    a => a.ProvidedBy,
+            column:                "H",
+            threshold:             0.25,
+            minimumValue:          minimum);
+
+    [Theory]
+    [InlineData("2", "4", false)]       // both below 10 → not checked (100 % move ignored)
+    [InlineData("10", "20", true)]      // at the minimum → checked (inclusive)
+    [InlineData("5", "500", true)]      // the larger value counts
+    [InlineData("500", "5", true)]      // … on either side
+    [InlineData("-20", "-40", true)]    // absolute value
+    public void MinimumValue_LargerAbsoluteValueMustReachIt(string previous, string current, bool reported)
+    {
+        var cur  = Question([Answer(current, 10)]);
+        var prev = Question([Answer(previous, 11)]);
+        var check = WithMinimum(10);
+
+        check.Run(Result(AqAgree(cur, prev)), Emitter(check)).Should().HaveCount(reported ? 1 : 0);
+    }
+
+    [Fact]
+    public void MinimumValue_Negative_IsRejected()
+    {
+        var act = () => WithMinimum(-1);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
 }

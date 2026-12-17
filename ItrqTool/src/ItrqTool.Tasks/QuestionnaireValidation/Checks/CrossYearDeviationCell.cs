@@ -33,6 +33,9 @@ using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 //
 // Zero-base gate: a previous-year answer of 0 is skipped — a relative change has no percentage base.
 //
+// Minimum-value gate (optional, minimumValue ≥ 0, default 0): a pair is skipped when the larger of |current| and
+// |previous| is below minimumValue (node parameter deviationMinimumValue), so small numbers (2 → 4) do not flag.
+//
 // Emits ONLY when both sides parse, prev != 0, and |cur - prev| / |prev| >= threshold (the threshold
 // is a FRACTION; >= is inclusive). Id: cross-year.answer-deviation (ValidationCheck.Deviation),
 // Information by default (PO decision 2026-12-17). Each instantiated role must produce ids unique
@@ -52,6 +55,7 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
     private readonly Func<T, string?>? _materialChange;
     private readonly string _column;
     private readonly double _threshold;
+    private readonly double _minimumValue;
     private readonly string _deviationId;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
 
@@ -66,7 +70,8 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
         FindingEvaluation deviationDefault = FindingEvaluation.Information,
         Func<T, object?>? nativeSelector = null,
         Func<T, string?>? requestedDataSelector = null,
-        Func<T, string?>? materialChangeSelector = null)
+        Func<T, string?>? materialChangeSelector = null,
+        double minimumValue = 0)
     {
         _answer = answerSelector ?? throw new ArgumentNullException(nameof(answerSelector));
         _templateDvType = templateDvTypeSelector ?? throw new ArgumentNullException(nameof(templateDvTypeSelector));
@@ -83,6 +88,9 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column = column;
         _threshold = threshold;
+        if (minimumValue < 0 || !double.IsFinite(minimumValue))
+            throw new ArgumentOutOfRangeException(nameof(minimumValue), minimumValue, "minimumValue must be a finite number >= 0.");
+        _minimumValue = minimumValue;
         _deviationId = "cross-year.answer-deviation";
         _descriptors = new[]
         {
@@ -134,6 +142,12 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
             // workbook's own typed value; text is a lossy rendering of it — so per-side is
             // strictly more correct and never less.
             if (!TryResolve(cur, curS, out var curVal) || !TryResolve(prev, prevS, out var prevVal))
+                continue;
+
+            // Minimum-value gate (deviationMinimumValue): below the configured magnitude the relative change is
+            // not evaluated — only when the LARGER of |current| and |previous| reaches the minimum (inclusive).
+            // Uses the resolved numbers (native-first), as the deviation itself does. 0 = no minimum.
+            if (Math.Max(Math.Abs(curVal), Math.Abs(prevVal)) < _minimumValue)
                 continue;
 
             // No percentage base when the previous-year answer is zero: skip. A relative change is

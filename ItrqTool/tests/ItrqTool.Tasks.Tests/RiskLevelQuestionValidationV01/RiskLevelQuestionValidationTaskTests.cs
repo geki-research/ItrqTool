@@ -446,6 +446,46 @@ public sealed class RiskLevelQuestionValidationTaskTests
         (await Report(reportPath)).Findings.Should().ContainSingle().Which.RequestedData.Should().Be("Count");
     });
 
+    // deviationMinimumValue: 5 (current) vs 100 (previous) is reported by default; with a minimum of 1000 the
+    // larger value (100) is below it, so the pair is not checked.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_DeviationMinimumValue_SkipsSmallNumbers(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var reader = Reader(version, i.Previous, Rows(version, answer: "100"), previousAnswer: 100);
+
+        var withoutMinimum = await MakeTask(version, reader)
+            .ExecuteAsync(Ctx(dir, version, i, out var reportPath1, settings: DefaultSettings(version)), CancellationToken.None);
+        withoutMinimum.Succeeded.Should().BeTrue(string.Join("; ", withoutMinimum.Messages.Select(m => m.Text)));
+        (await Report(reportPath1)).Findings.Should().ContainSingle(f => f.Check == ValidationCheck.Deviation);
+
+        var settings = DefaultSettings(version);
+        settings["deviationMinimumValue"] = "1000";
+        var withMinimum = await MakeTask(version, reader)
+            .ExecuteAsync(Ctx(dir, version, i, out var reportPath2, settings: settings), CancellationToken.None);
+        withMinimum.Succeeded.Should().BeTrue(string.Join("; ", withMinimum.Messages.Select(m => m.Text)));
+        (await Report(reportPath2)).Findings.Should().NotContain(f => f.Check == ValidationCheck.Deviation);
+    });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_InvalidDeviationMinimumValue_Fails(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var settings = DefaultSettings(version);
+        settings["deviationMinimumValue"] = "-1";
+
+        var result = await MakeTask(version, Reader(version))
+            .ExecuteAsync(Ctx(dir, version, i, out _, settings: settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().Contain(m => m.Severity == MessageSeverity.Error &&
+            m.Text.Contains("deviationMinimumValue must be >= 0 (found -1)."));
+    });
+
     // The previous year's template placed providedBy and xrefId elsewhere and moved the section one row
     // down. Read with its own structure file, its question matches the current one by XrefId, so the
     // cross-year deviation check runs on it.

@@ -134,7 +134,8 @@ public sealed class RiskLevelQuestionValidationV02Task : IWorkflowTask
             // The task settings govern the findings; the previous file contributes geometry only
             // (columns, sheet, sections), so its config carries no threshold, triggers or overrides.
             var config = structure.ToV02Config(
-                settings!.DeviationThreshold, settings.MaterialChangeExplanationTriggers, settings.SeverityOverrides);
+                settings!.DeviationThreshold, settings.MaterialChangeExplanationTriggers, settings.SeverityOverrides,
+                settings.DeviationMinimumValue);
             var previousConfig = previousStructure.ToV02Config(
                 0, settings.MaterialChangeExplanationTriggers, new Dictionary<string, FindingEvaluation>());
 

@@ -126,7 +126,8 @@ public sealed class GdStructure
 
     /// <summary>Maps a validated v01 file plus task settings to the GD v01 runtime config.</summary>
     public GdV01Config ToV01Config(
-        double deviationThreshold, IReadOnlyDictionary<string, FindingEvaluation> severityOverrides)
+        double deviationThreshold, IReadOnlyDictionary<string, FindingEvaluation> severityOverrides,
+        double deviationMinimumValue = 0)
     {
         var c = Columns!;
         return new GdV01Config
@@ -146,6 +147,7 @@ public sealed class GdStructure
             SheetName                  = SheetName ?? "",
             Sections                   = Sections ?? [],
             DeviationThreshold         = deviationThreshold,
+            DeviationMinimumValue      = deviationMinimumValue,
             SeverityOverrides          = severityOverrides,
         };
     }
@@ -154,7 +156,8 @@ public sealed class GdStructure
     public GdV02Config ToV02Config(
         double deviationThreshold,
         IReadOnlyList<string> materialChangeExplanationTriggers,
-        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides)
+        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides,
+        double deviationMinimumValue = 0)
     {
         var c = Columns!;
         return new GdV02Config
@@ -175,6 +178,7 @@ public sealed class GdStructure
             SheetName                  = SheetName ?? "",
             Sections                   = Sections ?? [],
             DeviationThreshold         = deviationThreshold,
+            DeviationMinimumValue      = deviationMinimumValue,
             MaterialChangeExplanationTriggers = materialChangeExplanationTriggers,
             SeverityOverrides          = severityOverrides,
         };

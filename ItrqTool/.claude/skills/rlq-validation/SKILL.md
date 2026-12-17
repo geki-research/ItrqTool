@@ -29,7 +29,7 @@ primitives; there is no `ClqBaselineChecks` call (the profile's `RunBaseline` re
 | | |
 |---|---|
 | **TaskType** | `RiskLevelQuestionValidation_v01` / `RiskLevelQuestionValidation_v02` |
-| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): RLQ structure files of the task's version (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `deviationThreshold` (required), `materialChangeExplanationTriggers` (v02 only, required there), `severityOverrides` (optional) |
+| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): RLQ structure files of the task's version (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `deviationThreshold` (required), `deviationMinimumValue` (optional, default 0), `materialChangeExplanationTriggers` (v02 only, required there), `severityOverrides` (optional) |
 | **Input** `currentResponse` | Current-year response workbook |
 | **Input** `emptyTemplate` | Empty auditor template workbook |
 | **Input** `previousResponse` | Previous-year response workbook |
@@ -60,7 +60,9 @@ profile, patcher and checks are unchanged); `ToWorksheetSchema()` feeds the stru
 - Task settings: `QuestionnaireValidation/Config/ValidationTaskSettings` (shared with GD) — `deviationThreshold`
   (invariant decimal, finite, ≥ 0: a **relative fraction**, `0.25` = 25 %: a confidently-matched answer whose
   value moved by `|cur − prev| / |prev|` ≥ the fraction is flagged; WholeNumber/Decimal answers only;
-  `prev == 0` skipped), `materialChangeExplanationTriggers` (v02; `;`-separated, e.g. `"Yes"`; rejected on
+  `prev == 0` skipped), `deviationMinimumValue` (optional, invariant decimal, finite, ≥ 0, default 0: the
+  deviation is checked only when `max(|cur|, |prev|)` ≥ the minimum, so small numbers such as 2 → 4 are not
+  flagged; `CrossYearDeviationCell` `minimumValue`), `materialChangeExplanationTriggers` (v02; `;`-separated, e.g. `"Yes"`; rejected on
   v01), `severityOverrides` (`"id=Severity;…"`); optional `requestedDataNotApplicable` (read by the task via
   `RequestedDataParameter`, default `N/A`): `RequestedData` of findings not about one question (malformed key,
   worksheet structure, v02 trigger-not-in-DV-list). Question findings carry the question's requested type (F);
@@ -142,7 +144,7 @@ config-overridable via `SeverityOverrides`.
 | # | Finding id | Check | Default | Emitting primitive |
 |---|---|---|---|---|
 | 1 | `structure.xrefid-empty-or-duplicated` | Structure | **Fatal** | `MalformedKeyCheck` (identity gate) |
-| 2 | `input-cell.material-change.missing` | MissingResponse | Error | `RequiredInputCellAnyValue` (material-change) |
+| 2 | `input-cell.material-change.missing` | MissingResponse | Error | `RequiredInputCellAnyValue` (material-change); message `Material change of definition: No answer provided.` (`InputCellMessages.MaterialChangeMissing`, since 2026-12-17) |
 | 3 | `input-cell.answer.missing` | MissingResponse | Error | `RequiredInputCellAnyValue` (answer) |
 | 4 | `structure.question-removed` | Structure | Error | `WithinYearStructureCheck` |
 | 5 | `structure.question-added` | Structure | Error | `WithinYearStructureCheck` |
@@ -159,7 +161,8 @@ config-overridable via `SeverityOverrides`.
 `cross-year.answer-deviation` (PO decision 2026-12-17: Information by default, was Warning; message from
 `QuestionnaireValidation/Messages/DeviationMessages`): `The value in cell H13 (6) indicates a significant relative
 change compared to the previous value (4). The question 'material change of definition' is answered with 'No'.`
-A blank L gives `… is not answered.`; the percentage and threshold are not shown.
+A blank L gives `… is not answered.`; the percentage and threshold are not shown. Pairs whose larger absolute
+value is below `deviationMinimumValue` are not checked.
 
 **New in v02 (the three exact-set additions):**
 

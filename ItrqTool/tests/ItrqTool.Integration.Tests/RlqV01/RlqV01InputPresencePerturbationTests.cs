@@ -94,7 +94,7 @@ public sealed class RlqV01InputPresencePerturbationTests
             var expected = new[]
             {
                 new RlqExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "L6",
-                    "is empty; the value was not provided"),
+                    "Material change of definition: No answer provided."),
                 new RlqExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "H7",
                     "is empty; the value was not provided"),
             };
@@ -201,7 +201,7 @@ public sealed class RlqV01InputPresencePerturbationTests
             finding.Evaluation.Should().Be(FindingEvaluation.Error);
             finding.CellAddresses.Should().Be($"L{Q3AnchorRow}",
                 "the finding must reference the anchor row, not a continuation row");
-            finding.CheckResult.Should().Contain("is empty");
+            finding.CheckResult.Should().Be("Material change of definition: No answer provided.");
 
             // Explicit no-continuation-noise assertions (document the intent separately from count==1).
             report.Findings.Should().NotContain(

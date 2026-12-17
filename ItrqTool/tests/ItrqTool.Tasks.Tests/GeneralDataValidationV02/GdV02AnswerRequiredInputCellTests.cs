@@ -150,4 +150,20 @@ public sealed class GdV02AnswerRequiredInputCellTests
         // Only the in-gate answer fires.
         findings.Should().ContainSingle().Which.CellAddresses.Should().Be("L10");
     }
+
+    // ── Fixed message (the profile passes InputCellMessages.MaterialChangeMissing for L) ──
+
+    [Fact]
+    public void L_WithMissingMessage_UsesIt()
+    {
+        var cur = Question([Answer(null, 20)]);
+        var check = new GdV02AnswerRequiredInputCell(a => a.MaterialChange, a => a.ProvidedBy, role: "material-change", column: "L",
+            sectionGate: GdV02PerAnswerEmit.AllSections,
+            missingMessage: ItrqTool.Tasks.QuestionnaireValidation.Messages.InputCellMessages.MaterialChangeMissing);
+
+        var f = check.Run(Result(Aq(cur)), Emitter(check)).Should().ContainSingle().Subject;
+
+        f.CellAddresses.Should().Be("L20");
+        f.CheckResult.Should().Be("Material change of definition: No answer provided.");
+    }
 }

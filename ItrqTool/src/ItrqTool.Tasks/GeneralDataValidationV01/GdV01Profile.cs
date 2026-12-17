@@ -1,6 +1,7 @@
 using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 
 namespace ItrqTool.Tasks.GeneralDataValidationV01;
@@ -70,7 +71,8 @@ public static class GdV01Profile
                     role:               "material-change",
                     column:             config.MaterialChangeColumn,
                     sectionGate:        GdPerAnswerEmit.SectionsIn(materialChangeSections),
-                    allowedEmptyAnswers: allowedEmptyAnswers),
+                    allowedEmptyAnswers: allowedEmptyAnswers,
+                    missingMessage:     InputCellMessages.MaterialChangeMissing),
 
                 // ── DV conformance (current value vs current DV, per answer) ───────────
                 new GdAnswerConformanceCell(
@@ -123,7 +125,9 @@ public static class GdV01Profile
                     currentNativeSelector:  a => a.AnswerNativeValue,
                     previousNativeSelector: a => a.AnswerNativeValue,
                     // The material-change answer (L) is quoted where the section has one.
-                    materialChangeQuestionGate: GdPerAnswerEmit.SectionsIn(materialChangeSections)),
+                    materialChangeQuestionGate: GdPerAnswerEmit.SectionsIn(materialChangeSections),
+                    // Skip small numbers: max(|cur|, |prev|) below deviationMinimumValue is not checked.
+                    minimumValue: config.DeviationMinimumValue),
 
                 // ── explanation completeness (per explanation row, flattened across answers) ──
                 // An allowed-empty answer that IS blank needs no explanation; once filled, it does.

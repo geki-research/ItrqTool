@@ -1,6 +1,7 @@
 using ItrqTool.Domain;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.Shared;
 
@@ -96,7 +97,8 @@ public static class RlqV01Profile
                     providedBySelector: q => q.ProvidedBy,
                     requestedDataSelector: q => q.RequestedType,
                     role:               "material-change",
-                    column:             config.MaterialChangeColumn),
+                    column:             config.MaterialChangeColumn,
+                    missingMessage:     InputCellMessages.MaterialChangeMissing),
                 new RequiredInputCellAnyValue<RlqV01Question>(
                     valueSelector:      q => q.Answer,
                     providedBySelector: q => q.ProvidedBy,
@@ -168,7 +170,9 @@ public static class RlqV01Profile
                     // silently read as a thousands-grouped integer on either side of the compare.
                     nativeSelector: q => q.AnswerNativeValue,
                     // Quoted in the message (the question 'material change of definition').
-                    materialChangeSelector: q => q.MaterialChange),
+                    materialChangeSelector: q => q.MaterialChange,
+                    // Skip small numbers: max(|cur|, |prev|) below deviationMinimumValue is not checked.
+                    minimumValue: config.DeviationMinimumValue),
                 // Per-row explanation completeness (finding 6b): for each explanation row where a
                 // request (I) is present but the current explanation (K) is blank, emit one finding
                 // at K{row}. Input-only (current workbook); one finding per offending row.

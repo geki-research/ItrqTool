@@ -1,6 +1,7 @@
 using ItrqTool.Domain;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.Shared;
 
@@ -82,7 +83,8 @@ public static class RlqV02Profile
                     providedBySelector: q => q.ProvidedBy,
                     requestedDataSelector: q => q.RequestedType,
                     role:               "material-change",
-                    column:             config.MaterialChangeColumn),
+                    column:             config.MaterialChangeColumn,
+                    missingMessage:     InputCellMessages.MaterialChangeMissing),
                 new RequiredInputCellAnyValue<RlqV02Question>(
                     valueSelector:      q => q.Answer,
                     providedBySelector: q => q.ProvidedBy,
@@ -150,7 +152,9 @@ public static class RlqV02Profile
                     // silently read as a thousands-grouped integer on either side of the compare.
                     nativeSelector: q => q.AnswerNativeValue,
                     // Quoted in the message (the question 'material change of definition').
-                    materialChangeSelector: q => q.MaterialChange),
+                    materialChangeSelector: q => q.MaterialChange,
+                    // Skip small numbers: max(|cur|, |prev|) below deviationMinimumValue is not checked.
+                    minimumValue: config.DeviationMinimumValue),
                 new ExplanationCompletenessCell<RlqV02Question>(
                     q => q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy, RequestedType: q.RequestedType)),
                     config.CurrentExplanationColumn),

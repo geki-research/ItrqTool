@@ -16,7 +16,7 @@ their parser, DV patcher and aligner, and enter the pipeline at **`RunFromAligne
 | Class | `Tasks/GeneralDataValidationV01Task` | `Tasks/GeneralDataValidationV02PrevV01Task` |
 | Workbooks | current, template, previous: v01 | current, template: **v02**; previous: **v01** |
 | Structure files | `currentStructureFullFilename` → `configs/gd-v01.json` + `previousStructureFullFilename` → the previous year's v01 file (may be the same file) | `currentStructureFullFilename` → `configs/gd-v02.json` + `previousStructureFullFilename` → `configs/gd-v01.json` |
-| Task settings (node parameters) | `deviationThreshold`, `severityOverrides` | `deviationThreshold`, `materialChangeExplanationTriggers`, `severityOverrides` |
+| Task settings (node parameters) | `deviationThreshold`, `deviationMinimumValue`, `severityOverrides` | `deviationThreshold`, `deviationMinimumValue`, `materialChangeExplanationTriggers`, `severityOverrides` |
 | Optional list | `allowedEmptyAnswersFullFilename` (version `v01`) | `allowedEmptyAnswersFullFilename` (version `v02` — mirrors the current structure) |
 | Structure gate | (gd,v01) ×2 (current file) + (gd,v01) for previous (previous file) | (gd,v02) ×2 + (gd,v01) for previous |
 | Cross-year match | qid; Agree when the text equals last year's **or the empty template's** (Ordinal), else SameXrefIdTextDiverged / Neither | **qid only**: Agree / Neither |
@@ -75,7 +75,9 @@ v02 inserted M, so every v01 column from M onward moved one to the right; **rows
   production files equal the legacy config + schema pair, string for string.
 
 Task settings (`QuestionnaireValidation/Config/ValidationTaskSettings`, shared with RLQ), all strings on the node's `parameters`:
-`deviationThreshold` (required; invariant decimal, finite, ≥ 0), `materialChangeExplanationTriggers`
+`deviationThreshold` (required; invariant decimal, finite, ≥ 0), `deviationMinimumValue` (optional, default 0;
+invariant decimal, finite, ≥ 0: the deviation is checked only when `max(|cur|, |prev|)` ≥ the minimum — the
+`minimumValue` of `GdAnswerDeviationCell` / `GdV02AnswerDeviationCell`), `materialChangeExplanationTriggers`
 (v02 only and required there; `;`-separated, e.g. `"Yes"`), `severityOverrides` (optional;
 `"id=Severity;id=Severity"`, Severity = `FindingEvaluation` name). All problems are reported in one
 `Invalid task parameter(s): …` error; unknown override ids still fail inside the pipeline.
@@ -160,11 +162,12 @@ Common to both (ids from `GdV01Profile` / `GdV02Profile`; cells use the answer a
 | `input-cell.answer.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `H` (native value used for numbers) |
 | `input-cell.material-change.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `L` |
 | `constraint.answer-dv.validation-rule-changed` / `constraint.material-change-dv.validation-rule-changed` | Error | FrozenConstraint | `H` / `L` (current vs template DV, answers paired by AnswerId) |
-| `cross-year.answer-deviation` | Information | Deviation | `H` (template-joined + Agree only; WholeNumber/Decimal; previous ≠ 0; relative ≥ DeviationThreshold; native-first per side) |
+| `cross-year.answer-deviation` | Information | Deviation | `H` (template-joined + Agree only; WholeNumber/Decimal; previous ≠ 0; relative ≥ DeviationThreshold; max(|cur|, |prev|) ≥ DeviationMinimumValue; native-first per side) |
 | `input-cell.explanation.incomplete` | Error | MissingResponse | `K{row}` (I present, K blank; not for an allowed-empty answer whose H is blank) |
 | `structure.question-removed` / `-added` / `-row-shifted` | Error | Structure | xref column |
 
-Messages: `…missing` says `Missing data.`. `…not-conformant` checks the value against the **response's own** DV
+Messages: `input-cell.answer.missing` says `Missing data.`; `input-cell.material-change.missing` says
+`Material change of definition: No answer provided.` (`InputCellMessages.MaterialChangeMissing`, shared with RLQ, since 2026-12-17). `…not-conformant` checks the value against the **response's own** DV
 rule (each workbook is DV-patched from itself; a changed rule is the separate `validation-rule-changed` finding) and
 names that rule; when the template's rule differs it shows both — `Expected (template): … Actual (response): …`.
 `validation-rule-changed` always shows both, readable but with lists unresolved (it compares the raw rule), and

@@ -41,6 +41,10 @@ public sealed class RlqV02Config
     // is flagged. Required, no code default: a negative value is a config error (see Validate()).
     public double DeviationThreshold { get; init; }
 
+    // Minimum magnitude for the cross-year deviation check: it runs only when max(|current|, |previous|) is at
+    // least this value. 0 (the default) = no minimum. Node parameter deviationMinimumValue.
+    public double DeviationMinimumValue { get; init; }
+
     // The set of MaterialChange cell values that make the HowExplanation (M) column conditionally
     // required. Empty [] is invalid: an auditor-supplied config must always declare at least one
     // trigger value.
@@ -88,6 +92,8 @@ public sealed class RlqV02Config
 
         if (DeviationThreshold < 0)
             errors.Add("DeviationThreshold must be >= 0.");
+        if (DeviationMinimumValue < 0)
+            errors.Add("DeviationMinimumValue must be >= 0.");
 
         if (MaterialChangeExplanationTriggers.Count == 0)
             errors.Add("MaterialChangeExplanationTriggers must not be empty.");
