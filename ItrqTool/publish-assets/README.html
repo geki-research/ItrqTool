@@ -165,7 +165,13 @@ made, and places the checklist in a delivery folder under the same name:</p>
         "previousResponse": "load-previous-response.output"
       },
       "outputs": { "report": "clq-v02-validation-report.json" },
-      "parameters": { "configurationFullFilename": "configs/clq-v02-validation-config.json" } },
+      "parameters": {
+        "currentStructureFullFilename": "configs/clq-v02.json",
+        "previousStructureFullFilename": "configs/clq-v02.json",
+        "allowedAnswers": "1;2;3;4",
+        "allowedStabilityAnswers": "Yes;No",
+        "deviationThreshold": "2"
+      } },
     { "id": "assemble", "type": "FeedbackChecklistAssembler",
       "inputs": { "findings01": "validate.report" },
       "outputs": { "checklist": "[[load-current-response.output:fileNameExclExt]]_[[runTimestamp]].xlsx" },
@@ -539,7 +545,7 @@ file of that day.</p>
     "type": "ControlLevelQuestionValidation_v01",
     "family": "Validation",
     "title": "Validate a CLQ v01 response",
-    "summary": "Checks the current year's Control Level Questions response against the empty auditor template (structure, unchanged reference texts and rules, required and allowed answers) and against the previous year's response (question identity, answer deviation). Writes a findings report for the FeedbackChecklistAssembler. Findings are results, not failures: the task fails only on unreadable files or an invalid configuration.",
+    "summary": "Checks the current year's Control Level Questions response against the empty auditor template (structure, unchanged reference texts and rules, required and allowed answers) and against the previous year's response (question identity, answer deviation). Writes a findings report for the FeedbackChecklistAssembler. Findings are results, not failures: the task fails only on unreadable files, an invalid structure file or invalid parameters.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's CLQ v01 response.", "example": "load-current-response.output" },
@@ -550,10 +556,14 @@ file of that day.</p>
       { "key": "report", "description": "Findings report (JSON).", "example": "clq-v01-validation-report.json" }
     ],
     "parameters": [
-      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration: sheet, columns, chapter and section rows, allowed answers, deviation threshold, severity overrides.", "example": "configs/clq-v01-validation-config.json" },
+      { "key": "currentStructureFullFilename", "required": true, "description": "CLQ v01 structure file (current response and template): sheet, header row, columns, chapters and sections.", "example": "configs/clq-v01.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "CLQ v01 structure file of the previous year (previous response). It has the same columns as the current file, but their positions, the rows, chapters, sections and headers may differ; name the current file again if nothing changed.", "example": "configs/clq-v01.json" },
+      { "key": "allowedAnswers", "required": true, "description": "Answers allowed in the answer column (H), separated by semicolons, in the order the finding lists them.", "example": "1;2;3;4" },
+      { "key": "deviationThreshold", "required": true, "description": "Absolute cross-year deviation that raises a finding, as a whole number (2: an answer that moved from 1 to 3 is reported, 1 to 2 is not).", "example": "2" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["clq-v01-validation-config.json"]
+    "configs": ["clq-v01.json"]
   },
   {
     "type": "ControlLevelQuestionValidation_v02",
@@ -570,10 +580,15 @@ file of that day.</p>
       { "key": "report", "description": "Findings report (JSON).", "example": "clq-v02-validation-report.json" }
     ],
     "parameters": [
-      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration for CLQ v02.", "example": "configs/clq-v02-validation-config.json" },
+      { "key": "currentStructureFullFilename", "required": true, "description": "CLQ v02 structure file (current response and template): sheet, header row, columns, chapters and sections.", "example": "configs/clq-v02.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "CLQ v02 structure file of the previous year (previous response). It has the same columns as the current file, but their positions, the rows, chapters, sections and headers may differ; name the current file again if nothing changed.", "example": "configs/clq-v02.json" },
+      { "key": "allowedAnswers", "required": true, "description": "Answers allowed in the answer column (H), separated by semicolons, in the order the finding lists them.", "example": "1;2;3;4" },
+      { "key": "allowedStabilityAnswers", "required": true, "description": "Answers allowed in the answer-stability column (K), separated by semicolons.", "example": "Yes;No" },
+      { "key": "deviationThreshold", "required": true, "description": "Absolute cross-year deviation that raises a finding, as a whole number (2: an answer that moved from 1 to 3 is reported, 1 to 2 is not).", "example": "2" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["clq-v02-validation-config.json"]
+    "configs": ["clq-v02.json"]
   },
   {
     "type": "RiskLevelQuestionValidation_v01",

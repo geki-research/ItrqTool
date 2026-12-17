@@ -57,11 +57,13 @@ public sealed class ClqV01EndToEndWorkflowTests
         ClqV01WorkbookWriter.Write(previousPath, config.SheetName, scenario.Trio.Previous);
 
         // ── Stage configs under BaseDirectory so tasks can open them by their
-        //    relative configurationFullFilename ("configs/…") against CWD == BaseDirectory.
+        //    relative paths ("configs/…") against CWD == BaseDirectory: the CLQ structure file the
+        //    validate node names twice (current and previous year) and the assembler config.
         var configsOut = Path.Combine(AppContext.BaseDirectory, "configs");
         Directory.CreateDirectory(configsOut);
-        File.Copy(configAbsPath,
-            Path.Combine(configsOut, "clq-v01-validation-config.json"), overwrite: true);
+        File.Copy(
+            Path.Combine(solutionRoot.FullName, "configs", "clq-v01.json"),
+            Path.Combine(configsOut, "clq-v01.json"), overwrite: true);
         File.Copy(
             Path.Combine(solutionRoot.FullName, "configs", "feedback-checklist-assembler-config.json"),
             Path.Combine(configsOut, "feedback-checklist-assembler-config.json"), overwrite: true);

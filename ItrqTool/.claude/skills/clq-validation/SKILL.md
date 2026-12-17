@@ -1,6 +1,6 @@
 ---
 name: clq-validation
-description: CLQ_v01 validation task (ControlLevelQuestionValidationV01Task, TaskType "ControlLevelQuestionValidation_v01"). Within-year checks (structure, frozen values/constraints, input validity) and cross-year identity checks against the previous-year response. The 18 CLQ findings from ClqBaselineFindings.All (ids, default severities, ValidationCheck mapping, gating rules), config shape (columns D/E/F/H/I/J/M/N — no K stability column, that is v02's extension), DvPatcher mechanics (one DvRole: answer H), the file-source convention (StaticFileSource now / DynamicFileSource later), the five-node trial workflow topology, and the integration trial (193 real-question trio, 23 seeded findings). Load when working on the CLQ_v01 validation task, its config, the alignment engine, the check catalogue, or the trial scenario.
+description: CLQ_v01 validation task (ControlLevelQuestionValidationV01Task, TaskType "ControlLevelQuestionValidation_v01"). Within-year checks (structure, frozen values/constraints, input validity) and cross-year identity checks against the previous-year response. The 18 CLQ findings from ClqBaselineFindings.All (ids, default severities, ValidationCheck mapping, gating rules), structure file configs/clq-v01.json (ClqStructure, currentStructureFullFilename + previousStructureFullFilename, previous read with its own geometry, in-memory structure gate) and the task-setting node parameters (allowedAnswers, deviationThreshold — absolute whole number, severityOverrides; ClqValidationTaskSettings), the runtime config ClqV01Config (columns D/E/F/H/I/J/M/N — no K stability column, that is v02's extension; the legacy clq-v01-validation-config.json is read by CLQ inject only), DvPatcher mechanics (one DvRole: answer H), the file-source convention (StaticFileSource now / DynamicFileSource later), the five-node trial workflow topology, and the integration trial (193 real-question trio, 23 seeded findings). Load when working on the CLQ_v01 validation task, its config, the alignment engine, the check catalogue, or the trial scenario.
 ---
 
 # CLQ_v01 — Control-Level-Question validation
@@ -10,26 +10,67 @@ validates a current-year Control-Level-Question response against the empty audit
 (within-year: structural integrity, frozen values, and frozen constraints) and the previous-year
 response (cross-year: question identity). It emits a `ValidationReport` JSON consumed by the
 downstream `FeedbackChecklistAssembler`. Built on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation`
-core via `ClqV01Profile`; `ValidationPipeline.Run<ClqV01Question>` wires read → parse → DV-patch →
-align → `ClqBaselineChecks` → serialize.
+core via `ClqV01Profile`; `ValidationPipeline.Run<ClqV01Question>` (with a previous profile: the previous
+response is read in its own geometry) wires read → parse → DV-patch → align → `ClqBaselineChecks` → serialize.
 
 ## Task contract
 
 | | |
 |---|---|
 | **TaskType** | `ControlLevelQuestionValidation_v01` |
-| **Parameter** | `configurationFullFilename` — path to the CLQ_v01 config JSON (absolute paths used as-is; relative paths resolved against `AppContext.BaseDirectory` via `ConfigPathResolver`, like `StaticFileSource`/assembler); optional `requestedDataNotApplicable` — `RequestedData` of every finding (CLQ has no requested-type column; default `N/A`; see the `RequestedData` convention in `clq-validation-v02`) |
+| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): CLQ v01 structure files (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `allowedAnswers` (required, `;`-separated, e.g. `1;2;3;4`), `deviationThreshold` (required, absolute whole number > 0, e.g. `2`), `severityOverrides` (optional) — see "Structure files and task settings"; optional `requestedDataNotApplicable` — `RequestedData` of every finding (CLQ has no requested-type column; default `N/A`; see the `RequestedData` convention in `clq-validation-v02`) |
 | **Input** `currentResponse` | Current-year response workbook path (wired from the file-source task) |
 | **Input** `emptyTemplate` | Empty auditor template workbook path (wired from file-source) |
 | **Input** `previousResponse` | Previous-year response workbook path (wired from file-source) |
 | **Output** `report` | `ValidationReport` JSON (serialized via `ValidationReportSerializer`) |
 
-**`Succeeded:false`** is emitted ONLY for an unreadable/missing file or an invalid/under-specified
-config. A `Fatal` finding is data in the report — it does NOT fail the task.
+**`Succeeded:false`** is emitted ONLY for missing/invalid parameters (one `Invalid task parameter(s): …`
+message; an unknown `severityOverrides` id is reported the same way once the catalogue is assembled), missing
+inputs/files, an invalid structure file (`Structure file error (<path>): …`), a schema asset error, or an
+unexpected exception (e.g. a missing sheet). A `Fatal` finding is data in the report — it does NOT fail the
+task. Ctor injects `IExcelStructureReader` + `IEnumerable<ISchemaVerificationStrategy>` + `ILogger<…>`. A node
+that still names the old `configurationFullFilename` gets the plain missing-parameter error (no special case,
+like GD/RLQ).
 
-## Config (`ClqV01Config`)
+## Structure files and task settings
 
-One config governs all three workbooks (they share the same internal format and sheet name).
+**Structure lives in one file per CLQ version and reference year; task settings live on the workflow node**
+(the GD/RLQ model, since 2026-12-17). `configs/clq-v01.json` (`QuestionnaireStructure/ClqStructure`, loaded by
+`ClqStructureLoader.Load(json, "v01")`; format in the `identity-check` skill, which shares the files) states the
+sheet, header row, each role's letter + header (strengths/weaknesses headers in row 3), the chapters and the
+sections. `ClqStructure.ToV01Config(settings)` maps a file plus the settings to the unchanged `ClqV01Config`
+(profile, parser, patcher and checks are unchanged); `ToWorksheetSchema()` feeds the structure gate (one
+`InMemoryWorksheetStructureMediator` per file).
+
+- Task settings: `QuestionnaireValidation/Config/ClqValidationTaskSettings.TryParse(parameters, withStability: false)`
+  — `allowedAnswers` (required; `;`-separated, trimmed, no empty entries, order kept: the
+  `answer-not-in-allowed-set` message lists them), `deviationThreshold` (required; invariant whole number > 0 — an
+  ABSOLUTE difference, unlike the GD/RLQ relative fraction), `severityOverrides` (optional, `id=Severity;…`).
+  `allowedStabilityAnswers` (v02's), `materialChangeExplanationTriggers` and `deviationMinimumValue` (GD/RLQ's) are
+  rejected: `… is not used by this task; remove it.` Every problem is reported in one message.
+- **Allowed answers are node parameters** (user decision 2026-12-17; may be replaced later). Deriving them from the
+  template's answer DV, as GD/RLQ do for the material-change vocabulary, would change the shipped findings (VCP)
+  and needs its own PO decision.
+- **Two files:** the previous response is gated, read, parsed and DV-patched with `previousStructureFullFilename`
+  (its own letters, rows, headers and sheet name; same role set, because both load as v01) through the
+  `ValidationPipeline.Run` overload with a `previousProfile`; current and template use
+  `currentStructureFullFilename`. Naming one file twice is the single-file behaviour. Alignment and every check use
+  the current profile and the node's settings (the previous answer is judged against the same `allowedAnswers`,
+  as with the legacy single config). A malformed previous key is reported at the previous file's XrefId column
+  (`ClqBaselineChecks.Run(…, previousXrefIdColumn)`, via `ClqV01Profile.Build(config, previousXrefIdColumn)`).
+- **Chapter and section names are not checked by validation** (VCP: findings unchanged); `expectedName` is used by
+  the identity check only. Current vs template chapter/section names are still compared (`ReferenceTextAltered`).
+
+**Legacy, inject-only:** `configs/clq-v01-validation-config.json` and `schemas/clq-v01.structure.json` are no longer
+read by CLQ validation; CLQ inject still reads them (see `inject-tasks`) — do not delete or edit them.
+`StructureFileLegacyParityTests` pin that the structure file plus the legacy settings equal the legacy config field
+for field (and that the trial workflow's settings are the legacy ones); `ClqV01ProductionConfigAssetTests` still pin
+the legacy config.
+
+## Runtime config (`ClqV01Config`)
+
+Built by `ClqStructure.ToV01Config(settings)` — no longer loaded from a file by validation (CLQ inject still loads
+the legacy file into it). One config governs current and template; the previous response gets its own (geometry only).
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -50,20 +91,19 @@ One config governs all three workbooks (they share the same internal format and 
 
 **`SectionRows` format:** `"<sectionRow>:<firstQuestionRow>-<lastQuestionRow>"` — same format as
 the CLQ-diff config. `sectionRow` must be a positive integer; `firstQuestionRow > sectionRow`;
-`lastQuestionRow ≥ firstQuestionRow`. A malformed entry throws `FormatException`, caught by the
-loader → `Succeeded:false`.
+`lastQuestionRow ≥ firstQuestionRow`. `ToV01Config` writes the structure file's sections in this format
+(already validated by the structure loader).
 
-**Config loads** via `ConfigLoader.Load<ClqV01Config>(json, c => c.Validate())`
-(the generic loader — NOT a v01-specific loader class). Two-phase: structural errors collected at load
-(strict: `UnmappedMemberHandling.Disallow`, bad enum values fail, blank column letters fail, empty
-`AllowedAnswers` fail, non-positive `DeviationThreshold` fails — all errors collected before throwing
-`ConfigException`); severity-override-key errors inside `ValidationPipeline.Run`.
+**Legacy file load** (CLQ inject only) via `ConfigLoader.Load<ClqV01Config>(json, c => c.Validate())`
+(strict: `UnmappedMemberHandling.Disallow`, blank column letters, empty `AllowedAnswers`, non-positive
+`DeviationThreshold` fail — all errors collected before throwing `ConfigException`). Severity-override-key errors
+surface inside `ValidationPipeline.Run`.
 
-### Production config (`configs/clq-v01-validation-config.json`)
+### Production values
 
-Sheet `"IT Risk Control Self-Assessment"`, columns D/E/F/H/I/J/M/N as above,
-7 chapter rows `[4, 51, 86, 145, 177, 191, 205]`, 30 section ranges,
-`AllowedAnswers ["1","2","3","4"]`, `DeviationThreshold 2`, `SeverityOverrides {}`.
+`configs/clq-v01.json`: sheet `"IT Risk Control Self-Assessment"`, columns D/E/F/H/I/J/M/N as above,
+7 chapter rows `[4, 51, 86, 145, 177, 191, 205]`, 30 section ranges. Trial workflow node settings:
+`allowedAnswers "1;2;3;4"`, `deviationThreshold "2"`, no `severityOverrides` (= the legacy config's values).
 
 ## The 18 findings
 
@@ -157,7 +197,8 @@ previous answer is unusable.
 answer-column DV from `IExcelStructureReader.ReadCells` (address-driven, range
 `{AnswerColumn}{firstRow}:{AnswerColumn}{lastRow}`). This is required because `ReadRows`/`CellsUsed`
 skips blank cells, so blank template H cells that carry a DV-list rule would otherwise have null DV.
-Applied to all three workbooks before alignment, via `ValidationPipeline.Run`.
+Applied to all three workbooks before alignment, via `ValidationPipeline.Run` (the previous response at
+its own file's answer column).
 
 ## File-source convention
 
@@ -187,12 +228,20 @@ checklist as an **`.xlsx`** workbook via `ClosedXmlFeedbackChecklistWriter` (not
 `templates/feedback-checklist-template.xlsx` and maps the nine `ChecklistColumn` fields to columns
 A–I of the "Checklist" sheet.
 
-Committed workflow file: `workflows/clq-v01-validation-trial.json`.
+Committed workflow file: `workflows/clq-v01-validation-trial.json` (the validate node names
+`configs/clq-v01.json` as both structure files, plus `allowedAnswers "1;2;3;4"` and `deviationThreshold "2"`).
 
 ## Trial / worked example
 
 Integration tests in `tests/ItrqTool.Integration.Tests/ClqV01/`:
 
+- **Task parameters:** `WorksheetStructure/ClqTaskParameters.For("v0x")` — the production structure file for both
+  years plus the production settings. The fixture factories still lay workbooks out from the legacy config
+  (identical by `StructureFileLegacyParityTests`).
+- **`ClqV01PreviousStructurePerturbationTests`** — the previous workbook gets a row inserted above the last chapter
+  (rows 205+ move down one) and a changed xrefId header; read with its own structure file, exactly one deviation
+  (`H208`, `4 → 2`; the last question of its section) is reported; read with the current file, the gate fails and the
+  question lands on a section header row, so the deviation is missed.
 - **`ClqV01BaselineFactory`** builds a zero-findings trio from the config structure, using 193
   **real audit question texts** loaded from the embedded resource
   `ClqV01/clq-v01-trial-questions.txt`. Texts are globally distinct so the cross-year Hungarian

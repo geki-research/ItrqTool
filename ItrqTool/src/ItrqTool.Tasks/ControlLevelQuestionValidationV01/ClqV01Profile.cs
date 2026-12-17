@@ -17,7 +17,7 @@ namespace ItrqTool.Tasks.ControlLevelQuestionValidationV01;
 // the JSON config — the profile CODE is v02's minus stability.
 public static class ClqV01Profile
 {
-    public static ValidationPipelineProfile<ClqV01Question> Build(ClqV01Config config)
+    public static ValidationPipelineProfile<ClqV01Question> Build(ClqV01Config config, string? previousXrefIdColumn = null)
     {
         var roleMap = new ClqBaselineRoleMap<ClqV01Question>(
             Guidance:                 q => q.Guidance,
@@ -76,7 +76,7 @@ public static class ClqV01Profile
                  }),
             ],
             BaselineDescriptors: ClqBaselineFindings.All,
-            RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(alignment, roleMap, config, emitter),
+            RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(alignment, roleMap, config, emitter, previousXrefIdColumn),
             Extensions: []);
     }
 

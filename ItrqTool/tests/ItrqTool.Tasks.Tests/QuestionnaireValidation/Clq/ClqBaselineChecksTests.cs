@@ -61,6 +61,33 @@ public sealed class ClqBaselineChecksTests
         findings.Should().Contain(f => f.CheckResult.Contains("previous response"));
     }
 
+    // The previous year's structure file may place its XrefId column elsewhere: a previous-response key is
+    // addressed there, current and template keys stay at this year's column.
+    [Fact]
+    public void MalformedKey_InPreviousResponse_IsAddressedAtThePreviousXrefColumn()
+    {
+        var malformed = new[]
+        {
+            new MalformedKey(ValidationWorkbook.CurrentResponse, 10, null, MalformedKeyReason.Blank),
+            new MalformedKey(ValidationWorkbook.EmptyTemplate, 11, "DUP", MalformedKeyReason.Duplicate),
+            new MalformedKey(ValidationWorkbook.PreviousResponse, 12, null, MalformedKeyReason.Blank),
+        };
+
+        var findings = ClqBaselineChecks.Run(
+            Result(malformed: malformed), DefaultRoles, ClqBaselineTestHarness.Config(), Emitter(), previousXrefIdColumn: "T");
+
+        findings.Select(f => f.CellAddresses).Should().Equal("N10", "N11", "T12");
+    }
+
+    // Without a previous column (the default), every key is addressed at this year's column, as before.
+    [Fact]
+    public void MalformedKey_WithoutPreviousXrefColumn_UsesTheConfiguredColumnForEveryWorkbook()
+    {
+        var malformed = new[] { new MalformedKey(ValidationWorkbook.PreviousResponse, 12, null, MalformedKeyReason.Blank) };
+
+        OnlyFinding(Run(Result(malformed: malformed))).CellAddresses.Should().Be("N12");
+    }
+
     [Fact]
     public void MalformedKey_Guard_SkipsNumberFormatCheck()
     {

@@ -1,3 +1,5 @@
+using ItrqTool.Tasks.ControlLevelQuestionValidationV01;
+using ItrqTool.Tasks.ControlLevelQuestionValidationV02;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 using ItrqTool.Tasks.WorksheetStructure;
@@ -11,8 +13,10 @@ namespace ItrqTool.Tasks.QuestionnaireStructure;
 // a per-column header row (the strengths / weaknesses headers sit in row 3). The text column holds the
 // chapter and section names as well as the question text, whose "1.2)" prefix is the question number.
 //
-// The existing CLQ validation, diff and inject tasks still read their config + schema pairs; the files
-// state the same letters, rows and headers (ClqStructureLegacyParityTests).
+// Read by the identity check and by CLQ validation (ControlLevelQuestionValidation_v01/_v02, which maps a
+// file plus the node's task settings to its runtime config: ToV01Config / ToV02Config). CLQ diff and inject
+// still read their config + schema pairs; the files state the same letters, rows and headers
+// (StructureFileLegacyParityTests).
 public sealed class ClqStructure
 {
     public string? Questionnaire { get; init; }
@@ -68,6 +72,65 @@ public sealed class ClqStructure
     /// <summary>The header check of a validated file as the worksheet-structure gate consumes it.</summary>
     public WorksheetStructureSchema ToWorksheetSchema() =>
         StructureRules.ToWorksheetSchema(Questionnaire!, Version!, SheetName!, HeaderRow!.Value, Columns!.Roles(Version!));
+
+    /// <summary>Maps a validated v01 file plus the node's task settings to the CLQ v01 runtime config.</summary>
+    public ClqV01Config ToV01Config(ClqValidationTaskSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var c = Columns!;
+        return new ClqV01Config
+        {
+            TextColumn                = c.Text!.Column!,
+            GuidanceColumn            = c.Guidance!.Column!,
+            PreviousAnswerColumn      = c.PreviousAnswer!.Column!,
+            PreviousExplanationColumn = c.PreviousExplanation!.Column!,
+            AnswerColumn              = c.Answer!.Column!,
+            StrengthsColumn           = c.Strengths!.Column!,
+            WeaknessesColumn          = c.Weaknesses!.Column!,
+            ProvidedByColumn          = c.ProvidedBy!.Column!,
+            XrefIdColumn              = c.XrefId!.Column!,
+            SheetName                 = SheetName!,
+            ChapterRows               = ChapterRows(),
+            SectionRows               = SectionRows(),
+            AllowedAnswers            = settings.AllowedAnswers,
+            DeviationThreshold        = settings.DeviationThreshold,
+            SeverityOverrides         = settings.SeverityOverrides,
+        };
+    }
+
+    /// <summary>Maps a validated v02 file plus the node's task settings to the CLQ v02 runtime config.</summary>
+    public ControlLevelQuestionValidationV02Config ToV02Config(ClqValidationTaskSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var c = Columns!;
+        return new ControlLevelQuestionValidationV02Config
+        {
+            TextColumn                = c.Text!.Column!,
+            GuidanceColumn            = c.Guidance!.Column!,
+            PreviousAnswerColumn      = c.PreviousAnswer!.Column!,
+            PreviousExplanationColumn = c.PreviousExplanation!.Column!,
+            AnswerColumn              = c.Answer!.Column!,
+            StrengthsColumn           = c.Strengths!.Column!,
+            WeaknessesColumn          = c.Weaknesses!.Column!,
+            AnswerStabilityColumn     = c.AnswerStability!.Column!,
+            ProvidedByColumn          = c.ProvidedBy!.Column!,
+            XrefIdColumn              = c.XrefId!.Column!,
+            SheetName                 = SheetName!,
+            ChapterRows               = ChapterRows(),
+            SectionRows               = SectionRows(),
+            AllowedAnswers            = settings.AllowedAnswers,
+            AllowedStabilityAnswers   = settings.AllowedStabilityAnswers,
+            DeviationThreshold        = settings.DeviationThreshold,
+            SeverityOverrides         = settings.SeverityOverrides,
+        };
+    }
+
+    // The chapter rows and "<header>:<first>-<last>" section strings of the legacy configs, in file order.
+    private IReadOnlyList<string> ChapterRows() =>
+        Chapters!.Select(ch => ch!.Row!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+
+    private IReadOnlyList<string> SectionRows() =>
+        Sections!.Select(s => $"{s!.HeaderRow}:{s.FirstDataRow}-{s.LastDataRow}").ToList();
 }
 
 /// <summary>

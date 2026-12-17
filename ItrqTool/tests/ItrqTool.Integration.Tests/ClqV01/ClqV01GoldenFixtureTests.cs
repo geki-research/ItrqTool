@@ -108,7 +108,7 @@ public static class ClqV01GoldenHarness
                 NullLogger<ClosedXmlExcelStructureReader>.Instance);
             var task = new ControlLevelQuestionValidationV01Task(
                 reader,
-                StructureGateTestSupport.Mediator(reader),
+                StructureGateTestSupport.Strategies,
                 NullLogger<ControlLevelQuestionValidationV01Task>.Instance);
 
             var ctx = new TaskExecutionContext(
@@ -123,10 +123,7 @@ public static class ClqV01GoldenHarness
                 Logger: NullLogger.Instance,
                 WorkingDirectory: dir)
             {
-                Parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["configurationFullFilename"] = configPath
-                }
+                Parameters = ClqTaskParameters.For("v01")
             };
 
             var result = await task.ExecuteAsync(ctx, CancellationToken.None);

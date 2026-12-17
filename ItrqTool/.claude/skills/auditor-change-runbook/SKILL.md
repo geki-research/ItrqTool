@@ -40,9 +40,12 @@ frozen contract of the shipped version. Branch the version; do not retrofit the 
 > Per VCP: apply these steps to a **new or under-development** version's stack (vN+1). An auditor
 > structural change spawns a new version; never mutate a *shipped* version's config/record/profile in place.
 
-1. **Config asset** (`configs/clq-vXX-validation-config.json`): add the column letter; if the column has
-   a fixed allowed-set, add it (e.g. `AllowedStabilityAnswers`). Mind address shifts — inserting a column
-   may push later roles (in v02, answer-stability at **K** pushed provided-by **M→N**, xref-id **N→O**).
+1. **Structure file + settings** (`configs/clq-vXX.json`, `ClqStructure`): add the role with its letter and header
+   (a new `ClqStructureColumns` property, part of the new version only in `Roles(version)`); if the column has a
+   fixed allowed-set, add a node setting for it (e.g. `allowedStabilityAnswers` in `ClqValidationTaskSettings`) and
+   map both in `ToVXXConfig`. Mind address shifts — inserting a column may push later roles (in v02,
+   answer-stability at **K** pushed provided-by **M→N**, xref-id **N→O**). *(The v02 "add column K" example below
+   was built when the CLQ validators still read `clq-vXX-validation-config.json`; that file is now CLQ inject's.)*
 2. **Config record** (`…VXXConfig : IClqBaselineConfig`): add the column property (+ the allowed-set
    property); add `Validate()` rules (non-blank letter; non-empty allowed-set). Loading stays on the
    generic `ConfigLoader.Load<…>(json, c => c.Validate())` — do NOT add a per-version loader.

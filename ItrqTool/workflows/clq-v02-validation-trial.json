@@ -39,7 +39,11 @@
       },
       "outputs": { "report": "clq-v02-validation-report.json" },
       "parameters": {
-        "configurationFullFilename": "configs/clq-v02-validation-config.json"
+        "currentStructureFullFilename": "configs/clq-v02.json",
+        "previousStructureFullFilename": "configs/clq-v02.json",
+        "allowedAnswers": "1;2;3;4",
+        "allowedStabilityAnswers": "Yes;No",
+        "deviationThreshold": "2"
       }
     },
     {

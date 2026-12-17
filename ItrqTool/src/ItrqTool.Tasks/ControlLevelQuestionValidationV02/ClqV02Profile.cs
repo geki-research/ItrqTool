@@ -10,7 +10,7 @@ namespace ItrqTool.Tasks.ControlLevelQuestionValidationV02;
 public static class ClqV02Profile
 {
     public static ValidationPipelineProfile<ClqV02Question> Build(
-        ControlLevelQuestionValidationV02Config config)
+        ControlLevelQuestionValidationV02Config config, string? previousXrefIdColumn = null)
     {
         var roleMap = new ClqBaselineRoleMap<ClqV02Question>(
             Guidance:                 q => q.Guidance,
@@ -82,7 +82,7 @@ public static class ClqV02Profile
                  }),
             ],
             BaselineDescriptors: ClqBaselineFindings.All,
-            RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(alignment, roleMap, config, emitter),
+            RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(alignment, roleMap, config, emitter, previousXrefIdColumn),
             Extensions:
             [
                 new RequiredInputCell<ClqV02Question>(

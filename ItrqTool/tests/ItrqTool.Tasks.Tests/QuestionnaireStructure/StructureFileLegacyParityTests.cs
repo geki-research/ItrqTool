@@ -12,9 +12,9 @@ namespace ItrqTool.Tasks.Tests.QuestionnaireStructure;
 
 /// <summary>
 /// The CLQ and RLQ structure files (configs/clq-v0x.json, rlq-v0x.json, rlq-ed-v0x.json) state the same
-/// worksheet facts as the legacy config + schema pairs the existing tasks still read: the same letters,
-/// sheet, section and chapter rows, and the same headers, string for string. Chapter and section names
-/// are new facts the legacy pairs never stated.
+/// worksheet facts as the legacy config + schema pairs that CLQ/RLQ inject (and CLQ/RLQ validation before
+/// they moved to the structure files) read: the same letters, sheet, section and chapter rows, and the same
+/// headers, string for string. Chapter and section names are new facts the legacy pairs never stated.
 /// </summary>
 public sealed class StructureFileLegacyParityTests
 {
@@ -86,6 +86,69 @@ public sealed class StructureFileLegacyParityTests
         structure.ToLayout().Should().BeEquivalentTo(
             LayoutParser.Parse(legacy.ChapterRows, legacy.SectionRows, legacy.TextColumn, legacy.TextColumn, legacy.TextColumn),
             o => o.WithStrictOrdering());
+    }
+
+    // CLQ validation reads the structure file plus the node's settings: with the legacy settings that is the
+    // legacy config, field for field (so the shipped findings are unchanged).
+    [Fact]
+    public void ClqV01_PlusLegacySettings_EqualsLegacyConfig()
+    {
+        var legacy = ConfigLoader.Load<ClqV01Config>(Config("clq-v01-validation-config.json"), c => c.Validate());
+
+        var mapped = ClqStructureLoader.Load(Config("clq-v01.json"), "v01").ToV01Config(
+            new ClqValidationTaskSettings(legacy.AllowedAnswers, [], legacy.DeviationThreshold, legacy.SeverityOverrides));
+
+        mapped.Should().BeEquivalentTo(legacy, o => o.WithStrictOrdering());
+        mapped.Validate().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ClqV02_PlusLegacySettings_EqualsLegacyConfig()
+    {
+        var legacy = ConfigLoader.Load<ControlLevelQuestionValidationV02Config>(
+            Config("clq-v02-validation-config.json"), c => c.Validate());
+
+        var mapped = ClqStructureLoader.Load(Config("clq-v02.json"), "v02").ToV02Config(
+            new ClqValidationTaskSettings(
+                legacy.AllowedAnswers, legacy.AllowedStabilityAnswers, legacy.DeviationThreshold, legacy.SeverityOverrides));
+
+        mapped.Should().BeEquivalentTo(legacy, o => o.WithStrictOrdering());
+        mapped.Validate().Should().BeEmpty();
+    }
+
+    // The trial workflows carry the legacy settings as node parameters: parsed, they are the legacy settings.
+    [Theory]
+    [InlineData("v01", "clq-v01-validation-config.json")]
+    [InlineData("v02", "clq-v02-validation-config.json")]
+    public void ClqTrialWorkflowSettings_EqualLegacySettings(string version, string legacyFile)
+    {
+        var workflow = System.Text.Json.JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(SolutionRoot(), "workflows", $"clq-{version}-validation-trial.json")));
+        var node = workflow.RootElement.GetProperty("tasks").EnumerateArray()
+            .Single(t => t.GetProperty("type").GetString() == $"ControlLevelQuestionValidation_{version}");
+        var parameters = node.GetProperty("parameters").EnumerateObject()
+            .ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.OrdinalIgnoreCase);
+
+        ClqValidationTaskSettings.TryParse(parameters, withStability: version == "v02", out var settings)
+            .Should().BeEmpty();
+        parameters["currentStructureFullFilename"].Should().Be($"configs/clq-{version}.json");
+        parameters["previousStructureFullFilename"].Should().Be($"configs/clq-{version}.json");
+
+        if (version == "v01")
+        {
+            var legacy = ConfigLoader.Load<ClqV01Config>(Config(legacyFile), c => c.Validate());
+            settings!.AllowedAnswers.Should().Equal(legacy.AllowedAnswers);
+            settings.DeviationThreshold.Should().Be(legacy.DeviationThreshold);
+            settings.SeverityOverrides.Should().BeEquivalentTo(legacy.SeverityOverrides);
+        }
+        else
+        {
+            var legacy = ConfigLoader.Load<ControlLevelQuestionValidationV02Config>(Config(legacyFile), c => c.Validate());
+            settings!.AllowedAnswers.Should().Equal(legacy.AllowedAnswers);
+            settings.AllowedStabilityAnswers.Should().Equal(legacy.AllowedStabilityAnswers);
+            settings.DeviationThreshold.Should().Be(legacy.DeviationThreshold);
+            settings.SeverityOverrides.Should().BeEquivalentTo(legacy.SeverityOverrides);
+        }
     }
 
     // ── RLQ and RLQ-ED ──

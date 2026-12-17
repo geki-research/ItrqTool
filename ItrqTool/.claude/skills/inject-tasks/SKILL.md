@@ -134,6 +134,8 @@ current-answer column's DV at the answer anchor row), current-explanations → p
 These two files and `schemas/gd-v0x.structure.json` are **legacy, read by GD inject only**: GD validation
 moved to the single structure files `configs/gd-v0x.json` (see `gd-validation`); GD inject keeps the legacy
 pair until it migrates — do not delete or edit them.
+Likewise `configs/clq-v0x-validation-config.json` and `schemas/clq-v0x.structure.json` are **legacy, read by CLQ
+inject only** since CLQ validation moved to `configs/clq-v0x.json` plus node settings (see `clq-validation`).
 
 **CLQ v02→v01** (`ClqInjectMapper`): always the **reference** writes into the v01 template — previous
 answer → F, a merged explanation → G (`ExplanationStrengthsPrefix` + strengths and

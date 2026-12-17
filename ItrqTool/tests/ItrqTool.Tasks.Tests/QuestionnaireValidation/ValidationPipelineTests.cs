@@ -33,12 +33,22 @@ public sealed class ValidationPipelineTests
             _cells = cells ?? [];
         }
 
+        // Every (file, sheet) read, in call order.
+        public List<(string File, string Sheet)> RowReads { get; } = [];
+        public List<(string File, string Sheet, string Ranges)> CellReads { get; } = [];
+
         public IReadOnlyList<ExcelRowStructure> ReadRows(string filePath, string sheetName)
-            => _rows.TryGetValue(filePath, out var r) ? r : Array.Empty<ExcelRowStructure>();
+        {
+            RowReads.Add((filePath, sheetName));
+            return _rows.TryGetValue(filePath, out var r) ? r : Array.Empty<ExcelRowStructure>();
+        }
 
         public IReadOnlyDictionary<string, ExcelCellStructure> ReadCells(
             string filePath, string sheetName, IReadOnlyList<string> a1Ranges)
-            => _cells.TryGetValue(filePath, out var c) ? c : new Dictionary<string, ExcelCellStructure>(StringComparer.Ordinal);
+        {
+            CellReads.Add((filePath, sheetName, string.Join(",", a1Ranges)));
+            return _cells.TryGetValue(filePath, out var c) ? c : new Dictionary<string, ExcelCellStructure>(StringComparer.Ordinal);
+        }
 
         public IReadOnlyList<string>? ResolveDefinedNameValues(string filePath, string sheetName, string name)
             => null;
@@ -362,5 +372,114 @@ public sealed class ValidationPipelineTests
         var act = () => Run(reader, profile);
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*Simulated reader failure*");
+    }
+    // ── Previous profile (the previous year's own geometry) ──────────────────────
+
+    // The previous workbook's own geometry: sheet "Prev", section at row 3, question at row 4, key in
+    // column E (not D) and its DV role in column M (not K).
+    private static ValidationPipelineProfile<PipeTestQuestion> PreviousGeometryProfile(
+        ValidationPipelineProfile<PipeTestQuestion> profile) =>
+        profile with
+        {
+            SheetName = "Prev",
+            Layout = LayoutParser.Parse(["1"], ["3:4-99"], "C", "C", "C"),
+            RecordFactory = ctx => RecordFactory(ctx) with { XrefId = CellText(ctx.Row, "E") },
+            DvRoles = [("M", StabilityDvRole.ApplyDv)],
+        };
+
+    // Emits one finding per aligned question that found its previous-year counterpart, naming the
+    // counterpart's row and DV type.
+    private static readonly Func<AlignmentResult<PipeTestQuestion>, FindingEmitter, IReadOnlyList<ValidationFinding>>
+        PreviousMatchBaseline =
+            (alignment, emitter) => alignment.Aligned
+                .Where(aq => aq.PreviousMatch is not null)
+                .Select(aq => emitter.Emit("test.baseline.finding",
+                    $"C{aq.Current.RowNumber}", null, aq.Current.QuestionText, null, null,
+                    $"previous row {aq.PreviousMatch!.RowNumber}, DV {aq.PreviousMatch.DvType}"))
+                .ToList();
+
+    [Fact]
+    public void PreviousProfile_ReadsThePreviousWorkbookWithItsOwnGeometry()
+    {
+        IReadOnlyList<ExcelRowStructure> previousRows =
+        [
+            MakeRow(1, ("C", "Chapter")),
+            MakeRow(3, ("C", "Section")),
+            MakeRow(4, ("C", "Test question"), ("E", "X1")),
+        ];
+        var reader = new FakeReader(
+            rows: new() { [Cur] = OneQuestionRows(), [Tmpl] = OneQuestionRows(), [Prev] = previousRows },
+            cells: new()
+            {
+                [Prev] = new Dictionary<string, ExcelCellStructure>(StringComparer.Ordinal)
+                {
+                    ["M4"] = new(null, "List", null, null),
+                },
+            });
+        var profile = new ValidationPipelineProfile<PipeTestQuestion>(
+            SheetName: "Sheet1",
+            Layout: Layout,
+            RecordFactory: RecordFactory,
+            DvRoles: [StabilityDvRole],
+            BaselineDescriptors: [BaselineDescriptor],
+            RunBaseline: PreviousMatchBaseline,
+            Extensions: []);
+
+        var findings = ValidationPipeline.Run(
+            reader, Cur, Tmpl, Prev, profile, PreviousGeometryProfile(profile),
+            new Dictionary<string, FindingEvaluation>(StringComparer.Ordinal), new List<TaskMessage>(),
+            CancellationToken.None);
+
+        findings.Should().ContainSingle().Which.CheckResult.Should().Be("previous row 4, DV List");
+        reader.RowReads.Should().Equal((Cur, "Sheet1"), (Tmpl, "Sheet1"), (Prev, "Prev"));
+        reader.CellReads.Select(r => (r.File, r.Sheet, r.Ranges))
+            .Should().Equal((Cur, "Sheet1", "K3:K3"), (Tmpl, "Sheet1", "K3:K3"), (Prev, "Prev", "M4:M4"));
+    }
+
+    // Control: the same previous workbook read with the current profile finds no counterpart.
+    [Fact]
+    public void SingleProfile_ReadsEveryWorkbookWithTheSameGeometry()
+    {
+        IReadOnlyList<ExcelRowStructure> previousRows =
+        [
+            MakeRow(1, ("C", "Chapter")),
+            MakeRow(3, ("C", "Section")),
+            MakeRow(4, ("C", "Test question"), ("E", "X1")),
+        ];
+        var reader = new FakeReader(new() { [Cur] = OneQuestionRows(), [Tmpl] = OneQuestionRows(), [Prev] = previousRows });
+        var profile = new ValidationPipelineProfile<PipeTestQuestion>(
+            SheetName: "Sheet1",
+            Layout: Layout,
+            RecordFactory: RecordFactory,
+            DvRoles: [StabilityDvRole],
+            BaselineDescriptors: [BaselineDescriptor],
+            RunBaseline: PreviousMatchBaseline,
+            Extensions: []);
+
+        var findings = Run(reader, profile);
+
+        findings.Should().BeEmpty();
+        reader.RowReads.Should().Equal((Cur, "Sheet1"), (Tmpl, "Sheet1"), (Prev, "Sheet1"));
+    }
+
+    [Fact]
+    public void PreviousProfile_WithAnotherDvRoleCount_Throws()
+    {
+        var reader = new FakeReader(new() { [Cur] = [], [Tmpl] = [], [Prev] = [] });
+        var profile = new ValidationPipelineProfile<PipeTestQuestion>(
+            SheetName: "Sheet1",
+            Layout: Layout,
+            RecordFactory: RecordFactory,
+            DvRoles: [StabilityDvRole],
+            BaselineDescriptors: [BaselineDescriptor],
+            RunBaseline: SilentBaseline,
+            Extensions: []);
+
+        var act = () => ValidationPipeline.Run(
+            reader, Cur, Tmpl, Prev, profile, profile with { DvRoles = [] },
+            new Dictionary<string, FindingEvaluation>(StringComparer.Ordinal), new List<TaskMessage>(),
+            CancellationToken.None);
+
+        act.Should().Throw<ArgumentException>().WithMessage("*same DV roles*");
     }
 }

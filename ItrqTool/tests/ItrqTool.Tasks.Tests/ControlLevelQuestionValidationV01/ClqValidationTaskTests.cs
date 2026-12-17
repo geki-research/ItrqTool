@@ -1,0 +1,403 @@
+using FluentAssertions;
+using NSubstitute;
+using Xunit;
+using ItrqTool.Domain;
+using ItrqTool.Domain.Validation;
+using ItrqTool.Tasks.Validation;
+using static ItrqTool.Tasks.Tests.ControlLevelQuestionValidationV01.ClqTaskTestSupport;
+
+namespace ItrqTool.Tasks.Tests.ControlLevelQuestionValidationV01;
+
+// Task-level tests for ControlLevelQuestionValidation_v01 and _v02 (one theory per behaviour, run for both
+// tasks): the two structure files (current/template and previous), the task settings as node parameters
+// (allowed answers included), the structure gate (headers taken from the structure files), a previous
+// response read with its own geometry, and a malformed previous key addressed at the previous XrefId column.
+// Workbook content comes from the mocked IExcelStructureReader; the files only need to exist.
+public sealed class ClqValidationTaskTests
+{
+    private static Task InTempDir(Func<string, Task> body) => ClqTaskTestSupport.InTempDir("ItrqTool-clq-task-tests", body);
+
+    // A chapter row, a section row and one question right below it. The injected previous answer (F) must
+    // equal the previous response's answer, or the previous-answer-altered finding fires.
+    private static IReadOnlyList<ExcelRowStructure> Rows(
+        string version, string answer = "1", string previousAnswer = "1", string? providedBy = null,
+        string? xrefId = null, int chapterRow = 3, int sectionHeaderRow = 4, string xref = "X-01")
+    {
+        var (p, x) = Letters(version);
+        var question = new Dictionary<string, ExcelCellStructure>
+        {
+            ["D"] = new("1.1) Question one", null, null, null),
+            ["F"] = new(previousAnswer, null, null, null),
+            ["H"] = new(answer, null, null, null),
+            ["I"] = new("Strengths", null, null, null),
+            ["J"] = new("Weaknesses", null, null, null),
+            [providedBy ?? p] = new("Unit-A", null, null, null),
+            [xrefId ?? x] = new(xref, null, null, null),
+        };
+        if (version == "v02") question["K"] = new("Yes", null, null, null);
+        return
+        [
+            new ExcelRowStructure(chapterRow, new Dictionary<string, ExcelCellStructure> { ["D"] = new("Chapter 1", null, null, null) }),
+            new ExcelRowStructure(sectionHeaderRow, new Dictionary<string, ExcelCellStructure> { ["D"] = new("Section 1", null, null, null) }),
+            new ExcelRowStructure(sectionHeaderRow + 1, question),
+        ];
+    }
+
+    // Every workbook reads the same rows (previousRows replaces the previous response's); no DV anywhere.
+    private static IExcelStructureReader Reader(
+        string version, string? previousPath = null, IReadOnlyList<ExcelRowStructure>? previousRows = null,
+        IReadOnlyList<ExcelRowStructure>? rows = null)
+    {
+        var reader = Substitute.For<IExcelStructureReader>();
+        reader.ReadRows(Arg.Any<string>(), Sheet).Returns(rows ?? Rows(version));
+        if (previousPath is not null && previousRows is not null)
+            reader.ReadRows(previousPath, Sheet).Returns(previousRows);
+        reader.ReadCells(Arg.Any<string>(), Sheet, Arg.Any<IReadOnlyList<string>>())
+              .Returns(new Dictionary<string, ExcelCellStructure>());
+        return reader;
+    }
+
+    private static async Task<ValidationReport> Report(string reportPath) =>
+        ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
+
+    private static string Messages(TaskResult result) => string.Join("; ", result.Messages.Select(m => m.Text));
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_ConsistentInputs_WritesEmptyReport_Succeeds(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+
+        var result = await MakeTask(version, Reader(version)).ExecuteAsync(Ctx(dir, version, i, out var reportPath), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(Messages(result));
+        var report = await Report(reportPath);
+        report.Sheet.Should().Be(Sheet);
+        report.TaskType.Should().Be($"ControlLevelQuestionValidation_{version}");
+        report.Findings.Should().BeEmpty();
+    });
+
+    [Theory]
+    [InlineData("v01", new[] { "D", "E", "F", "G", "H", "I", "J", "M", "N" })]
+    [InlineData("v02", new[] { "D", "E", "F", "G", "H", "I", "J", "K", "N", "O" })]
+    public Task ExecuteAsync_StructureGate_ChecksAllThreeFilesAgainstTheStructureFileHeaders(
+        string version, string[] columns) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var strategy = new CapturingStrategy();
+
+        await MakeTask(version, Reader(version), [strategy]).ExecuteAsync(Ctx(dir, version, i, out _), CancellationToken.None);
+
+        strategy.Calls.Select(c => (c.FilePath, c.Schema.Questionnaire, c.Schema.QuestionnaireVersion))
+            .Should().Equal((i.Current, "clq", version), (i.Template, "clq", version), (i.Previous, "clq", version));
+        strategy.Calls[0].Schema.Columns.Select(c => c.Column).Should().Equal(columns);
+        strategy.Calls[0].Schema.Columns.Single(c => c.Column == Letters(version).XrefId)
+            .CanonicalHeader.Should().Be("xrefId header");
+    });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_StructureGate_ChecksThePreviousResponseAgainstThePreviousStructureFile(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version, previousStructure: StructureJson(version, headerSuffix: " 2024"));
+        var strategy = new CapturingStrategy();
+
+        await MakeTask(version, Reader(version), [strategy]).ExecuteAsync(Ctx(dir, version, i, out _), CancellationToken.None);
+
+        strategy.Calls.Select(c => c.FilePath).Should().Equal(i.Current, i.Template, i.Previous);
+        string XrefHeader(int call) =>
+            strategy.Calls[call].Schema.Columns.Single(c => c.Column == Letters(version).XrefId).CanonicalHeader;
+        XrefHeader(0).Should().Be("xrefId header");
+        XrefHeader(1).Should().Be("xrefId header");
+        XrefHeader(2).Should().Be("xrefId header 2024");
+    });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_StructureParametersMissing_FailNamingBoth(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+
+        var result = await MakeTask(version, Substitute.For<IExcelStructureReader>())
+            .ExecuteAsync(Ctx(dir, version, i, out _, withStructure: false, withPreviousStructure: false), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .Be("Required parameter(s) missing or empty: currentStructureFullFilename, previousStructureFullFilename.");
+    });
+
+    // The legacy single config parameter gets no special case: the structure-file parameters are missing.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_LegacyConfigurationParameterOnly_FailsAsMissingStructureParameters(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var settings = new Dictionary<string, string> { ["configurationFullFilename"] = i.Structure };
+
+        var result = await MakeTask(version, Substitute.For<IExcelStructureReader>())
+            .ExecuteAsync(Ctx(dir, version, i, out _, settings: settings, withStructure: false, withPreviousStructure: false),
+                CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .Be("Required parameter(s) missing or empty: currentStructureFullFilename, previousStructureFullFilename.");
+    });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_PreviousStructureFileMissing_FailsNamingIt(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version, previousStructure: StructureJson(version));
+        File.Delete(i.PreviousStructure);
+
+        var result = await MakeTask(version, Substitute.For<IExcelStructureReader>())
+            .ExecuteAsync(Ctx(dir, version, i, out _), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .Be($"File(s) not found: previousStructureFullFilename: {i.PreviousStructure}");
+    });
+
+    [Theory]
+    [InlineData("v01", "v02")]
+    [InlineData("v02", "v01")]
+    public Task ExecuteAsync_StructureFileOfAnotherVersion_FailsAsStructureError(string version, string other) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version, structure: StructureJson(other));
+
+        var result = await MakeTask(version, Substitute.For<IExcelStructureReader>())
+            .ExecuteAsync(Ctx(dir, version, i, out _), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .StartWith($"Structure file error ({i.Structure})")
+            .And.Contain($"version must be '{version}' (found '{other}').");
+    });
+
+    // Both files load as the task's version, so they have the same column roles: a missing role is rejected.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_PreviousStructureMissingARole_FailsNamingTheRole(string version) => InTempDir(async dir =>
+    {
+        var previous = StructureJson(version, omitRole: "guidance");
+        previous.Should().NotContain("\"guidance\"");
+        var i = WriteInputs(dir, version, previousStructure: previous);
+
+        var result = await MakeTask(version, Substitute.For<IExcelStructureReader>())
+            .ExecuteAsync(Ctx(dir, version, i, out _), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .StartWith($"Structure file error ({i.PreviousStructure})")
+            .And.Contain("columns.guidance is required.");
+    });
+
+    [Fact]
+    public Task ExecuteAsync_V01_InvalidTaskParameters_FailWithOneMessageListingEveryProblem() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, "v01");
+        var settings = new Dictionary<string, string>
+        {
+            ["allowedStabilityAnswers"] = "Yes;No",
+            ["materialChangeExplanationTriggers"] = "Yes",
+        };
+
+        var result = await MakeTask("v01", Substitute.For<IExcelStructureReader>())
+            .ExecuteAsync(Ctx(dir, "v01", i, out _, settings: settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should().Be(
+            "Invalid task parameter(s): allowedAnswers is required. " +
+            "allowedStabilityAnswers is not used by this task; remove it. " +
+            "deviationThreshold is required. " +
+            "materialChangeExplanationTriggers is not used by this task; remove it.");
+    });
+
+    [Fact]
+    public Task ExecuteAsync_V02_StabilityAnswersMissing_Fails() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, "v02");
+        var settings = DefaultSettings("v02");
+        settings.Remove("allowedStabilityAnswers");
+
+        var result = await MakeTask("v02", Substitute.For<IExcelStructureReader>())
+            .ExecuteAsync(Ctx(dir, "v02", i, out _, settings: settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .Be("Invalid task parameter(s): allowedStabilityAnswers is required.");
+    });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_UnknownSeverityOverrideId_Fails(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var settings = DefaultSettings(version);
+        settings["severityOverrides"] = "no.such.finding=Warning";
+
+        var result = await MakeTask(version, Reader(version))
+            .ExecuteAsync(Ctx(dir, version, i, out _, settings: settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().Contain(m => m.Severity == MessageSeverity.Error &&
+            m.Text == "Invalid task parameter(s): Unknown SeverityOverrides keys: no.such.finding");
+    });
+
+    // The threshold and the override come from the node: 1 → 4 deviates by 3 ≥ 2, reported as Warning
+    // (default Information).
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_DeviationThresholdAndSeverityOverride_Apply(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var settings = DefaultSettings(version);
+        settings["severityOverrides"] = "cross-year.answer-deviation=Warning";
+        var reader = Reader(version, i.Previous, Rows(version, answer: "1"), rows: Rows(version, answer: "4"));
+
+        var result = await MakeTask(version, reader)
+            .ExecuteAsync(Ctx(dir, version, i, out var reportPath, settings: settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(Messages(result));
+        (await Report(reportPath)).Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
+            f.Check == ValidationCheck.Deviation && f.Evaluation == FindingEvaluation.Warning && f.CellAddresses == "H5"
+            && f.CheckResult.Contains("(threshold 2): 1 → 4"));
+
+        // A higher threshold: the same pair is not reported.
+        settings["deviationThreshold"] = "4";
+        var higher = await MakeTask(version, reader)
+            .ExecuteAsync(Ctx(dir, version, i, out var reportPath2, settings: settings), CancellationToken.None);
+        higher.Succeeded.Should().BeTrue(Messages(higher));
+        (await Report(reportPath2)).Findings.Should().BeEmpty();
+    });
+
+    // The allowed answers come from the node, in the configured order.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_AllowedAnswers_ComeFromTheNode(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var reader = Reader(version, rows: Rows(version, answer: "5", previousAnswer: "5"));
+
+        var rejected = await MakeTask(version, reader)
+            .ExecuteAsync(Ctx(dir, version, i, out var reportPath), CancellationToken.None);
+        rejected.Succeeded.Should().BeTrue(Messages(rejected));
+        (await Report(reportPath)).Findings.Should().ContainSingle().Which.CheckResult.Should()
+            .Be("Answer '5' at H5 is not in the allowed set [1, 2, 3, 4, N/A].");
+
+        var settings = DefaultSettings(version);
+        settings["allowedAnswers"] = "5;4;3;2;1";
+        var accepted = await MakeTask(version, reader)
+            .ExecuteAsync(Ctx(dir, version, i, out var reportPath2, settings: settings), CancellationToken.None);
+        accepted.Succeeded.Should().BeTrue(Messages(accepted));
+        (await Report(reportPath2)).Findings.Should().BeEmpty();
+    });
+
+    // v02: the stability answers come from the node.
+    [Fact]
+    public Task ExecuteAsync_V02_AllowedStabilityAnswers_ComeFromTheNode() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, "v02");
+        var settings = DefaultSettings("v02");
+        settings["allowedStabilityAnswers"] = "Maybe;No";
+
+        var result = await MakeTask("v02", Reader("v02"))
+            .ExecuteAsync(Ctx(dir, "v02", i, out var reportPath, settings: settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(Messages(result));
+        (await Report(reportPath)).Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
+            f.CellAddresses == "K5" && f.CheckResult.Contains("Maybe"));
+    });
+
+    // The previous year's template placed providedBy and xrefId elsewhere and moved the section one row
+    // down. Read with its own structure file, its question matches the current one by XrefId, so the
+    // cross-year deviation check runs on it.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_PreviousWithOwnGeometry_IsReadWithItsStructureFile(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version,
+            previousStructure: StructureJson(version, providedBy: "S", xrefId: "T", sectionHeaderRow: 5, lastDataRow: 7));
+        var reader = Reader(version, i.Previous,
+            Rows(version, answer: "4", providedBy: "S", xrefId: "T", sectionHeaderRow: 5),
+            rows: Rows(version, answer: "1", previousAnswer: "4"));
+
+        var result = await MakeTask(version, reader).ExecuteAsync(Ctx(dir, version, i, out var reportPath), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(Messages(result));
+        (await Report(reportPath)).Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
+            f.Check == ValidationCheck.Deviation && f.CellAddresses == "H5" && f.CheckResult.Contains("4 → 1"));
+    });
+
+    // Control: the same previous workbook read with the CURRENT structure file. Its key sits in another
+    // column, so no previous question has a usable key and the 4 → 1 deviation is missed.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_PreviousWithOwnGeometry_ReadWithTheCurrentStructure_LosesTheCrossYearCheck(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var reader = Reader(version, i.Previous,
+            Rows(version, answer: "4", providedBy: "S", xrefId: "T", sectionHeaderRow: 5),
+            rows: Rows(version, answer: "1", previousAnswer: "4"));
+
+        var result = await MakeTask(version, reader).ExecuteAsync(Ctx(dir, version, i, out var reportPath), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(Messages(result));
+        (await Report(reportPath)).Findings.Should().NotContain(f => f.Check == ValidationCheck.Deviation,
+            "no previous question was read with its key, so the 4 vs 1 deviation is missed");
+    });
+
+    // A malformed (duplicated) key in the previous response is addressed at the previous file's XrefId column.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_MalformedKeyInPrevious_IsReportedAtThePreviousXrefColumn(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version,
+            previousStructure: StructureJson(version, providedBy: "S", xrefId: "T", sectionHeaderRow: 5, lastDataRow: 7));
+        // The same key on rows 6 and 7 → Duplicate on both.
+        IReadOnlyList<ExcelRowStructure> previousRows =
+        [
+            .. Rows(version, providedBy: "S", xrefId: "T", sectionHeaderRow: 5),
+            new ExcelRowStructure(7, new Dictionary<string, ExcelCellStructure>
+            {
+                ["D"] = new("1.2) Question two", null, null, null), ["H"] = new("2", null, null, null),
+                ["T"] = new("X-01", null, null, null),
+            }),
+        ];
+        var reader = Reader(version, i.Previous, previousRows);
+
+        var result = await MakeTask(version, reader).ExecuteAsync(Ctx(dir, version, i, out var reportPath), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(Messages(result));
+        var malformed = (await Report(reportPath)).Findings
+            .Where(f => f.CheckResult.StartsWith("Identity key in the previous response")).ToList();
+        malformed.Select(f => f.CellAddresses).Should().Equal("T6", "T7");
+        malformed.Should().OnlyContain(f => f.Evaluation == FindingEvaluation.Fatal && f.RequestedData == "N/A");
+    });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_AlreadyCancelledToken_Throws(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var act = async () => await MakeTask(version, Reader(version)).ExecuteAsync(Ctx(dir, version, i, out _), cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    });
+}

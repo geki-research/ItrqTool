@@ -1,6 +1,6 @@
 ---
 name: clq-validation-v02
-description: CLQ_v02 validation task (ControlLevelQuestionValidationV02Task, TaskType "ControlLevelQuestionValidation_v02"), the first production consumer of the version-neutral QuestionnaireValidation core. Within-year checks (structure, frozen values/constraints, input validity) plus cross-year identity against the previous-year response, reproducing v01's 18-finding CLQ baseline catalogue PLUS three new answer-stability findings on the inserted column K. Config shape (columns D/E/F/G/H/I/J/K/N/O — K inserted, provided-by shifted to N, xref-id to O vs v01's M/N; AllowedAnswers, AllowedStabilityAnswers, sectionRows, DeviationThreshold, SeverityOverrides), the generic core surfaces it composes (ValidationPipeline and its nested entry points Run / RunFromParsed / RunFromParsedGated / RunFromAlignedGated and which validator enters where, ClqV02Profile, DvPatcher, AlignmentEngine<T>, ClqBaselineChecks, RequiredInputCell/FrozenConstraintCell extension primitives, the FindingCatalogue, LayoutParser), the five-node trial workflow, and the synthetic trial (193-question corpus, baseline-zero + 3-finding stability exact-set + end-to-end). Load when working on the CLQ_v02 validation task, the generic questionnaire-validation core, or extending a validator with a new within-year input column.
+description: CLQ_v02 validation task (ControlLevelQuestionValidationV02Task, TaskType "ControlLevelQuestionValidation_v02"), the first production consumer of the version-neutral QuestionnaireValidation core. Within-year checks (structure, frozen values/constraints, input validity) plus cross-year identity against the previous-year response, reproducing v01's 18-finding CLQ baseline catalogue PLUS three new answer-stability findings on the inserted column K. Configured like GD/RLQ: structure files configs/clq-v02.json (ClqStructure; currentStructureFullFilename + previousStructureFullFilename, previous read with its own geometry, in-memory structure gate) plus node parameters allowedAnswers, allowedStabilityAnswers, deviationThreshold (absolute whole number), severityOverrides (ClqValidationTaskSettings); runtime config shape (columns D/E/F/G/H/I/J/K/N/O — K inserted, provided-by shifted to N, xref-id to O vs v01's M/N; the legacy clq-v02-validation-config.json is read by CLQ inject only), the generic core surfaces it composes (ValidationPipeline and its nested entry points Run (incl. the previousProfile overload) / RunFromParsed / RunFromParsedGated / RunFromAlignedGated and which validator enters where, ClqV02Profile, DvPatcher, AlignmentEngine<T>, ClqBaselineChecks, RequiredInputCell/FrozenConstraintCell extension primitives, the FindingCatalogue, LayoutParser), the five-node trial workflow, and the synthetic trial (193-question corpus, baseline-zero + 3-finding stability exact-set + end-to-end). Load when working on the CLQ_v02 validation task, the generic questionnaire-validation core, or extending a validator with a new within-year input column.
 ---
 
 # CLQ_v02 — Control-Level-Question validation (first citizen of the generic core)
@@ -29,7 +29,7 @@ config, a `…Profile.Build` that composes declarative extension primitives (CLQ
 
 | Entry point | Covers | Called by |
 |---|---|---|
-| `Run` | read + parse + DV-patch ×3, then `RunFromParsed` | single-row validators (CLQ v01/v02) |
+| `Run` | read + parse + DV-patch ×3, then `RunFromParsed`; an overload takes a `previousProfile` that reads the previous response in its own geometry (sheet, layout, record factory, same-index DV-role columns; same DV-role count required) — the single-profile form passes the profile twice | single-row validators (CLQ v01/v02, with the overload) |
 | `RunFromParsed` | IO-free; returns the findings only | `Run` (a wrapper over `RunFromParsedGated`) |
 | `RunFromParsedGated` | `AlignmentEngine.Align`, then `RunFromAlignedGated`; returns findings + `Halted` | multi-row validators with their own parser (RLQ v01/v02), after their own read/parse/patch; they opt into the identity gate with `HaltOnMalformedKeys:true` |
 | `RunFromAlignedGated` | catalogue → identity gate → baseline → extensions | validators that own their alignment (GD, RLE) |
@@ -37,8 +37,8 @@ config, a `…Profile.Build` that composes declarative extension primitives (CLQ
 Layout is parsed by `LayoutParser.Parse(chapterRows, sectionRows, chapterNameColumn, sectionNameColumn,
 questionTextColumn)` (ns `…QuestionnaireValidation.Config`) → `QuestionnaireLayout(QuestionTextColumn,
 Chapters, Sections)` (ns `…Parsing`) with `LayoutSection(SectionRow, FirstQuestionRow, LastQuestionRow,
-NameColumn)`. **Two-phase config validation:** structural errors at `ConfigLoader.Load<TConfig>(json,
-validate)` (the validate delegate → `ConfigException`); severity-override-key errors later inside
+NameColumn)`. **Two-phase validation:** structural errors when the structure file loads (`…StructureLoader`) or the
+node settings parse (`ValidationTaskSettings` / `ClqValidationTaskSettings`); severity-override-key errors later inside
 `ValidationPipeline.Run` (validated against the assembled `FindingCatalogue`).
 
 `ValidationReport` / `ValidationReportSerializer` live in `ItrqTool.Tasks.Validation`. `ValidationFinding`
@@ -68,27 +68,30 @@ to help the reader understand a finding:
 | | |
 |---|---|
 | **TaskType** | `ControlLevelQuestionValidation_v02` |
-| **Parameter** | `configurationFullFilename` — path to the v02 config JSON (absolute paths used as-is; relative paths resolved against `AppContext.BaseDirectory` via `ConfigPathResolver`) |
+| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): CLQ v02 structure files (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `allowedAnswers`, `allowedStabilityAnswers` and `deviationThreshold` (required), `severityOverrides` (optional); optional `requestedDataNotApplicable`. Same model and rules as v01 — see `clq-validation` "Structure files and task settings" (`ClqValidationTaskSettings.TryParse(parameters, withStability: true)`) |
 | **Input** `currentResponse` | Current-year response workbook |
 | **Input** `emptyTemplate` | Empty auditor template workbook |
 | **Input** `previousResponse` | Previous-year response workbook |
 | **Output** `report` | `ValidationReport` JSON (via `ValidationReportSerializer`) |
 
-`Succeeded:false` ONLY for an unreadable/missing file or invalid/under-specified config. A `Fatal`
-finding is data in the report — it does NOT fail the task. Ctor injects `IExcelStructureReader` +
-`ILogger<…>`; config loads via `ConfigLoader.Load<ControlLevelQuestionValidationV02Config>(json, c => c.Validate())`
-(the generic loader, NOT a v02-specific loader class); then `ClqV02Profile.Build(config)` →
-`ValidationPipeline.Run` → serialize.
+`Succeeded:false` ONLY for missing/invalid parameters, missing inputs/files, an invalid structure file
+(`Structure file error (<path>): …`), a schema asset error or an unexpected exception. A `Fatal` finding is data in
+the report — it does NOT fail the task. Ctor injects `IExcelStructureReader` + `IEnumerable<ISchemaVerificationStrategy>`
++ `ILogger<…>`. Flow: parameters → settings → files exist → `ClqStructureLoader.Load(json, "v02")` ×2 →
+`structure.ToV02Config(settings)` (and the previous file's, geometry only) → `ClqV02Profile.Build(config,
+previousConfig.XrefIdColumn)` + `ClqV02Profile.Build(previousConfig)` → structure gate (two in-memory mediators:
+current + template, then previous) → `ValidationPipeline.Run(…, profile, previousProfile, …)` → serialize.
+`allowedStabilityAnswers` is a node parameter like `allowedAnswers` (user decision 2026-12-17).
 
-## Config (`ControlLevelQuestionValidationV02Config : IClqBaselineConfig`)
+## Runtime config (`ControlLevelQuestionValidationV02Config : IClqBaselineConfig`)
 
-One config governs all three workbooks. Fields: `SheetName`; 10 column letters (incl. `AnswerStabilityColumn`); `ChapterRows`
+Built by `ClqStructure.ToV02Config(settings)` (CLQ inject still loads the legacy file into it). One config governs
+current and template; the previous response gets its own (geometry only). Fields: `SheetName`; 10 column letters (incl. `AnswerStabilityColumn`); `ChapterRows`
 (`IReadOnlyList<string>` — string, unlike v01's int); `SectionRows` (`"<sectionRow>:<first>-<last>"`,
 parsed at RUN by `LayoutParser` → `FormatException` on bad format, caught → `Succeeded:false`; there is
 **no `ParsedSections`** computed property; sections derive at run via `LayoutParser`); `AllowedAnswers`; `AllowedStabilityAnswers`;
-`DeviationThreshold`; `SeverityOverrides`. `Validate()` runs 13 structural rules; strict/fail-loud via
-`ConfigLoader.Load` (`UnmappedMemberHandling.Disallow`, all errors collected). Override-key validation
-happens later, in `ValidationPipeline.Run`.
+`DeviationThreshold`; `SeverityOverrides`. `Validate()` runs 13 structural rules (used when CLQ inject loads the
+legacy file; strict via `ConfigLoader.Load`). Override-key validation happens later, in `ValidationPipeline.Run`.
 
 **Column map (the K-insert vs v01):**
 
@@ -101,14 +104,15 @@ happens later, in `ValidationPipeline.Run`.
 | provided-by | **N** (was M in v01) |
 | xref-id | **O** (was N in v01) |
 
-### Production config (`configs/clq-v02-validation-config.json`)
+### Production values
 
-Sheet `"IT Risk Control Self-Assessment"`; D/E/F/G/H/I/J + K/N/O; `ChapterRows
-["4","51","86","145","177","191","205"]` (quoted strings); 30 `SectionRows`; `AllowedAnswers
-["1","2","3","4"]`; `AllowedStabilityAnswers ["Yes","No"]`; `DeviationThreshold 2`; `SeverityOverrides {}`.
-Pinned by `ClqV02ProductionConfigAssetTests` (all values + `LayoutParser.Parse(...).Sections.Count == 30`).
+`configs/clq-v02.json`: sheet `"IT Risk Control Self-Assessment"`; D/E/F/G/H/I/J + K/N/O; chapters at rows
+4/51/86/145/177/191/205; 30 sections. Trial workflow node settings: `allowedAnswers "1;2;3;4"`,
+`allowedStabilityAnswers "Yes;No"`, `deviationThreshold "2"`. Together they equal the legacy
+`configs/clq-v02-validation-config.json` field for field (`StructureFileLegacyParityTests`); the legacy file itself
+(inject-only) stays pinned by `ClqV02ProductionConfigAssetTests`.
 
-## Profile (`ClqV02Profile.Build(config) → ValidationPipelineProfile<ClqV02Question>`)
+## Profile (`ClqV02Profile.Build(config, previousXrefIdColumn = null) → ValidationPipelineProfile<ClqV02Question>`)
 
 - **Record** `ClqV02Question : IAlignmentIdentity` — 23 fields = v01's 18 + `AnswerStability` +
   `AnswerStabilityDvType/Formula/Operator/Formula2`.
@@ -116,7 +120,8 @@ Pinned by `ClqV02ProductionConfigAssetTests` (all values + `LayoutParser.Parse(.
 - **RecordFactory** reads the payload columns (incl. K/N/O); leaves all 8 DV fields null (DvPatcher fills them).
 - **DvRoles** (2): answer → **H**, answer-stability → **K**.
 - **RunBaseline** closes over a `ClqBaselineRoleMap` whose `AnswerDv*` selectors read the **answer** DV;
-  reproduces v01's 18 findings exactly (same ids/severities/gating).
+  reproduces v01's 18 findings exactly (same ids/severities/gating). `previousXrefIdColumn` (the previous structure
+  file's XrefId letter) addresses a malformed previous-response key; null = this year's column.
 - **Extensions** (2): `RequiredInputCell` + `FrozenConstraintCell`, both `role:"answer-stability"`,
   `allowed` from `config.AllowedStabilityAnswers`, DV from the answer-stability DV fields.
 
@@ -143,7 +148,8 @@ Expected (template): …. Actual (response): ….` (`DvRuleMessages.RuleChanged`
 
 `workflows/clq-v02-validation-trial.json`: `StaticFileSource ×3` (sources
 `trial-workbooks/clq-v02/{clq_current_response,clq_empty_template,clq_previous_response}.xlsx`) →
-`ControlLevelQuestionValidation_v02` (→ `clq-v02-validation-report.json`) → `FeedbackChecklistAssembler`
+`ControlLevelQuestionValidation_v02` (structure `configs/clq-v02.json` for both years + the settings above;
+→ `clq-v02-validation-report.json`) → `FeedbackChecklistAssembler`
 (config `configs/feedback-checklist-assembler-config.json`, shared/version-agnostic →
 `clq-v02-feedback-checklist.xlsx`).
 
@@ -155,6 +161,7 @@ Expected (template): …. Actual (response): ….` (`DvRuleMessages.RuleChanged`
 - `ClqV02WorkbookWriter.Write(path, sheet, descriptor, answerDvOverrides?, stabilityDvOverrides?)` — writes
   D/E/F/H/I/J/**K**/**N**/**O**; applies a `"1,2,3,4"` DV on H and a `"Yes,No"` DV on K to every row of every
   workbook (each overridable per-row, current-only, for perturbations).
+- Task parameters: `WorksheetStructure/ClqTaskParameters.For("v02")` (production structure file + settings).
 - `ClqV02BaselineTests` — zero findings through the task. `ClqV02StabilityPerturbationTests` — exact-set:
   current rows 7/8/9 → `{missing@K7 (Error), not-in-allowed-set@K8 (Fatal), rule-changed@K9 (Error)}`, no extras.
   `ClqV02EndToEndWorkflowTests` — the committed workflow end-to-end → checklist (3 rows: K7/K8/K9, a Fatal).

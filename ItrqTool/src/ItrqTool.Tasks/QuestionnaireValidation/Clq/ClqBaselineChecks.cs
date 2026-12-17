@@ -23,7 +23,8 @@ public static class ClqBaselineChecks
         AlignmentResult<T> alignment,
         ClqBaselineRoleMap<T> roles,
         IClqBaselineConfig config,
-        FindingEmitter emitter)
+        FindingEmitter emitter,
+        string? previousXrefIdColumn = null)
         where T : class, IAlignmentIdentity
     {
         ArgumentNullException.ThrowIfNull(alignment);
@@ -34,13 +35,18 @@ public static class ClqBaselineChecks
         var findings = new List<ValidationFinding>();
 
         // ── Phase 1: malformed keys (all workbooks) ──────────────────────────────
+        // A previous-response key sits in the previous year's XrefId column, which its own structure file
+        // may place elsewhere (previousXrefIdColumn; null = the same column as this year).
         foreach (var mk in alignment.MalformedKeys)
         {
             var reason = mk.Reason == MalformedKeyReason.Blank
                 ? "blank"
                 : $"duplicated ('{mk.XrefId}')";
+            var keyColumn = mk.Workbook == ValidationWorkbook.PreviousResponse
+                ? previousXrefIdColumn ?? config.XrefIdColumn
+                : config.XrefIdColumn;
             findings.Add(emitter.Emit(ClqBaselineFinding.XrefIdEmptyOrDuplicated,
-                $"{config.XrefIdColumn}{mk.RowNumber}",
+                $"{keyColumn}{mk.RowNumber}",
                 questionNumber: null, questionText: null, requestedData: emitter.RequestedDataNotApplicable, providedBy: null,
                 $"Identity key in {WorkbookName(mk.Workbook)} at row {mk.RowNumber} is {reason}; " +
                 "the question cannot be reliably matched within or across years."));

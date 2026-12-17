@@ -19,32 +19,61 @@ public static class ValidationPipeline
         ICollection<TaskMessage> messages,
         CancellationToken ct)
         where T : class, IAlignmentIdentity
+        => Run(reader, currentPath, templatePath, previousPath,
+               profile, previousProfile: profile, severityOverrides, messages, ct);
+
+    /// <summary>
+    /// <see cref="Run{T}(IExcelStructureReader, string, string, string, ValidationPipelineProfile{T}, IReadOnlyDictionary{string, FindingEvaluation}, ICollection{TaskMessage}, CancellationToken)"/>
+    /// with the previous response read in its own geometry: it is read, parsed and DV-patched with
+    /// <paramref name="previousProfile"/>'s sheet name, layout, record factory and DV roles (the previous year's
+    /// structure file); the current response and the template use <paramref name="profile"/>. Alignment and every
+    /// check run with <paramref name="profile"/> only. Passing the same profile twice is the single-profile run.
+    /// </summary>
+    public static IReadOnlyList<ValidationFinding> Run<T>(
+        IExcelStructureReader reader,
+        string currentPath,
+        string templatePath,
+        string previousPath,
+        ValidationPipelineProfile<T> profile,
+        ValidationPipelineProfile<T> previousProfile,
+        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides,
+        ICollection<TaskMessage> messages,
+        CancellationToken ct)
+        where T : class, IAlignmentIdentity
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(currentPath);
         ArgumentNullException.ThrowIfNull(templatePath);
         ArgumentNullException.ThrowIfNull(previousPath);
         ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(previousProfile);
         ArgumentNullException.ThrowIfNull(severityOverrides);
         ArgumentNullException.ThrowIfNull(messages);
+        if (previousProfile.DvRoles.Count != profile.DvRoles.Count)
+            throw new ArgumentException(
+                "The previous profile must declare the same DV roles as the profile.", nameof(previousProfile));
 
         // 1. Read rows (×3). Reader exceptions propagate (the task converts to Succeeded:false).
         var currentRows  = reader.ReadRows(currentPath,  profile.SheetName);
         var templateRows = reader.ReadRows(templatePath, profile.SheetName);
-        var previousRows = reader.ReadRows(previousPath, profile.SheetName);
+        var previousRows = reader.ReadRows(previousPath, previousProfile.SheetName);
         ct.ThrowIfCancellationRequested();
 
         // 2. Parse (×3).
-        var current  = QuestionParser.Parse(currentRows,  profile.Layout, profile.RecordFactory, messages);
-        var template = QuestionParser.Parse(templateRows, profile.Layout, profile.RecordFactory, messages);
-        var previous = QuestionParser.Parse(previousRows, profile.Layout, profile.RecordFactory, messages);
+        var current  = QuestionParser.Parse(currentRows,  profile.Layout,         profile.RecordFactory,         messages);
+        var template = QuestionParser.Parse(templateRows, profile.Layout,         profile.RecordFactory,         messages);
+        var previous = QuestionParser.Parse(previousRows, previousProfile.Layout, previousProfile.RecordFactory, messages);
 
         // 3. Patch DV per role per workbook. Patch returns a NEW list — REASSIGN each time.
-        foreach (var (column, applyDv) in profile.DvRoles)
+        //    Same order as before (role by role, current → template → previous); the previous workbook
+        //    takes the column of the same-index role of its own profile.
+        for (var i = 0; i < profile.DvRoles.Count; i++)
         {
-            current  = DvPatcher.Patch(reader, currentPath,  profile.SheetName, column, current,  applyDv);
-            template = DvPatcher.Patch(reader, templatePath, profile.SheetName, column, template, applyDv);
-            previous = DvPatcher.Patch(reader, previousPath, profile.SheetName, column, previous, applyDv);
+            var (column, applyDv) = profile.DvRoles[i];
+            var (previousColumn, previousApplyDv) = previousProfile.DvRoles[i];
+            current  = DvPatcher.Patch(reader, currentPath,  profile.SheetName,         column,         current,  applyDv);
+            template = DvPatcher.Patch(reader, templatePath, profile.SheetName,         column,         template, applyDv);
+            previous = DvPatcher.Patch(reader, previousPath, previousProfile.SheetName, previousColumn, previous, previousApplyDv);
         }
 
         // 4+. Align-and-check half — shared, IO-free, reusable by multi-row validators.

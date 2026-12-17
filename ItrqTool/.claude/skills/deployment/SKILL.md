@@ -32,7 +32,7 @@ publish/
   schemas/              8 structure schemas (*.structure.json, one per supported sheet version:
                         clq/rlq/gd/rlq-ed × v01/v02)
   configs/              22 configs (*.json): 9 structure files (clq/rlq/rlq-ed/gd × v01/v02, rle-v01),
-                        6 legacy validation configs (CLQ validation; read by inject for RLQ/GD),
+                        6 legacy validation configs (read by CLQ/RLQ/GD inject only),
                         4 inject (clq/gd/rlq/rlq-ed), 2 ED column maps, 1 feedback-checklist assembler
   workflows/            empty — workflows are supplied manually post-deploy (wiped by publish.ps1)
   README.html           end-user read me + task library, copied from publish-assets/README.html

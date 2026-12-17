@@ -190,7 +190,12 @@ later — same `output` contract, pure rewiring, zero task changes) and the **wo
 (3× file-source → validate → assemble; assembler output is `.xlsx` via
 `ClosedXmlFeedbackChecklistWriter`, NOT HTML). **Integration trial:** 193 real audit question
 texts (distinct, unambiguous), 23 seeded findings (10 local perturbations + 6 structural rows),
-exact-set test + end-to-end workflow test; trial artifacts at `trial-output/clq-v01/`.
+exact-set test + end-to-end workflow test; trial artifacts at `trial-output/clq-v01/`. **Configured like GD/RLQ**
+(since 2026-12-17): structure files `configs/clq-v01.json` (`currentStructureFullFilename` +
+`previousStructureFullFilename`; previous read with its own geometry, malformed previous keys at the previous XrefId
+column) plus node settings `allowedAnswers`, `deviationThreshold` (absolute whole number), `severityOverrides`
+(`ClqValidationTaskSettings`); the legacy `clq-v01-validation-config.json` is read by CLQ inject only;
+`ClqV01PreviousStructurePerturbationTests` pins the previous-year geometry.
 
 ---
 
@@ -214,8 +219,10 @@ inserts answer-stability at **K**, shifting provided-by to **N** and xref-id to 
 (`RequiredInputCell` + `FrozenConstraintCell`, role `answer-stability`). Adds **3 findings**:
 `input-cell.answer-stability.missing` (Error, unconditional per row), `input-cell.answer-stability.not-in-allowed-set`
 (Fatal), `constraint.answer-stability.validation-rule-changed` (Error), all at `K{row}`. Production asset
-`configs/clq-v02-validation-config.json` (pinned by `ClqV02ProductionConfigAssetTests`, incl. a 30-section
-parse). Five-node trial workflow `clq-v02-validation-trial.json`. Synthetic trial under
+the structure file `configs/clq-v02.json` (current + previous year, like GD/RLQ; previous read with its own
+geometry) plus node settings `allowedAnswers`, `allowedStabilityAnswers`, `deviationThreshold` (absolute),
+`severityOverrides` (`ClqValidationTaskSettings`); the legacy `configs/clq-v02-validation-config.json` is CLQ
+inject's (pinned by `ClqV02ProductionConfigAssetTests`). Five-node trial workflow `clq-v02-validation-trial.json`. Synthetic trial under
 `tests/ItrqTool.Integration.Tests/ClqV02/`: `ClqV02BaselineFactory` (reuses the 193-question corpus,
 baseline-zero), `ClqV02WorkbookWriter` (K/N/O + a Yes/No K-DV), `ClqV02BaselineTests` (zero findings),
 `ClqV02StabilityPerturbationTests` (3-finding exact-set), `ClqV02EndToEndWorkflowTests` (full workflow →
