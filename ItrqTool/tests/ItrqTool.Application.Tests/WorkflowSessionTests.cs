@@ -360,4 +360,117 @@ public sealed class WorkflowSessionTests
             try { Directory.Delete(workDir, recursive: true); } catch (IOException) { }
         }
     }
+
+    // ── produced output paths (a task that names an output at run time) ──────────
+
+    /// <summary>
+    /// Runs a two-node workflow: "a" declares outputs "data" (a_[[x]].csv) and "log" (a.log) and returns
+    /// <paramref name="produced"/>; "b" reads both. Returns the status after "a", the result of "a",
+    /// and the input paths "b" saw (null when "b" did not run).
+    /// </summary>
+    private static async Task<(WorkflowSessionStatus AfterA, TaskResult ResultA, IReadOnlyDictionary<string, string>? InputsOfB)>
+        RunWithProducedPaths(Func<string, IReadOnlyDictionary<string, string>> produced)
+    {
+        var a = new TaskNode("a", "TypeA",
+            new Dictionary<string, TaskOutputRef>(),
+            new Dictionary<string, string> { ["data"] = "a_[[x]].csv", ["log"] = "a.log" });
+        var b = new TaskNode("b", "TypeB",
+            new Dictionary<string, TaskOutputRef>
+            {
+                ["src"] = new TaskOutputRef("a", "data"),
+                ["log"] = new TaskOutputRef("a", "log"),
+            },
+            new Dictionary<string, string>());
+        var def = new WorkflowDefinition("wf", "WF", null, [a, b]);
+        var workDir = TestWorkDir();
+
+        IReadOnlyDictionary<string, string>? inputsOfB = null;
+
+        var taskA = Substitute.For<IWorkflowTask>();
+        taskA.ExecuteAsync(Arg.Any<TaskExecutionContext>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(SuccessResult() with { ProducedOutputPaths = produced(workDir) }));
+
+        var taskB = Substitute.For<IWorkflowTask>();
+        taskB.ExecuteAsync(Arg.Any<TaskExecutionContext>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                inputsOfB = ci.ArgAt<TaskExecutionContext>(0).InputPaths;
+                return Task.FromResult(SuccessResult());
+            });
+
+        var registry = Substitute.For<ITaskRegistry>();
+        registry.FindTask("TypeA").Returns(taskA);
+        registry.FindTask("TypeB").Returns(taskB);
+
+        var session = new WorkflowSession(def, registry, workDir, NullLogger<WorkflowSession>.Instance);
+        try
+        {
+            var resultA = await session.RunCurrentTaskAsync();
+            var afterA = session.Status;
+            if (afterA == WorkflowSessionStatus.AwaitingReview)
+                await session.RunCurrentTaskAsync();
+            return (afterA, resultA, inputsOfB);
+        }
+        finally
+        {
+            try { Directory.Delete(workDir, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
+    public async Task RunCurrentTask_ProducedOutputPath_IsWhatDownstreamReceives()
+    {
+        string? workDir = null;
+        var (afterA, _, inputsOfB) = await RunWithProducedPaths(wd =>
+        {
+            workDir = wd;
+            return new Dictionary<string, string> { ["data"] = Path.Combine(wd, "a_2026.csv") };
+        });
+
+        afterA.Should().Be(WorkflowSessionStatus.AwaitingReview);
+        inputsOfB.Should().NotBeNull();
+        inputsOfB!["src"].Should().Be(Path.Combine(workDir!, "a_2026.csv"));
+        inputsOfB["log"].Should().Be(Path.Combine(workDir!, "a.log"),
+            because: "an output the task does not report keeps its declared path");
+    }
+
+    [Fact]
+    public async Task RunCurrentTask_ProducedOutputPath_ForUndeclaredKey_Fails()
+    {
+        var (afterA, resultA, inputsOfB) = await RunWithProducedPaths(wd =>
+            new Dictionary<string, string> { ["other"] = Path.Combine(wd, "x.csv") });
+
+        afterA.Should().Be(WorkflowSessionStatus.Failed);
+        inputsOfB.Should().BeNull();
+        resultA.Succeeded.Should().BeFalse();
+        resultA.Messages.Should().Contain(m => m.Severity == MessageSeverity.Info && m.Text == "ok",
+            because: "the task's own messages stay visible");
+        resultA.Messages.Should().Contain(m =>
+            m.Severity == MessageSeverity.Error && m.Text.Contains("output 'other', which the workflow does not declare"));
+    }
+
+    [Theory]
+    [InlineData("..")]
+    [InlineData("sub")]
+    public async Task RunCurrentTask_ProducedOutputPath_NotDirectlyInWorkingDirectory_Fails(string folder)
+    {
+        var (afterA, resultA, inputsOfB) = await RunWithProducedPaths(wd =>
+            new Dictionary<string, string> { ["data"] = Path.Combine(wd, folder, "a.csv") });
+
+        afterA.Should().Be(WorkflowSessionStatus.Failed);
+        inputsOfB.Should().BeNull();
+        resultA.Messages.Should().Contain(m =>
+            m.Severity == MessageSeverity.Error && m.Text.Contains("is not a file directly in the working directory"));
+    }
+
+    [Fact]
+    public async Task RunCurrentTask_ProducedOutputPath_Empty_Fails()
+    {
+        var (afterA, resultA, _) = await RunWithProducedPaths(_ =>
+            new Dictionary<string, string> { ["data"] = "" });
+
+        afterA.Should().Be(WorkflowSessionStatus.Failed);
+        resultA.Messages.Should().Contain(m =>
+            m.Severity == MessageSeverity.Error && m.Text.Contains("reported an empty path for output 'data'"));
+    }
 }

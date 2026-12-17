@@ -233,7 +233,12 @@ public record TaskResult(
     bool Succeeded,
     IReadOnlyList<TaskMessage> Messages,
     TimeSpan Duration
-);
+)
+{
+    // Paths actually written, by output key, when a task names an output at run time
+    // (SelectFileFromFolderSource's [[sourceFileName]]). Null → declared OutputPaths stand.
+    public IReadOnlyDictionary<string, string>? ProducedOutputPaths { get; init; }
+}
 
 public record TaskMessage(
     MessageSeverity Severity,
@@ -361,8 +366,14 @@ Files live in `/workflows/*.json`. The loader reads all files in that directory 
 
 `inputs`/`outputs` are required (may be `{}`); `parameters` is optional, string-valued, and
 case-insensitively keyed. Output values are file names placed in the working directory. Relative
-`configurationFullFilename`/config paths and `StaticFileSource.sourcePath` resolve against
-`AppContext.BaseDirectory`; diff-task workbook paths are used verbatim.
+`configurationFullFilename`/config paths, `StaticFileSource.sourcePath` and
+`SelectFileFromFolderSource.sourceFolder` resolve against `AppContext.BaseDirectory`; diff-task workbook paths
+are used verbatim.
+
+**File sources:** `StaticFileSource` copies one fixed file; `SelectFileFromFolderSource` picks one from
+`sourceFolder` (`extension`, `sortOrder` ascending|descending by name — ordinal, ignore case — and optional
+1-based `rank`, default 1; skips `~$`/hidden/system files). Its `outputs.output` value may contain
+`[[sourceFileName]]` to keep the picked name (reported via `ProducedOutputPaths`); otherwise it renames.
 
 **Input reference syntax:** `"taskId.outputKey"` — the loader splits on the first `.`.
 A task with no inputs declares `"inputs": {}`.
@@ -402,7 +413,9 @@ WorkflowSessionStatus values:
 2. Resolve `OutputPaths` into the workflow's working directory (`<workflowDataRoot>/<IdentitySegments…>`).
 3. Call `task.ExecuteAsync(context, ct)`.
 4. If `result.Succeeded` is false → set status to `Failed`, stop.
-5. Record the result. Advance `CurrentIndex`. Set status to `AwaitingReview` or `Completed`.
+5. Record the result; a reported `ProducedOutputPaths` entry replaces that output's recorded path for downstream
+   inputs (declared key and a file directly in the working directory, else `Failed` with an Error). Advance
+   `CurrentIndex`. Set status to `AwaitingReview` or `Completed`.
 
 Each workflow has a dedicated, persistent working directory at
 `<workflowDataRoot>/<path segment>/…/<name>` (one folder per `IdentitySegments` entry). `workflowDataRoot` comes from

@@ -196,7 +196,7 @@
 <h2 id="paths">Paths</h2>
 <ul>
   <li><strong>Configuration files</strong> (parameters ending in <code>FullFilename</code> that name a
-      <code>.json</code> file) and <code>sourcePath</code> / <code>destinationFolder</code>: an absolute path is
+      <code>.json</code> file) and <code>sourcePath</code> / <code>sourceFolder</code> / <code>destinationFolder</code>: an absolute path is
       used as is; a relative path is resolved against the folder that contains <code>ItrqTool.exe</code>. The
       shipped configuration files are therefore written as <code>configs/&hellip;</code>.</li>
   <li><strong>Workbook paths of the diff tasks</strong> (<code>previousWorkbookFullFilename</code>,
@@ -297,6 +297,24 @@ file of that day.</p>
     ],
     "parameters": [
       { "key": "sourcePath", "required": true, "description": "The file to copy. Absolute, or relative to the app folder.", "example": "<absolute path to the workbook>" }
+    ],
+    "configs": []
+  },
+  {
+    "type": "SelectFileFromFolderSource",
+    "family": "Files",
+    "title": "Pick a file from a folder and load it into the workflow",
+    "summary": "Looks at the files directly in a folder (not in subfolders) that have the given extension, sorts them by file name, and copies the one at the given position into the workflow's working folder. Use it when the folder holds dated files, e.g. descending with rank 1 for the newest name, rank 2 for the one before it. Open Excel files (~$…) and hidden or system files are skipped and named in the result. The task fails if no file fits or the rank is larger than the number of files.",
+    "suggestedId": "load-previous-response",
+    "inputs": [],
+    "outputs": [
+      { "key": "output", "description": "The copied file. [[sourceFileName]] keeps the picked file's name (also inside a name, e.g. prev_[[sourceFileName]]); any other name renames it.", "example": "[[sourceFileName]]" }
+    ],
+    "parameters": [
+      { "key": "sourceFolder", "required": true, "description": "The folder to pick from. Absolute, or relative to the app folder.", "example": "<absolute path to the folder>" },
+      { "key": "extension", "required": true, "description": "Only files with this extension count, with or without the dot; upper/lower case does not matter. xls does not match .xlsx.", "example": "xlsx" },
+      { "key": "sortOrder", "required": true, "description": "ascending or descending. File names are compared character by character, ignoring upper/lower case: digits before letters, and file10 before file2, so dates in names should be written as yyyy-MM-dd.", "example": "descending" },
+      { "key": "rank", "required": false, "description": "Which file of the sorted list to take, counting from 1. Default: 1, the first file in sortOrder.", "example": "1" }
     ],
     "configs": []
   },

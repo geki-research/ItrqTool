@@ -146,6 +146,31 @@ public sealed class WorkflowSession
                 return result;
             }
 
+            if (result.ProducedOutputPaths is { Count: > 0 } produced)
+            {
+                var error = DescribeInvalidProducedPath(currentNode, produced);
+                if (error is not null)
+                {
+                    _logger.LogError("Task '{TaskId}' reported an invalid output path: {Error}",
+                                     currentNode.Id, error);
+                    var rejected = result with
+                    {
+                        Succeeded = false,
+                        Messages = [.. result.Messages,
+                            new TaskMessage(MessageSeverity.Error, error, DateTimeOffset.Now)],
+                        ProducedOutputPaths = null,
+                    };
+                    _results[CurrentIndex] = rejected;
+                    Status = WorkflowSessionStatus.Failed;
+                    return rejected;
+                }
+
+                var recorded = new Dictionary<string, string>(outputPaths);
+                foreach (var (key, path) in produced)
+                    recorded[key] = Path.GetFullPath(path);
+                _recordedOutputPaths[currentNode.Id] = recorded;
+            }
+
             CurrentIndex++;
             Status = CurrentIndex == _topologicalOrder.Count
                 ? WorkflowSessionStatus.Completed
@@ -171,5 +196,34 @@ public sealed class WorkflowSession
             Status = WorkflowSessionStatus.Failed;
             return failed;
         }
+    }
+
+    /// <summary>
+    /// Null when every reported path names a declared output key and lies directly in the working
+    /// directory; otherwise the reason, for the task's result panel.
+    /// </summary>
+    private string? DescribeInvalidProducedPath(
+        TaskNode node, IReadOnlyDictionary<string, string> produced)
+    {
+        var workingDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(WorkingDirectory));
+
+        foreach (var (key, path) in produced)
+        {
+            if (!node.OutputFileNames.ContainsKey(key))
+                return $"Task '{node.Id}' reported a path for output '{key}', which the workflow does not declare.";
+
+            if (string.IsNullOrWhiteSpace(path))
+                return $"Task '{node.Id}' reported an empty path for output '{key}'.";
+
+            var full = Path.GetFullPath(path);
+            var parent = Path.GetDirectoryName(full);
+            if (string.IsNullOrEmpty(Path.GetFileName(full)) || parent is null ||
+                !string.Equals(Path.TrimEndingDirectorySeparator(parent), workingDirectory,
+                               StringComparison.OrdinalIgnoreCase))
+                return $"Task '{node.Id}' reported output '{key}' at '{full}', " +
+                       $"which is not a file directly in the working directory '{workingDirectory}'.";
+        }
+
+        return null;
     }
 }
