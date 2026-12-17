@@ -1,6 +1,10 @@
 ---
 paths:
   - "src/ItrqTool.Presentation/**"
+  - "tests/ItrqTool.Integration.Tests/*ViewModel*Tests.cs"
+  - "tests/ItrqTool.Integration.Tests/ShellNavigationTests.cs"
+  - "tests/ItrqTool.Integration.Tests/JsonEditor*Tests.cs"
+  - "tests/ItrqTool.Integration.Tests/WorkflowListViewReloadTests.cs"
 ---
 
 # Presentation layer: WPF/MVVM conventions, logging and the DI composition root.
@@ -35,10 +39,7 @@ layer logs through `ILogger<T>`. The composition root registers two providers:
 Both receive every log event MEL dispatches. Minimum level: Information (Debug and Trace are suppressed).
 File location, output template and retention: `presentation-conventions` skill.
 
-Tasks SHOULD inject `ILogger<TTask>` and use it for diagnostic progress messages
-(Information for normal steps, Warning for recoverable issues, Error for failures).
-`TaskResult.Messages` SHOULD be reserved for curated outcome summaries shown in the
-result panel after the task completes — typically 1–3 messages.
+How tasks use the logger and `TaskResult.Messages`: "Logging in tasks" in `.claude/rules/tasks.md`.
 
 ## DI registration (composition root in `ItrqTool.Presentation`)
 

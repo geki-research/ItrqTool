@@ -2,7 +2,14 @@
 paths:
   - "src/ItrqTool.Tasks/*Validation*/**"
   - "src/ItrqTool.Tasks/Tasks/*Validation*.cs"
+  - "src/ItrqTool.Tasks/QuestionnaireStructure/**"
+  - "src/ItrqTool.Tasks/GeneralData/**"
+  - "src/ItrqTool.Tasks/FeedbackChecklist/**"
+  - "src/ItrqTool.Tasks/Tasks/FeedbackChecklistAssemblerTask.cs"
+  - "src/ItrqTool.Domain/Validation/**"
+  - "src/ItrqTool.Infrastructure/Excel/ClosedXmlFeedbackChecklistWriter.cs"
   - "tests/**/*Validation*/**"
+  - "tests/**/*FeedbackChecklist*"
   - "tests/ItrqTool.Integration.Tests/ClqV0*/**"
   - "tests/ItrqTool.Integration.Tests/RlqV0*/**"
   - "tests/ItrqTool.Integration.Tests/GdV0*/**"
@@ -51,11 +58,6 @@ version's skill:
 | `RiskLevelQuestionValidation_v01` / `_v02` | `rlq-validation` |
 | `GeneralDataValidation_v01`; `GeneralDataValidation_v02_prev_v01` (v02 current/template, v01 previous) | `gd-validation` |
 | `RiskLevelExposureValidation_v01` (sheet "IT Risk Level Assessment") | `rle-validation` |
-
-**Inject tasks** (previous-year response → current-year template; each version pair VCP-frozen):
-`ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
-`RiskLevelQuestionInjectED_v01_to_v02`, `GeneralDataInject_v01_to_v02`, and the parameter-driven
-`CellRangeInject`. See the `inject-tasks` skill.
 
 ### Implementing an auditor-mandated column change
 

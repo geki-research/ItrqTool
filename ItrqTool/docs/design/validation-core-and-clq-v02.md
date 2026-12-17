@@ -136,8 +136,8 @@ CLQ specialization (RLQ/GD would bring their own).
      `constraint.<role>.validation-rule-changed` (current vs template DV; needs the DvPatcher read for that role).
    - `FrozenValueCell<T>` / `ConditionalRequirement<T>` — DEFERRED (not needed by v02; YAGNI).
      > **[Forward-note 2026-06-25]** `ConditionalRequirement<T>` was subsequently BUILT (BL-020) and WIRED as
-     > RLQ-v02 Rule 1 (`input-cell.material-change-explanation.conditionally-required-missing`); see CLAUDE.md
-     > "Validation tasks" and the `rlq-validation` skill. `FrozenValueCell<T>` remains deferred (still YAGNI).
+     > RLQ-v02 Rule 1 (`input-cell.material-change-explanation.conditionally-required-missing`); see
+     > `.claude/rules/validation.md` "Validation tasks" and the `rlq-validation` skill. `FrozenValueCell<T>` remains deferred (still YAGNI).
 
 **Config-values principle (load-bearing):** a profile composes *which* primitive applies to *which* role (via
 type-checked selectors) — it carries **no data values**. All primitive *values* (allowed-sets, thresholds,
@@ -168,8 +168,8 @@ extension primitives → findings; the **task** wraps them in `ValidationReport`
 output. *(This supersedes the design's sketched `Run<T,TConfig>(…, config, profile, …)` — see §8 flag 5.)*
 *(Post-v02: the pipeline was later split into `Run` — read + parse + DV-patch — and a new **public**
 `RunFromParsed<T>` covering the align-and-check tail, so multi-row validators (e.g. RLQ-v01) can supply their
-own parser and call `RunFromParsed` directly rather than going through `QuestionParser.Parse`. See CLAUDE.md
-"Validation tasks".)*
+own parser and call `RunFromParsed` directly rather than going through `QuestionParser.Parse`. See
+`.claude/rules/validation.md` "Validation tasks".)*
 
 The per-version **task** (`ControlLevelQuestionValidationV02Task`, TaskType `ControlLevelQuestionValidation_v02`)
 is a thin `IWorkflowTask`: ctor injects `IExcelStructureReader` + logger; resolves the 3 inputs +
@@ -293,4 +293,4 @@ workflow → checklist). The five flags carried from the implementation handover
 but **no `ProvidedByColumn`** (provided-by reaches the baseline via the role-map selector, not config). The CLQ
 baseline set is `ClqBaselineFindings.All` (18 descriptors keyed by string id), not referencing v01's `ClqFinding`
 enum. The §3.9 equivalence guard was built (chunk A). The within-year column-change procedure these decisions
-enable is documented operationally in the `auditor-change-runbook` skill and the CLAUDE.md checklist.
+enable is documented operationally in the `auditor-change-runbook` skill and the scope gate in `.claude/rules/validation.md`.

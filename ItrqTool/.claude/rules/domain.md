@@ -10,7 +10,7 @@ Moved from CLAUDE.md; loads when Claude reads or edits a matching file. The hard
 
 ### Other Domain types — source is authoritative
 
-For every other Domain type, the source under `src/ItrqTool.Domain/` is the
+For every Domain type other than the core task contract (in `.claude/rules/tasks.md`), the source under `src/ItrqTool.Domain/` is the
 authoritative definition of signatures. Do not maintain a second copy here; read
 the file. Index of type family → location:
 
@@ -18,7 +18,7 @@ the file. Index of type family → location:
 |---|---|
 | Workflow graph: `WorkflowDefinition` (+ `SourceFilePath`), `TaskNode`, `TaskOutputRef` | `WorkflowDefinition.cs`, `TaskNode.cs`, `TaskOutputRef.cs` |
 | Workflow loading: `IWorkflowLoader` (+ `Check(text, path)`), `WorkflowLoadResult`, `WorkflowLoadFailure` | `IWorkflowLoader.cs`, `WorkflowLoadResult.cs`, `WorkflowLoadFailure.cs` |
-| Excel I/O (legacy; `ClosedXmlExcelReader` is a throwing stub — see "Excel reading"): `IExcelReader`, `ExcelSheet`, `ExcelCellValue`, `IExcelWriter`, `ExcelWorkbookData`, `ExcelSheetData` | `IExcelReader.cs`, `ExcelSheet.cs`, `ExcelCellValue.cs`, `IExcelWriter.cs` |
+| Excel I/O (legacy; `ClosedXmlExcelReader` is a throwing stub — see "Excel reading" in `.claude/rules/tasks.md`): `IExcelReader`, `ExcelSheet`, `ExcelCellValue`, `IExcelWriter`, `ExcelWorkbookData`, `ExcelSheetData` | `IExcelReader.cs`, `ExcelSheet.cs`, `ExcelCellValue.cs`, `IExcelWriter.cs` |
 | Excel structure metadata (the reader every task uses): `IExcelStructureReader`, `ExcelRowStructure`, `ExcelCellStructure` (text, DV type/formula/operator/formula2, CF operator/type/value/value2, `NativeValue`); `ResolveDefinedNameValues` resolves a named-range List DV source to its backing-cell values | `IExcelStructureReader.cs` |
 | Template writing (inject tasks): `IExcelTemplateWriter`, `CellWriteEntry` | `IExcelTemplateWriter.cs` |
 | JSON editor file port: `IEditableTextFileStore` (+ `EditableTextFile`, `FileStamp`, …) | `IEditableTextFileStore.cs` |

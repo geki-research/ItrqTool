@@ -5,8 +5,17 @@ paths:
   - "src/ItrqTool.Infrastructure/JsonWorkflowLoader.cs"
   - "src/ItrqTool.Domain/Workflow*.cs"
   - "src/ItrqTool.Domain/TaskNode.cs"
+  - "src/ItrqTool.Domain/TaskOutputRef.cs"
+  - "src/ItrqTool.Domain/IWorkflowLoader.cs"
+  - "src/ItrqTool.Domain/OutputNamePlaceholders.cs"
   - "src/ItrqTool.Tasks/Tasks/*File*Task.cs"
   - "tests/ItrqTool.Application.Tests/**"
+  - "tests/ItrqTool.Domain.Tests/WorkflowGraphTests.cs"
+  - "tests/ItrqTool.Domain.Tests/OutputNamePlaceholdersTests.cs"
+  - "tests/ItrqTool.Infrastructure.Tests/JsonWorkflowLoaderTests.cs"
+  - "tests/ItrqTool.Tasks.Tests/*File*Tests.cs"
+  - "tests/ItrqTool.Tasks.Tests/TasksPlaceholderTests.cs"
+  - "tests/ItrqTool.Integration.Tests/FileSources/**"
 ---
 
 # Workflow files and their execution: the workflow JSON format, output-name placeholders and WorkflowSession.

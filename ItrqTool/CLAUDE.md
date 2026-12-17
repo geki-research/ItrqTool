@@ -1,8 +1,8 @@
 # CLAUDE.md — Architectural governance
 
 Read this file fully before writing any code, creating any file, or adding any NuGet package.
-This document is the authoritative source of truth for every structural and convention decision
-in this codebase. When in doubt, follow what is written here rather than general .NET conventions.
+This document, together with the rule files it indexes ("Where the rest lives"), is the authoritative
+source of truth for every structural and convention decision in this codebase. When in doubt, follow what is written here rather than general .NET conventions.
 
 This file holds always-on governance: hard constraints, architecture overview, build/test commands, and
 the test-count baseline. Area conventions live in path-scoped rule files under `.claude/rules/`, and
@@ -57,7 +57,7 @@ These rules must never be broken, even when breaking them would be locally conve
    conversion to UI types. The bindable boundary is the rule, not the import statement.
 
 6. **Architecture tests must stay green at all times.**
-   Run `dotnet test ItrqTool.Architecture.Tests` before considering any task complete.
+   Run `dotnet test tests/ItrqTool.Architecture.Tests` before considering any task complete.
 
 ---
 
@@ -142,7 +142,7 @@ exist, so the tool must ALWAYS be able to process every shipped version.
    guardrail: a behaviour-preserving refactor keeps them green with the per-project test count
    unchanged. A change that alters what a shipped version does to its worksheet is forbidden.
 
-"Frozen" elsewhere in this document therefore means *stable — do not migrate or churn gratuitously*,
+"Frozen" elsewhere in this document, the rule files and the skills therefore means *stable — do not migrate or churn gratuitously*,
 NOT *untouchable*. The one thing frozen forever is each shipped version's behavioural contract.
 
 ---
@@ -185,19 +185,22 @@ rule file** — it may not have loaded yet if no matching file was opened.
 
 | Rule file | Covers | Loads for |
 |---|---|---|
-| `.claude/rules/tasks.md` | core task contract (`IWorkflowTask`, `TaskExecutionContext`, `TaskResult`), task families, identity checks, worksheet-structure gate, task authoring checklist, Excel reading | `src/ItrqTool.Tasks/**`, task and integration tests |
-| `.claude/rules/validation.md` | validation tasks and the standard rules for all validators, auditor-mandated column changes | validation code, tests and `configs/**` |
-| `.claude/rules/workflows.md` | workflow JSON format, output-name placeholders, execution model (`WorkflowSession`), adding a workflow | `workflows/**`, `src/ItrqTool.Application/**`, the workflow loader, file tasks |
-| `.claude/rules/domain.md` | Domain type index, changing a domain type signature | `src/ItrqTool.Domain/**` |
-| `.claude/rules/presentation.md` | WPF/MVVM conventions, logging, DI registration | `src/ItrqTool.Presentation/**` |
+| `.claude/rules/tasks.md` | core task contract (`IWorkflowTask`, `TaskExecutionContext`, `TaskResult`), task families, identity checks, inject tasks, worksheet-structure gate, task authoring checklist, parameter paths, logging in tasks, Excel reading | `src/ItrqTool.Tasks/**`, task and integration tests, the contract's Domain files, `schemas/**`, `configs/**` |
+| `.claude/rules/validation.md` | validation tasks and the standard rules for all validators, auditor-mandated column changes | validation code and tests, structure-file loaders, the feedback checklist, `src/ItrqTool.Domain/Validation/**`, `configs/**` |
+| `.claude/rules/workflows.md` | workflow JSON format, output-name placeholders, execution model (`WorkflowSession`), adding a workflow | `workflows/**`, `src/ItrqTool.Application/**`, the workflow loader, the workflow Domain types, file tasks, and their tests |
+| `.claude/rules/domain.md` | Domain type index, changing a domain type signature | `src/ItrqTool.Domain/**`, Domain tests |
+| `.claude/rules/presentation.md` | WPF/MVVM conventions, logging providers, DI registration | `src/ItrqTool.Presentation/**`, view-model and editor integration tests |
 | `.claude/rules/testing.md` | test requirements per test project | `tests/**` |
-| `.claude/rules/packages.md` | technology stack (exact packages), adding an infrastructure capability | `*.csproj`, `Directory.Build.props`, `ItrqTool.slnx` |
+| `.claude/rules/packages.md` | technology stack (exact packages), adding an infrastructure capability | `*.csproj`, `Directory.Build.props`, `ItrqTool.slnx`, `src/ItrqTool.Infrastructure/**` and its tests |
 
 Always-on rules from those areas:
 - The `TaskType` string of a task class must exactly match the workflow JSON `"type"` (non-negotiable rule 4).
 - Use only the NuGet packages listed in `.claude/rules/packages.md`; a new package is added there with its reason.
 - `AddItrqToolServices` (`src/ItrqTool.Presentation/CompositionRoot.cs`) is the single source of truth for the
   production object graph — never duplicate registrations elsewhere.
+- An auditor template change: decide the scope gate first — within-year input column (cheap path on the core)
+  or cross-year identity/matching (new versioned stack). See "Implementing an auditor-mandated column change"
+  in `.claude/rules/validation.md`.
 
 ---
 

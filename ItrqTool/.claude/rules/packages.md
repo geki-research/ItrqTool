@@ -3,9 +3,11 @@ paths:
   - "**/*.csproj"
   - "Directory.Build.props"
   - "ItrqTool.slnx"
+  - "src/ItrqTool.Infrastructure/**"
+  - "tests/ItrqTool.Infrastructure.Tests/**"
 ---
 
-# Packages: the exact NuGet packages allowed per project, and how to add an infrastructure capability.
+# Packages and infrastructure: the exact NuGet packages allowed per project, and how to add an infrastructure capability.
 
 Moved from CLAUDE.md; loads when Claude reads or edits a matching file. The hard constraints in CLAUDE.md (non-negotiable rules, input posture, VCP) apply here too.
 
@@ -37,4 +39,5 @@ Do not add NuGet packages not listed here without documenting the reason in this
 2. Implement it in `ItrqTool.Infrastructure` using whatever NuGet package is appropriate.
    Add the package only to `ItrqTool.Infrastructure`.
 3. Register the implementation in the composition root.
-4. Update this file: add the package to the technology stack table, document the interface.
+4. Add the package to the technology stack table in this file, and document the interface in
+   `.claude/rules/domain.md`.

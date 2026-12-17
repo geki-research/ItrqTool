@@ -3,13 +3,20 @@ paths:
   - "src/ItrqTool.Tasks/**"
   - "tests/ItrqTool.Tasks.Tests/**"
   - "tests/ItrqTool.Integration.Tests/**"
+  - "src/ItrqTool.Domain/IWorkflowTask.cs"
+  - "src/ItrqTool.Domain/TaskExecutionContext.cs"
+  - "src/ItrqTool.Domain/TaskResult.cs"
+  - "src/ItrqTool.Domain/TaskMessage.cs"
+  - "src/ItrqTool.Domain/MessageSeverity.cs"
+  - "schemas/**"
+  - "configs/**"
 ---
 
-# Task conventions: the core task contract, task families, identity checks, the worksheet-structure gate, the task authoring checklist and Excel reading.
+# Task conventions: the core task contract, task families, identity checks, inject tasks, the worksheet-structure gate, the task authoring checklist, logging in tasks and Excel reading.
 
 Moved from CLAUDE.md; loads when Claude reads or edits a matching file. The hard constraints in CLAUDE.md (non-negotiable rules, input posture, VCP) apply here too.
 
-## Domain model
+## Core task contract
 
 The **core task contract** every task touches is kept inline here. Set the
 `TaskType` string to exactly match the workflow JSON `"type"` (non-negotiable rule 4).
@@ -85,6 +92,13 @@ HTML report only; separate from validation, diff and inject. CLQ/RLQ use the fir
 (`configs/clq-v0x.json`, `rlq-v0x.json`, `rlq-ed-v0x.json`, also read by CLQ/RLQ validation; CLQ/RLQ diff and
 inject still read their legacy pairs). See the `identity-check` skill.
 
+### Inject tasks
+
+**Inject tasks** (previous-year response → current-year template; each version pair VCP-frozen):
+`ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
+`RiskLevelQuestionInjectED_v01_to_v02`, `GeneralDataInject_v01_to_v02`, and the parameter-driven
+`CellRangeInject`. See the `inject-tasks` skill.
+
 ### Worksheet-structure gate
 
 Every questionnaire validation and inject task first proves each input worksheet IS the expected
@@ -142,6 +156,23 @@ At minimum: success path, failure path (bad input), cancellation respected.
 No manual DI registration is needed. Scrutor scans `ItrqTool.Tasks` on startup
 and registers all `IWorkflowTask` implementations automatically.
 
+### Adding a new task type
+Follow the "Task authoring checklist" above. Single-class tasks live in `ItrqTool.Tasks/Tasks/`;
+a task with its own config/parser/mapper lives in its family folder (e.g. `RiskLevelQuestionInjectED/`).
+
+### Parameter paths
+
+Node `parameters` are strings, keyed case-insensitively. Relative structure-file and config paths, `StaticFileSource.sourcePath` and
+`SelectFileFromFolderSource.sourceFolder` resolve against `AppContext.BaseDirectory` (`ConfigPathResolver`); diff-task workbook paths
+are used verbatim. Full rules: "Workflow definition format" in `.claude/rules/workflows.md`.
+
+### Logging in tasks
+
+Tasks SHOULD inject `ILogger<TTask>` and use it for diagnostic progress messages
+(Information for normal steps, Warning for recoverable issues, Error for failures).
+`TaskResult.Messages` SHOULD be reserved for curated outcome summaries shown in the
+result panel after the task completes — typically 1–3 messages.
+
 ## Excel reading
 
 Tasks that process xlsx files inject **`IExcelStructureReader`** from `ItrqTool.Domain`
@@ -161,7 +192,3 @@ A missing sheet throws `ArgumentException` (the task converts it to `Succeeded:f
 
 **Never reference ClosedXML in `ItrqTool.Tasks`.** This will be caught by the architecture tests.
 See the diff skills for the DV/CF capture, display, and comparison rules.
-
-### Adding a new task type
-Follow the "Task authoring checklist" above. Single-class tasks live in `ItrqTool.Tasks/Tasks/`;
-a task with its own config/parser/mapper lives in its family folder (e.g. `RiskLevelQuestionInjectED/`).
