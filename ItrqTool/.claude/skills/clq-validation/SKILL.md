@@ -159,11 +159,14 @@ Applied to all three workbooks before alignment, via `ValidationPipeline.Run`.
 
 ## File-source convention
 
-Internal-format workflows begin with a file-source task that emits a resolved file path on its
-`output` key. The current implementation uses `StaticFileSource`; a future `DynamicFileSource`
-(file-picker dialog, path resolved at runtime) will carry the **same output contract** — it emits
-a resolved path, not file content. The swap is a pure rewiring of the three file-source nodes with
-zero changes to `ControlLevelQuestionValidationV01Task`. The validation task always receives its
+Internal-format workflows begin with a file-source task that copies the source workbook into the
+workflow's working directory as its `output` file; downstream tasks receive that copy's path through
+the normal input wiring. The current implementation uses `StaticFileSource` (source given by the
+`sourcePath` parameter, relative paths resolved against `AppContext.BaseDirectory`); a future
+`DynamicFileSource` (file-picker dialog, source chosen at runtime) will carry the **same output
+contract** — the chosen file, copied to the `output` file in the working directory. The swap is a
+pure rewiring of the three file-source nodes with zero changes to
+`ControlLevelQuestionValidationV01Task`. The validation task always receives its
 three workbooks via wired inputs, never via a hardcoded path.
 
 ## Workflow topology
