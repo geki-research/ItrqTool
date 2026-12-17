@@ -159,7 +159,7 @@ Common to both (ids from `GdV01Profile` / `GdV02Profile`; cells use the answer a
 | `structure.xrefid-empty-or-duplicated` (identity gate, halts) | Fatal | Structure | xref column of that workbook of its own structure file (v02 task: R current/template, **Q previous**; v01 task: each file's xrefId letter — `GeneralData/GdMalformedKeyCheck<T>`, identical to the core check when the columns are equal) |
 | `input-cell.answer.missing` | Error | MissingResponse | `H`, all sections |
 | `input-cell.material-change.missing` | Error | MissingResponse | `L`, MaterialChangeRequired sections only |
-| `input-cell.answer.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `H` (native value used for numbers) |
+| `input-cell.answer.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `H` (native value used for numbers and dates — H118 `G-EN-12:A-01` is a Date DV ≥ 2000-01-01, and the reader renders a date in the machine's culture, e.g. de-AT `30.06.2025 00:00:00`, which the invariant text parse rejects; `GdV01DateAnswerLocalePerturbationTests`) |
 | `input-cell.material-change.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `L` |
 | `constraint.answer-dv.validation-rule-changed` / `constraint.material-change-dv.validation-rule-changed` | Error | FrozenConstraint | `H` / `L` (current vs template DV, answers paired by AnswerId) |
 | `cross-year.answer-deviation` | Information | Deviation | `H` (template-joined + Agree only; WholeNumber/Decimal; previous ≠ 0; relative ≥ DeviationThreshold; max(|cur|, |prev|) ≥ DeviationMinimumValue; native-first per side) |

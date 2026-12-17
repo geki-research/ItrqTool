@@ -50,8 +50,10 @@ public static class DvConformanceEvaluator
     /// assumption — bypassing the comma-decimal false-reject a rendered <paramref name="value"/>
     /// string can hit under an invariant parse. Validation callers thread it where a numeric DV is
     /// in play (the RLQ answer-column conformance sites); callers on List-typed columns leave it
-    /// null, as do callers with no native to hand. Null (the default) preserves the existing
-    /// invariant text-parse path byte-for-byte.
+    /// null, as do callers with no native to hand. For a Date/Time DV a native <c>DateTime</c>
+    /// (OADate serial), <c>TimeSpan</c> (days) or finite <c>double</c> (serial) is compared
+    /// directly, so a date rendered in a non-US culture is not falsely rejected. Null (the default)
+    /// — or a native of any other type — preserves the existing invariant text-parse path.
     /// </param>
     public static DvConformanceResult Evaluate(
         string value,
@@ -105,6 +107,11 @@ public static class DvConformanceEvaluator
 
         if (TypeIs(dvType, "Date") || TypeIs(dvType, "Time"))
         {
+            // Native first (locale-safe): the reader renders a date cell's text in the CURRENT
+            // culture (e.g. "30.06.2025 00:00:00" under de-AT), which the invariant text parse
+            // rejects — a valid date would be a false NotConformant on any non-US machine.
+            if (TryGetNativeDateSerial(sourceNative, out var nativeSerial))
+                return ApplyNumericOperator(nativeSerial, dvOperator, dvFormula, dvFormula2);
             if (!TryGetDateSerial(value, out var serial))
                 return DvConformanceResult.NotConformant;   // type violation
             return ApplyNumericOperator(serial, dvOperator, dvFormula, dvFormula2);
@@ -156,6 +163,28 @@ public static class DvConformanceEvaluator
         }
         serial = 0;
         return false;
+    }
+
+    // A native DateTime (ClosedXML date cell) → its OADate serial; a TimeSpan (time cell) → days;
+    // a finite double (a serial stored as a number) as-is. Anything else (null, text) → false, and
+    // the caller falls back to the text parse unchanged.
+    private static bool TryGetNativeDateSerial(object? native, out double serial)
+    {
+        switch (native)
+        {
+            case DateTime dt:
+                serial = dt.ToOADate();
+                return true;
+            case TimeSpan ts:
+                serial = ts.TotalDays;
+                return true;
+            case double d when double.IsFinite(d):
+                serial = d;
+                return true;
+            default:
+                serial = 0;
+                return false;
+        }
     }
 
     private static bool TryParseInvariant(string? raw, out double value) =>

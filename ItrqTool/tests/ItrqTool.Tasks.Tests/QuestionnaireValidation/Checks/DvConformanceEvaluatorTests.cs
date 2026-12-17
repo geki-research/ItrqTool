@@ -140,4 +140,41 @@ public sealed class DvConformanceEvaluatorTests
     public void WholeNumber_IntegralNative_OperatorApplied()
         => Eval("3,0", "WholeNumber", "EqualOrGreaterThan", "0", sourceNative: 3.0d)
             .Should().Be(DvConformanceResult.Conformant);
+
+    // ── sourceNative for Date/Time: the reader renders a date cell in the CURRENT culture
+    // (de-AT "30.06.2025 00:00:00", en-GB "30/06/2025 00:00:00"), which the invariant text parse
+    // rejects. The native DateTime is compared as its OADate serial instead (GD H118).
+    [Theory]
+    [InlineData("30.06.2025 00:00:00")]   // de-AT
+    [InlineData("30/06/2025 00:00:00")]   // en-GB
+    [InlineData("6/30/2025 12:00:00 AM")] // en-US
+    public void Date_CultureText_WithNativeDateTime_Conformant(string text)
+        => Eval(text, "Date", "EqualOrGreaterThan", Serial(2000, 1, 1), sourceNative: new DateTime(2025, 6, 30))
+            .Should().Be(DvConformanceResult.Conformant);
+
+    [Fact]
+    public void Date_CultureText_WithoutNative_NotConformant()
+        => Eval("30.06.2025 00:00:00", "Date", "EqualOrGreaterThan", Serial(2000, 1, 1), sourceNative: null)
+            .Should().Be(DvConformanceResult.NotConformant);
+
+    [Fact]
+    public void Date_NativeDateTime_BeforeBound_NotConformant()
+        => Eval("31.12.1999 00:00:00", "Date", "EqualOrGreaterThan", Serial(2000, 1, 1),
+                sourceNative: new DateTime(1999, 12, 31))
+            .Should().Be(DvConformanceResult.NotConformant);
+
+    [Fact]
+    public void Date_NativeSerialDouble_OperatorApplied()
+        => Eval("45838", "Date", "EqualOrGreaterThan", Serial(2000, 1, 1), sourceNative: 45838d)
+            .Should().Be(DvConformanceResult.Conformant);
+
+    [Fact]
+    public void Time_NativeTimeSpan_ComparedAsDayFraction()
+        => Eval("18:00:00", "Time", "LessThan", "0.5", sourceNative: TimeSpan.FromHours(18))
+            .Should().Be(DvConformanceResult.NotConformant);
+
+    [Fact]
+    public void Date_NativeText_FallsBackToTextParse()
+        => Eval("30.06.2025", "Date", "EqualOrGreaterThan", Serial(2000, 1, 1), sourceNative: "30.06.2025")
+            .Should().Be(DvConformanceResult.NotConformant);   // a date typed as text stays a type violation
 }

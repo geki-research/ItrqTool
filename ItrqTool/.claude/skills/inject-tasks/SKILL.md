@@ -93,7 +93,8 @@ Gate steps:
 2. Category pre-gate: numeric source → Date/Time target, or Date/Time source → numeric target →
    Skip, **Error**.
 3. `DvConformanceEvaluator` on the source **TextValue** (never a re-stringified native), with the
-   source `NativeValue` as a locale-safe numeric hint: Conformant → **Inject**; NotConformant →
+   source `NativeValue` as a locale-safe numeric/date hint (a native `DateTime`/`TimeSpan`/serial is
+   compared for a Date/Time target, so a date rendered in a non-US culture is not skipped): Conformant → **Inject**; NotConformant →
    Skip, **Error** (`value '…' does not conform to the target data-validation rule (<rule>)`);
    unresolvable List → Skip, **Warning**; NotCheckable → Inject if the target is a recognised
    value-typed rule (WholeNumber/Decimal/TextLength/Date/Time), else Skip, **Warning**.
