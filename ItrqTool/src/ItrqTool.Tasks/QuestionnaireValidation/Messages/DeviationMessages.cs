@@ -3,8 +3,8 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Messages;
 /// <summary>
 /// The <c>cross-year.answer-deviation</c> message of the relative-deviation checks (RLQ
 /// <c>CrossYearDeviationCell</c>, GD <c>GdAnswerDeviationCell</c> / <c>GdV02AnswerDeviationCell</c>;
-/// PO decision 2026-12-17). The CLQ baseline finding of the same id measures an absolute difference and
-/// keeps its own message.
+/// PO decision 2026-12-17). The CLQ baseline finding of the same id (also Information by default) measures an
+/// absolute difference and keeps its own message.
 /// </summary>
 public static class DeviationMessages
 {

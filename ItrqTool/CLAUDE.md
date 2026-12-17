@@ -319,9 +319,9 @@ requested-type cell (F) as-is; findings about the requested explanations carry F
 on a second line; everything else (CLQ, RLE, findings not about one question) carries the optional node parameter
 `requestedDataNotApplicable` (default `N/A`). Details: `clq-validation-v02`.
 
-**Standard rule — answer deviation** (PO decision 2026-12-17, GD and RLQ, shipped versions included): the relative
-`cross-year.answer-deviation` is Information by default and quotes both values plus the material-change answer (L)
-(`DeviationMessages`); CLQ's absolute deviation keeps Warning and its message. Details: `rlq-validation`, `gd-validation`.
+**Standard rule — answer deviation** (PO decision 2026-12-17, all validators, shipped versions included):
+`cross-year.answer-deviation` is Information by default. GD/RLQ (relative) quote both values plus the material-change
+answer (L) (`DeviationMessages`); CLQ (absolute) keeps its message. Details: `rlq-validation`, `gd-validation`, `clq-validation`.
 
 All validation stacks run on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core: a per-version
 record, a config, a `…Profile.Build` that composes declarative extension primitives, and a thin task that

@@ -178,7 +178,7 @@ Error, `NumberFormatUnrecognized` Warning); within-year frozen values
 (`AnswerValidationRuleChanged` Error); input validity (`AnswerMissing` Error,
 `AnswerNotInAllowedSet` Fatal, `StrengthsMissing`/`WeaknessesMissing` Error); cross-year identity
 (six outcomes: `XrefIdConflict` Error, `NewXrefIdResemblesPrevious`/`SameXrefIdTextDiverged`
-Warning, `NoPreviousBaseline` Information, `AnswerDeviation` Warning,
+Warning, `NoPreviousBaseline` Information, `AnswerDeviation` Information (Warning before 2026-12-17),
 `PreviousAnswerUnusable` Information). A question the auditor reworded (response text identical to the
 template's, same key) counts as Agree, in all response validators. Key **gating rules**: `PreviousAnswerAltered` (F-integrity)
 runs on **every Agree row** regardless of current-answer usability; strengths/weaknesses matrix and

@@ -515,7 +515,7 @@ public sealed class ClqBaselineChecksTests
 
         var f = OnlyFinding(findings);
         f.Check.Should().Be(ValidationCheck.Deviation);
-        f.Evaluation.Should().Be(FindingEvaluation.Warning);
+        f.Evaluation.Should().Be(FindingEvaluation.Information);   // default since 2026-12-17
         f.CellAddresses.Should().Be("H10");
         f.CheckResult.Should().Contain("1 → 4");
     }

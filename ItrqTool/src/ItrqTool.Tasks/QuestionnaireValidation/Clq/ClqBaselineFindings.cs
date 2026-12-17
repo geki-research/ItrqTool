@@ -116,7 +116,7 @@ public static class ClqBaselineFindings
 
             [ClqBaselineFinding.AnswerDeviation] = new(
                 "cross-year.answer-deviation",
-                FindingEvaluation.Warning,
+                FindingEvaluation.Information,   // PO decision 2026-12-17 (was Warning)
                 ValidationCheck.Deviation,
                 "The answer changed from the confidently-matched previous year by at least the configured deviation threshold."),
 

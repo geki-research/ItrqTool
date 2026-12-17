@@ -83,7 +83,7 @@ public static class ClqV01TrialScenario
                 CurrentAnswerDvOverride: null,
                 ExpectedFindings:
                 [
-                    new(ValidationCheck.Deviation, FindingEvaluation.Warning, "H7", "1 → 4")
+                    new(ValidationCheck.Deviation, FindingEvaluation.Information, "H7", "1 → 4")
                 ]),
 
             // R12 — previous-answer altered (F column frozen-value)
@@ -289,7 +289,7 @@ public static class ClqV01TrialScenario
                 CurrentAnswerDvOverride: null,
                 ExpectedFindings:
                 [
-                    new(ValidationCheck.Deviation, FindingEvaluation.Warning, "H161", "1 → 4"),
+                    new(ValidationCheck.Deviation, FindingEvaluation.Information, "H161", "1 → 4"),
                 ]),
 
             new(179,

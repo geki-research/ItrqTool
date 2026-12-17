@@ -4,7 +4,7 @@
   "findings": [
     {
       "check": "Deviation",
-      "evaluation": "Warning",
+      "evaluation": "Information",
       "cellAddresses": "H7",
       "questionNumber": "1.2",
       "questionText": "Senior management of the business line(s) is adequately involved in the definition of the supervised entity\u2019s strategic ICT priorities and aware of the development, design and initiation of major business strategies and initiatives.",

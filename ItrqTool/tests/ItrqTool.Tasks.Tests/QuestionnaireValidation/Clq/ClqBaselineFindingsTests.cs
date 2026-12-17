@@ -27,7 +27,7 @@ public sealed class ClqBaselineFindingsTests
         Row(ClqBaselineFinding.NewXrefIdResemblesPrevious, "cross-year.new-xrefid-resembles-previous", FindingEvaluation.Warning, ValidationCheck.Structure),
         Row(ClqBaselineFinding.SameXrefIdTextDiverged, "cross-year.same-xrefid-text-diverged", FindingEvaluation.Warning, ValidationCheck.Structure),
         Row(ClqBaselineFinding.NoPreviousBaseline, "cross-year.no-previous-baseline", FindingEvaluation.Information, ValidationCheck.Structure),
-        Row(ClqBaselineFinding.AnswerDeviation, "cross-year.answer-deviation", FindingEvaluation.Warning, ValidationCheck.Deviation),
+        Row(ClqBaselineFinding.AnswerDeviation, "cross-year.answer-deviation", FindingEvaluation.Information, ValidationCheck.Deviation),
         Row(ClqBaselineFinding.PreviousAnswerUnusable, "cross-year.previous-answer-unusable", FindingEvaluation.Information, ValidationCheck.Deviation),
     };
 

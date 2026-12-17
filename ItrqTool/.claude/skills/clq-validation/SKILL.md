@@ -139,7 +139,7 @@ response's `OriginalText` is identical (Ordinal) to the empty template's → `Ag
 | `cross-year.new-xrefid-resembles-previous` | Warning | Structure | Case 3 | New key absent from previous year, but a textual twin exists; may be a rescope or a mistyped key |
 | `cross-year.same-xrefid-text-diverged` | Warning | Structure | Case 4 | Same key as a previous question, text diverged below match threshold, and the response's text also differs from the template's (or the question is not in the template); may be a heavy rewrite or a reused key |
 | `cross-year.no-previous-baseline` | Information | Structure | Case 5 | No previous counterpart by key or text; ordinary new/orphan question |
-| `cross-year.answer-deviation` | Warning | Deviation | Case 1 (Agree) | `|current − previous| ≥ DeviationThreshold`; displayed as `prevValue → curValue`. CLQ keeps Warning and this absolute-difference message; GD/RLQ (relative) use Information and `DeviationMessages` since 2026-12-17 |
+| `cross-year.answer-deviation` | Information | Deviation | Case 1 (Agree) | `|current − previous| ≥ DeviationThreshold`; displayed as `prevValue → curValue`. Information since 2026-12-17 (PO decision; was Warning), like GD/RLQ; CLQ keeps this absolute-difference message (GD/RLQ use `DeviationMessages`) |
 | `cross-year.previous-answer-unusable` | Information | Deviation | Case 1 (Agree) | Confident match exists and current answer is usable, but previous answer is empty or not in allowed set → deviation cannot be evaluated |
 
 **Gating — deviation:** gated on `answerUsable` (current) AND previous answer being
