@@ -148,7 +148,9 @@ public static class RlqV02Profile
                     // One selector, both sides: the patcher stamps the native per workbook, so the
                     // previous record carries its own. Keeps a comma-decimal answer from being
                     // silently read as a thousands-grouped integer on either side of the compare.
-                    nativeSelector: q => q.AnswerNativeValue),
+                    nativeSelector: q => q.AnswerNativeValue,
+                    // Quoted in the message (the question 'material change of definition').
+                    materialChangeSelector: q => q.MaterialChange),
                 new ExplanationCompletenessCell<RlqV02Question>(
                     q => q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy, RequestedType: q.RequestedType)),
                     config.CurrentExplanationColumn),

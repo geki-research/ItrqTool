@@ -114,7 +114,9 @@ public static class GdV02Profile
                     column:                 config.AnswerColumn,
                     threshold:              config.DeviationThreshold,
                     currentNativeSelector:  a => a.AnswerNativeValue,
-                    previousNativeSelector: a => a.AnswerNativeValue),
+                    previousNativeSelector: a => a.AnswerNativeValue,
+                    // The material-change answer (L) is quoted where the section has one.
+                    materialChangeQuestionGate: GdV02PerAnswerEmit.SectionsIn(materialChangeSections)),
 
                 // ── explanation completeness (per explanation row, flattened across answers) ──
                 // An allowed-empty answer that IS blank needs no explanation; once filled, it does.

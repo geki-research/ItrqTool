@@ -122,7 +122,7 @@ public sealed class GdV01PreviousStructurePerturbationTests
             report.Halted.Should().BeNull();
             GdV01Assert.Exactly(report.Findings,
                 new GdV01ExpectedFinding(
-                    ValidationCheck.Deviation, FindingEvaluation.Warning, "H11", "changed from 4 to 2"));
+                    ValidationCheck.Deviation, FindingEvaluation.Information, "H11", "The value in cell H11 (2) indicates a significant relative change compared to the previous value (4)."));
         });
 
     // Control: the same previous workbook checked against the CURRENT structure file only. The changed

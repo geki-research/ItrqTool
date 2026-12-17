@@ -21,7 +21,7 @@ namespace ItrqTool.Integration.Tests.RlqV02;
 ///   3.  structure         — Structure/Error at R{row} (Q→R shift)
 ///   4.  frozen-constraint — FrozenConstraint/Error at H{row} (column H unchanged)
 ///   5.  DV-conformance    — InputConformance/Error at H{row} (column H unchanged)
-///   6.  cross-year dev    — Deviation/Warning at H{row} (column H unchanged)
+///   6.  cross-year dev    — Deviation/Information at H{row} (column H unchanged)
 ///   7.  explanation-comp  — MissingResponse/Error at K{row} (column K unchanged)
 ///
 /// v02 fixture layout (RlqV02BaselineFactory):
@@ -442,11 +442,11 @@ public sealed class RlqV02InheritedFindingSetReproofTests
 
     /// <summary>
     /// Current H13 (Q4 answer) changed from 4 to 6; previous H13 = 4 →
-    /// |6−4|/|4| = 0.50 ≥ 0.25 threshold → cross-year.answer-deviation (Deviation/Warning) at H13.
+    /// |6−4|/|4| = 0.50 ≥ 0.25 threshold → cross-year.answer-deviation (Deviation/Information) at H13.
     /// Column H is unchanged between v01 and v02.
     /// </summary>
     [Fact]
-    public async Task CrossYearDeviation_HMovedPastThresholdAtH13_OneWarningFindingAtH13()
+    public async Task CrossYearDeviation_HMovedPastThresholdAtH13_OneInformationFindingAtH13()
     {
         var dir = TestWorkDir();
         Directory.CreateDirectory(dir);
@@ -481,8 +481,8 @@ public sealed class RlqV02InheritedFindingSetReproofTests
                     $"[{f.Evaluation}] {f.Check} @ {f.CellAddresses}: {f.CheckResult}")));
 
             var finding = deviationFindings[0];
-            finding.Evaluation.Should().Be(FindingEvaluation.Warning,
-                "CrossYearDeviationCell emits Warning by default");
+            finding.Evaluation.Should().Be(FindingEvaluation.Information,
+                "CrossYearDeviationCell emits Information by default (PO decision 2026-12-17)");
             finding.CellAddresses.Should().Be("H13",
                 "H is the answer column (unchanged); Q4 anchor is at row 13");
             finding.CheckResult.Should().Contain("H13");

@@ -5,7 +5,7 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 /// <summary>
 /// The <c>severityOverrides</c> node parameter of validation tasks configured by structure file + node
 /// parameters (GD, RLE): optional <c>id=Severity</c> pairs, semicolon-separated
-/// (<c>"cross-year.answer-deviation=Information"</c>). Severity is a <see cref="FindingEvaluation"/>
+/// (<c>"cross-year.answer-deviation=Warning"</c>). Severity is a <see cref="FindingEvaluation"/>
 /// name (case-insensitive; numbers are rejected). Ids are checked against the task's finding catalogue
 /// separately.
 /// </summary>

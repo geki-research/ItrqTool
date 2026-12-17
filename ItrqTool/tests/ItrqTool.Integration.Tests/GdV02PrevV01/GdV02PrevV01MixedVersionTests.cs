@@ -81,6 +81,6 @@ public sealed class GdV02PrevV01MixedVersionTests
         var result = GdV02PrevV01PipelineRunner.Run(cur, tmp, prv);
 
         GdV01Assert.Exactly(result.Findings,
-            new GdV01ExpectedFinding(ValidationCheck.Deviation, FindingEvaluation.Warning, "H11", ""));
+            new GdV01ExpectedFinding(ValidationCheck.Deviation, FindingEvaluation.Information, "H11", ""));
     });
 }

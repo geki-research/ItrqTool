@@ -3,6 +3,7 @@ using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 
 namespace ItrqTool.Tasks.GeneralDataValidationV01;
 
@@ -22,7 +23,7 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 //   private static copies. The numeric kernel is LOCAL — no DvConformanceEvaluator dependency.
 //
 // Finding id + Check reused from CrossYearDeviationCell (lesson 107):
-//   cross-year.answer-deviation — ValidationCheck.Deviation, Warning default.
+//   cross-year.answer-deviation — ValidationCheck.Deviation, Information default (PO decision 2026-12-17).
 //
 // Emit: GdPerAnswerEmit.CellAddress(column, currentAnswer) — the CURRENT answer's anchor row.
 
@@ -34,6 +35,7 @@ public sealed class GdAnswerDeviationCell : IExtensionCheck<GdV01Question>
     private readonly Func<GdAnswer, string?> _providedBy;
     private readonly Func<GdAnswer, object?>? _currentNative;
     private readonly Func<GdAnswer, object?>? _previousNative;
+    private readonly Func<GdV01Question, bool>? _hasMaterialChangeQuestion;
     private readonly string _column;
     private readonly double _threshold;
     private readonly string _deviationId;
@@ -46,9 +48,10 @@ public sealed class GdAnswerDeviationCell : IExtensionCheck<GdV01Question>
         Func<GdAnswer, string?> providedBySelector,
         string column,
         double threshold,
-        FindingEvaluation deviationDefault = FindingEvaluation.Warning,
+        FindingEvaluation deviationDefault = FindingEvaluation.Information,
         Func<GdAnswer, object?>? currentNativeSelector = null,
-        Func<GdAnswer, object?>? previousNativeSelector = null)
+        Func<GdAnswer, object?>? previousNativeSelector = null,
+        Func<GdV01Question, bool>? materialChangeQuestionGate = null)
     {
         _currentValue  = currentValueSelector  ?? throw new ArgumentNullException(nameof(currentValueSelector));
         _previousValue = previousValueSelector ?? throw new ArgumentNullException(nameof(previousValueSelector));
@@ -59,6 +62,9 @@ public sealed class GdAnswerDeviationCell : IExtensionCheck<GdV01Question>
         // sides), so the native selectors are PAIRED to match: each side resolves with its own.
         _currentNative  = currentNativeSelector;
         _previousNative = previousNativeSelector;
+        // Optional — the questions whose answers have a material-change cell (L): the sections where L is
+        // required (GdPerAnswerEmit.SectionsIn). Null or false: the message leaves the material-change sentence out.
+        _hasMaterialChangeQuestion = materialChangeQuestionGate;
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column       = column;
         _threshold    = threshold;
@@ -128,8 +134,10 @@ public sealed class GdAnswerDeviationCell : IExtensionCheck<GdV01Question>
                     findings.Add(emitter.Emit(_deviationId,
                         cell, cur.QuestionNumber, cur.QuestionText,
                         requestedData: answer.RequestedType, providedBy: _providedBy(answer),
-                        $"Answer at {cell} changed from {prevS!.Trim()} to {curS!.Trim()} " +
-                        $"({relChange.ToString("P0", CultureInfo.InvariantCulture)})."));
+                        DeviationMessages.SignificantRelativeChange(
+                            cell, curS!, prevS!,
+                            hasMaterialChangeQuestion: _hasMaterialChangeQuestion?.Invoke(cur) ?? false,
+                            materialChange: answer.MaterialChange)));
                 }
             }
         }

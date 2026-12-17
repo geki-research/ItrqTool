@@ -75,7 +75,9 @@ public sealed class GdV02AnswerDeviationCellTests
         var f = findings.Should().ContainSingle().Subject;
         f.Check.Should().Be(ValidationCheck.Deviation);
         f.CellAddresses.Should().Be("H10");
-        f.CheckResult.Should().Be("Answer at H10 changed from 100 to 130 (30 %).");
+        f.Evaluation.Should().Be(FindingEvaluation.Information);   // default since 2026-12-17
+        f.CheckResult.Should().Be(
+            "The value in cell H10 (130) indicates a significant relative change compared to the previous value (100).");
         f.ProvidedBy.Should().Be("Unit-A");
     }
 
@@ -189,7 +191,7 @@ public sealed class GdV02AnswerDeviationCellTests
     }
 
     [Fact]
-    public void CommaDecimals_GenuineDeviation_StillEmits_WithCorrectPercentage()
+    public void CommaDecimals_GenuineDeviation_StillEmits_QuotingBothValues()
     {
         // CNV-0029. A real doubling must still surface, and the printed percentage (the ONLY place
         // a human sees the corruption) must be right. Bites on the percentage text, not presence.
@@ -203,8 +205,9 @@ public sealed class GdV02AnswerDeviationCellTests
 
         var f = check.Run(Result(AqAgree(cur, prev)), Emitter(check)).Should().ContainSingle().Subject;
         f.CellAddresses.Should().Be("H10");
-        f.CheckResult.Should().Contain("100 %");
-        f.CheckResult.Should().Contain("1000,0").And.Contain("2000,0");
+        // The message quotes both cell texts (the percentage is no longer printed).
+        f.CheckResult.Should().StartWith(
+            "The value in cell H10 (2000,0) indicates a significant relative change compared to the previous value (1000,0).");
     }
 
     [Fact]
@@ -278,4 +281,50 @@ public sealed class GdV02AnswerDeviationCellTests
         check.Run(Result(AqAgree(cur, prev)), Emitter(check))
             .Should().ContainSingle().Which.CellAddresses.Should().Be("H10");
     }
+
+    // ── Message: the material-change sentence (PO decision 2026-12-17) ───────────
+
+    private static GdV02AnswerDeviationCell GatedCheck(bool sectionHasMaterialChange) =>
+        new(currentValueSelector:  a => a.Answer,
+            previousValueSelector: a => a.Answer,
+            dvTypeSelector:        a => a.AnswerDvType,
+            providedBySelector:    a => a.ProvidedBy,
+            column:                "H",
+            threshold:             0.25,
+            materialChangeQuestionGate: GdV02PerAnswerEmit.SectionsIn(
+                sectionHasMaterialChange ? new HashSet<string> { "G-ST" } : new HashSet<string>()));
+
+    [Theory]
+    [InlineData("Yes", " The question 'material change of definition' is answered with 'Yes'.")]
+    [InlineData("No",  " The question 'material change of definition' is answered with 'No'.")]
+    [InlineData(null,  " The question 'material change of definition' is not answered.")]
+    public void SectionWithMaterialChange_MessageQuotesTheCurrentAnswer(string? materialChange, string sentence)
+    {
+        var cur  = Question([Answer("130", 10) with { MaterialChange = materialChange }]);
+        var prev = Question([Answer("100", 11) with { MaterialChange = "Other" }]);
+        var check = GatedCheck(sectionHasMaterialChange: true);
+
+        var f = check.Run(Result(AqAgree(cur, prev)), Emitter(check)).Should().ContainSingle().Subject;
+
+        f.CheckResult.Should().Be(
+            "The value in cell H10 (130) indicates a significant relative change compared to the previous value (100)." +
+            sentence);
+    }
+
+    [Fact]
+    public void SectionWithoutMaterialChange_MessageHasNoSecondSentence()
+    {
+        var cur  = Question([Answer("130", 10) with { MaterialChange = "Yes" }]);
+        var prev = Question([Answer("100", 11)]);
+        var check = GatedCheck(sectionHasMaterialChange: false);
+
+        var f = check.Run(Result(AqAgree(cur, prev)), Emitter(check)).Should().ContainSingle().Subject;
+
+        f.CheckResult.Should().Be(
+            "The value in cell H10 (130) indicates a significant relative change compared to the previous value (100).");
+    }
+
+    [Fact]
+    public void DefaultSeverity_IsInformation() =>
+        Check().Descriptors.Should().ContainSingle().Which.DefaultEvaluation.Should().Be(FindingEvaluation.Information);
 }

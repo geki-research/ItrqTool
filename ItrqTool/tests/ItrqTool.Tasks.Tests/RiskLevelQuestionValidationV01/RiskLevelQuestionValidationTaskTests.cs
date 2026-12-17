@@ -416,7 +416,7 @@ public sealed class RiskLevelQuestionValidationTaskTests
     {
         var i = WriteInputs(dir, version);
         var settings = DefaultSettings(version);
-        settings["severityOverrides"] = "cross-year.answer-deviation=Information";
+        settings["severityOverrides"] = "cross-year.answer-deviation=Warning";   // default is Information
         var reader = Reader(version, i.Previous, Rows(version, answer: "100"), previousAnswer: 100);
 
         var result = await MakeTask(version, reader)
@@ -424,7 +424,7 @@ public sealed class RiskLevelQuestionValidationTaskTests
 
         result.Succeeded.Should().BeTrue(string.Join("; ", result.Messages.Select(m => m.Text)));
         (await Report(reportPath)).Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
-            f.Check == ValidationCheck.Deviation && f.Evaluation == FindingEvaluation.Information && f.CellAddresses == "H4");
+            f.Check == ValidationCheck.Deviation && f.Evaluation == FindingEvaluation.Warning && f.CellAddresses == "H4");
     });
 
     // RequestedData: a question finding carries the question's requested type (F); the

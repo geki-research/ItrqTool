@@ -153,8 +153,13 @@ config-overridable via `SeverityOverrides`.
 | 10 | `input-cell.answer.dv-vocabulary-unresolvable` | InputConformance | Error | `DvConformanceCell` (answer) |
 | 11 | `input-cell.material-change.not-conformant` | InputConformance | Error | `DvConformanceCell` (material-change) |
 | 12 | `input-cell.material-change.dv-vocabulary-unresolvable` | InputConformance | Error | `DvConformanceCell` (material-change) |
-| 13 | `cross-year.answer-deviation` | Deviation | Warning | `CrossYearDeviationCell` (answer); `Agree` rows only, which includes a question the auditor reworded (same key, response text identical to the template's — see `clq-validation`, "Auditor rewording") |
+| 13 | `cross-year.answer-deviation` | Deviation | Information | `CrossYearDeviationCell` (answer, `materialChangeSelector` = L); `Agree` rows only, which includes a question the auditor reworded (same key, response text identical to the template's — see `clq-validation`, "Auditor rewording") |
 | 14 | `input-cell.explanation.incomplete` | MissingResponse | Error | `ExplanationCompletenessCell<T>` (both versions) |
+
+`cross-year.answer-deviation` (PO decision 2026-12-17: Information by default, was Warning; message from
+`QuestionnaireValidation/Messages/DeviationMessages`): `The value in cell H13 (6) indicates a significant relative
+change compared to the previous value (4). The question 'material change of definition' is answered with 'No'.`
+A blank L gives `… is not answered.`; the percentage and threshold are not shown.
 
 **New in v02 (the three exact-set additions):**
 

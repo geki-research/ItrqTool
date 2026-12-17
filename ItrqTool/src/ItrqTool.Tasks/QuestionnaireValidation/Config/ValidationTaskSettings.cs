@@ -12,7 +12,7 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 /// <item><c>materialChangeExplanationTriggers</c> — GD v02 and RLQ v02 only, required there; the L values that make
 ///   M required, semicolon-separated (<c>"Yes"</c>, <c>"Yes;Partly"</c>).</item>
 /// <item><c>severityOverrides</c> — optional; <c>id=Severity</c> pairs, semicolon-separated
-///   (<c>"cross-year.answer-deviation=Information"</c>). Severity is a <see cref="FindingEvaluation"/>
+///   (<c>"cross-year.answer-deviation=Warning"</c>). Severity is a <see cref="FindingEvaluation"/>
 ///   name. Ids are checked against the finding catalogue later, by the pipeline.</item>
 /// </list>
 /// The optional <c>requestedDataNotApplicable</c> parameter is read separately by every validation task

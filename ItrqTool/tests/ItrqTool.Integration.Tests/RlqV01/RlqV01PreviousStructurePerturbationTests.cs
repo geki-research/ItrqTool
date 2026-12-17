@@ -118,7 +118,7 @@ public sealed class RlqV01PreviousStructurePerturbationTests
             report.Halted.Should().BeNull();
             report.Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
                 f.Check == ValidationCheck.Deviation &&
-                f.Evaluation == FindingEvaluation.Warning &&
+                f.Evaluation == FindingEvaluation.Information &&
                 f.CellAddresses == "H13");
         });
 

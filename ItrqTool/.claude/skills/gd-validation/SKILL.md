@@ -160,7 +160,7 @@ Common to both (ids from `GdV01Profile` / `GdV02Profile`; cells use the answer a
 | `input-cell.answer.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `H` (native value used for numbers) |
 | `input-cell.material-change.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `L` |
 | `constraint.answer-dv.validation-rule-changed` / `constraint.material-change-dv.validation-rule-changed` | Error | FrozenConstraint | `H` / `L` (current vs template DV, answers paired by AnswerId) |
-| `cross-year.answer-deviation` | Warning | Deviation | `H` (template-joined + Agree only; WholeNumber/Decimal; previous ≠ 0; relative ≥ DeviationThreshold; native-first per side) |
+| `cross-year.answer-deviation` | Information | Deviation | `H` (template-joined + Agree only; WholeNumber/Decimal; previous ≠ 0; relative ≥ DeviationThreshold; native-first per side) |
 | `input-cell.explanation.incomplete` | Error | MissingResponse | `K{row}` (I present, K blank; not for an allowed-empty answer whose H is blank) |
 | `structure.question-removed` / `-added` / `-row-shifted` | Error | Structure | xref column |
 
@@ -169,8 +169,11 @@ rule (each workbook is DV-patched from itself; a changed rule is the separate `v
 names that rule; when the template's rule differs it shows both — `Expected (template): … Actual (response): …`.
 `validation-rule-changed` always shows both, readable but with lists unresolved (it compares the raw rule), and
 falls back to the raw fields when both read the same. Both messages: `QuestionnaireValidation/Messages/DvRuleMessages`.
-`cross-year.answer-deviation`: `Answer at H11 changed from 2.5 to 3.75 (50 %).` (the threshold is not repeated;
-this differs from RLQ, whose message still names it).
+`cross-year.answer-deviation` (PO decision 2026-12-17: Information by default, was Warning; message from
+`QuestionnaireValidation/Messages/DeviationMessages`, shared with RLQ): `The value in cell H11 (3.75) indicates a
+significant relative change compared to the previous value (2.5). The question 'material change of definition' is
+answered with 'Yes'.` The second sentence quotes the answer's L and appears only in sections where L is required
+(`materialChangeQuestionGate` = `SectionsIn(materialChangeSections)`); a blank L gives `… is not answered.`
 
 v01 only: `cross-year.same-xrefid-text-diverged` (Warning, Structure, xref column) — same qid, and the response's
 wording differs from last year's AND from the empty template's (or the question is not in the template); no deviation

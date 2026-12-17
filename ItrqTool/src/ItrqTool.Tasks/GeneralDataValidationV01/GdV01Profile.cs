@@ -121,7 +121,9 @@ public static class GdV01Profile
                     // Native (H) preferred per side → a comma-decimal answer compares numerically,
                     // not consumed as a thousands separator (BLG-0022/decimal-deviation).
                     currentNativeSelector:  a => a.AnswerNativeValue,
-                    previousNativeSelector: a => a.AnswerNativeValue),
+                    previousNativeSelector: a => a.AnswerNativeValue,
+                    // The material-change answer (L) is quoted where the section has one.
+                    materialChangeQuestionGate: GdPerAnswerEmit.SectionsIn(materialChangeSections)),
 
                 // ── explanation completeness (per explanation row, flattened across answers) ──
                 // An allowed-empty answer that IS blank needs no explanation; once filled, it does.

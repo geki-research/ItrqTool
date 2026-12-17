@@ -12,7 +12,7 @@ namespace ItrqTool.Tasks.Tests.QuestionnaireValidation.Checks;
 // (PreviousMatch non-null IFF Agree), the numeric-only DV-type filter (WholeNumber/Decimal only;
 // List/Text/AnyValue/Date skipped), the present-gate + invariant parse-gate, the zero-base skip
 // (prev == 0), the RELATIVE threshold compare (|cur - prev| / |prev| >= threshold, threshold a
-// FRACTION, inclusive), and the anchor address + Deviation check + Warning default. Mirrors
+// FRACTION, inclusive), and the anchor address + Deviation check + Information default. Mirrors
 // DvConformanceCellTests' direct AlignedQuestion-builder style; constructs real RlqV01Question
 // records so the generic check is exercised through its production type parameter.
 public sealed class CrossYearDeviationCellTests
@@ -83,17 +83,17 @@ public sealed class CrossYearDeviationCellTests
     // ── Tests ─────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Descriptor_IsCrossYearAnswerDeviation_WarningDeviation()
+    public void Descriptor_IsCrossYearAnswerDeviation_InformationDeviation()
     {
         var d = Primitive().Descriptors.Should().ContainSingle().Subject;
         d.Id.Should().Be("cross-year.answer-deviation");
         d.Check.Should().Be(ValidationCheck.Deviation);
-        d.DefaultEvaluation.Should().Be(FindingEvaluation.Warning);
+        d.DefaultEvaluation.Should().Be(FindingEvaluation.Information);   // PO decision 2026-12-17
         d.Description.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
-    public void WholeNumber_RelativeChangeExactlyThreshold_EmitsAtAnchor_Warning()
+    public void WholeNumber_RelativeChangeExactlyThreshold_EmitsAtAnchor_Information()
     {
         // prev 4 -> cur 5: |5 - 4| / |4| = 0.25 == threshold. The compare is >= (inclusive) → emits.
         var cur = Q(6, "5", providedBy: "Unit-B");
@@ -103,7 +103,7 @@ public sealed class CrossYearDeviationCellTests
         var f = p.Run(Result(Aq(cur, prev)), Emitter(p)).Should().ContainSingle().Subject;
 
         f.Check.Should().Be(ValidationCheck.Deviation);
-        f.Evaluation.Should().Be(FindingEvaluation.Warning);
+        f.Evaluation.Should().Be(FindingEvaluation.Information);
         f.CellAddresses.Should().Be("H6");
         f.ProvidedBy.Should().Be("Unit-B");
         f.CheckResult.Should().Contain("H6");
@@ -235,7 +235,7 @@ public sealed class CrossYearDeviationCellTests
     }
 
     [Fact]
-    public void CommaDecimals_GenuineDeviation_StillEmits_WithCorrectPercentage()
+    public void CommaDecimals_GenuineDeviation_StillEmits_QuotingBothValues()
     {
         // §5.2 — CNV-0029. A real doubling must still surface, and the printed percentage (the ONLY
         // place a human sees the corruption) must now be right.
@@ -253,8 +253,9 @@ public sealed class CrossYearDeviationCellTests
         // coincides between the two paths. This assert therefore pins the CNV-0029 property
         // (a genuine deviation still surfaces, with an honest percentage) but is NOT the
         // non-vacuity proof; §5.1's flip carries that.
-        f.CheckResult.Should().Contain("100 %");
-        f.CheckResult.Should().Contain("1000,0").And.Contain("2000,0");
+        // The message quotes both cell texts (the percentage is no longer printed).
+        f.CheckResult.Should().StartWith(
+            "The value in cell H6 (2000,0) indicates a significant relative change compared to the previous value (1000,0).");
     }
 
     [Fact]
@@ -330,5 +331,35 @@ public sealed class CrossYearDeviationCellTests
 
         p.Run(Result(Aq(cur, prev)), Emitter(p))
             .Should().ContainSingle().Which.CellAddresses.Should().Be("H6");
+    }
+
+    // ── Message: the material-change sentence (PO decision 2026-12-17) ───────────
+
+    [Theory]
+    [InlineData("Yes", " The question 'material change of definition' is answered with 'Yes'.")]
+    [InlineData(null,  " The question 'material change of definition' is not answered.")]
+    public void WithMaterialChangeSelector_MessageQuotesTheCurrentAnswer(string? materialChange, string sentence)
+    {
+        var p = new CrossYearDeviationCell<RlqV01Question>(
+            q => q.Answer, q => q.AnswerDvType, q => q.AnswerDvType, q => q.ProvidedBy,
+            Role, Column, Threshold, materialChangeSelector: q => q.MaterialChange);
+        var cur = Q(6, "5") with { MaterialChange = materialChange };
+        var prev = Q(6, "4") with { MaterialChange = "No" };
+
+        var f = p.Run(Result(Aq(cur, prev)), Emitter(p)).Should().ContainSingle().Subject;
+
+        f.CheckResult.Should().Be(
+            "The value in cell H6 (5) indicates a significant relative change compared to the previous value (4)." + sentence);
+    }
+
+    [Fact]
+    public void WithoutMaterialChangeSelector_MessageHasNoSecondSentence()
+    {
+        var p = Primitive();
+
+        var f = p.Run(Result(Aq(Q(6, "5"), Q(6, "4"))), Emitter(p)).Should().ContainSingle().Subject;
+
+        f.CheckResult.Should().Be(
+            "The value in cell H6 (5) indicates a significant relative change compared to the previous value (4).");
     }
 }

@@ -98,7 +98,7 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
     }
 
     [Fact]
-    public async Task HMovedPastRelativeThreshold_EmitsOneDeviationAtAnchor_Warning()
+    public async Task HMovedPastRelativeThreshold_EmitsOneDeviationAtAnchor_Information()
     {
         // Current x4 (row 13) H: 4 -> 6; previous H13 = 4 (realigned). |6 - 4| / |4| = 0.50 >= 0.25
         // → one Deviation finding at H13. All other rows unchanged (relative change 0). Answer DV
@@ -145,12 +145,14 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
                     $"[{f.Evaluation}] {f.Check} @ {f.CellAddresses}: {f.CheckResult}")));
 
             var finding = deviationFindings[0];
-            finding.Evaluation.Should().Be(FindingEvaluation.Warning,
-                "the default evaluation for CrossYearDeviationCell is Warning");
+            finding.Evaluation.Should().Be(FindingEvaluation.Information,
+                "the default evaluation for CrossYearDeviationCell is Information (PO decision 2026-12-17)");
             finding.CellAddresses.Should().Be("H13",
                 "the perturbation is at the x4 anchor row 13, column H");
-            finding.CheckResult.Should().Contain("H13",
-                "the message names the deviating answer cell");
+            finding.CheckResult.Should().Be(
+                "The value in cell H13 (6) indicates a significant relative change compared to the previous value (4). " +
+                "The question 'material change of definition' is answered with 'No'.",
+                "the message quotes both values and the current material-change answer (L13)");
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
@@ -282,7 +284,7 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
     }
 
     [Fact]
-    public async Task CommaDecimalPastThreshold_NativePath_EmitsCorrectPercentage_D10()
+    public async Task CommaDecimalPastThreshold_NativePath_QuotesBothValues_D10()
     {
         // Deviation D10 — the percentage correction Chunk 2 could not prove (its operands scaled
         // equally). x3 (H8): current 3.75 / previous 2.5, chosen with DIFFERENT decimal-place counts so
@@ -290,7 +292,7 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
         //   native: |3.75 - 2.5| / 2.5 = 0.50  → "50 %"   (correct)
         //   text  : |375  - 25 | / 25  = 14.0  → "1,400 %" (corrupted — commas eaten as thousands)
         // Both exceed 25%, so the finding is PRESENT on either path; only its printed percentage differs.
-        // We pin the message to the native-correct percentage and assert the corrupted one is absent.
+        // The message no longer prints the percentage (PO decision 2026-12-17); we pin the quoted values.
         var prevCulture = Thread.CurrentThread.CurrentCulture;
         Thread.CurrentThread.CurrentCulture = CommaDecimalCulture;
         var dir = TestWorkDir();
@@ -337,15 +339,11 @@ public sealed class RlqV01CrossYearDeviationPerturbationTests
 
             var finding = deviationFindings[0];
             finding.CellAddresses.Should().Be("H8", "the D10 deviation is at the x3 anchor row 8");
-            finding.Evaluation.Should().Be(FindingEvaluation.Warning);
+            finding.Evaluation.Should().Be(FindingEvaluation.Information);
 
-            // Pin the percentage to the native-correct value; the corrupted text-path value must be absent.
-            var correctPct   = (0.5d).ToString("P0", CultureInfo.InvariantCulture);   // "50 %"
-            var corruptedPct = (14.0d).ToString("P0", CultureInfo.InvariantCulture);  // "1,400 %" (text-path)
-            finding.CheckResult.Should().Contain(correctPct,
-                "the native operands (3.75, 2.5) give the true 50% relative move");
-            finding.CheckResult.Should().NotContain(corruptedPct,
-                "the comma-eaten text operands (375, 25) would have printed a corrupted 1,400% — the bug this proves fixed");
+            // The message quotes both cell texts (no percentage since 2026-12-17).
+            finding.CheckResult.Should().StartWith(
+                "The value in cell H8 (3,75) indicates a significant relative change compared to the previous value (2,5).");
         }
         finally
         {

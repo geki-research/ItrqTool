@@ -26,7 +26,7 @@ public sealed class GdV02PrevV01CrossYearPerturbationTests
         // Q2:A-01 (row 11, G-ST): set current H11 = 4, keep previous H11 = 2 (baseline).
         // relChange = |4 - 2| / |2| = 1.0 = 100% >= 25% threshold -> Deviation fires.
         // 4 >= 0 (WholeNumber DV) -> no InputConformance. Deviation = 0 for H4 and H12.
-        // Expected: exactly 1 Deviation/Warning at H11.
+        // Expected: exactly 1 Deviation/Information at H11.
 
         var dir = TempDir();
         Directory.CreateDirectory(dir);
@@ -53,8 +53,8 @@ public sealed class GdV02PrevV01CrossYearPerturbationTests
             result.Halted.Should().BeFalse("keys are clean — the gate does not fire");
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
-                    ValidationCheck.Deviation, FindingEvaluation.Warning,
-                    "H11", "Answer at H11 changed from 2 to 4"));
+                    ValidationCheck.Deviation, FindingEvaluation.Information,
+                    "H11", "The value in cell H11 (4) indicates a significant relative change compared to the previous value (2)."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
@@ -209,9 +209,8 @@ public sealed class GdV02PrevV01CrossYearPerturbationTests
         //   native: |3.75 - 2.5| / 2.5 = 0.50  → "50 %"    (correct)
         //   text  : |375  - 25 | / 25  = 14.0  → "1,400 %" (corrupted — commas eaten as thousands)
         // Both exceed 25%, so the finding is PRESENT on either path; only its printed percentage differs.
-        // The GD deviation message format: "Answer at {cell} changed from {prev}
-        // to {cur} ({P0 invariant})."
-        // We pin the message to the native-correct percentage and assert the corrupted one is absent.
+        // The message no longer prints the percentage (PO decision 2026-12-17); it quotes both cell
+        // texts. The finding is present on either path; we pin the exact quoted values.
         var prevCulture = Thread.CurrentThread.CurrentCulture;
         Thread.CurrentThread.CurrentCulture = CommaDecimalCulture;
         var dir = TempDir();
@@ -231,26 +230,16 @@ public sealed class GdV02PrevV01CrossYearPerturbationTests
             prevH11.TextValue.Should().Contain(",", "previous H11 must render comma-form");
             prevH11.NativeValue.Should().BeOfType<double>().Which.Should().Be(2.5);
 
-            var correctPct   = (0.5d).ToString("P0", CultureInfo.InvariantCulture);   // "50 %"
-            var corruptedPct = (14.0d).ToString("P0", CultureInfo.InvariantCulture);  // "1,400 %" (text-path)
-
             var result = GdV02PrevV01PipelineRunner.Run(GdV02PrevV01BaselineFactory.Config(), GdV02PrevV01BaselineFactory.PreviousConfig(),
                 currentPath, templatePath, previousPath);
 
             result.Halted.Should().BeFalse("keys are clean — the gate does not fire");
 
-            // Exact set: exactly one Deviation finding, at H11, carrying the native-correct percentage.
+            // Exact set: exactly one Deviation finding, at H11, quoting both cell texts.
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
-                    ValidationCheck.Deviation, FindingEvaluation.Warning,
-                    "H11", $"changed from 2,5 to 3,75 ({correctPct})"));
-
-            // And explicitly: the corrupted text-path percentage must be absent.
-            var deviation = GdV01Assert.Single(result.Findings, ValidationCheck.Deviation);
-            deviation.CheckResult.Should().Contain(correctPct,
-                "the native operands (3.75, 2.5) give the true 50% relative move");
-            deviation.CheckResult.Should().NotContain(corruptedPct,
-                "the comma-eaten text operands (375, 25) would have printed a corrupted 1,400% — the bug this proves fixed");
+                    ValidationCheck.Deviation, FindingEvaluation.Information,
+                    "H11", "The value in cell H11 (3,75) indicates a significant relative change compared to the previous value (2,5)."));
         }
         finally
         {

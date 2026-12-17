@@ -4,6 +4,7 @@ using System.Globalization;
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 
 // ── CrossYearDeviationCell<T> — cross-year numeric-answer deviation primitive (finding 6a) ──
 //
@@ -33,8 +34,12 @@ using ItrqTool.Tasks.QuestionnaireValidation.Findings;
 // Zero-base gate: a previous-year answer of 0 is skipped — a relative change has no percentage base.
 //
 // Emits ONLY when both sides parse, prev != 0, and |cur - prev| / |prev| >= threshold (the threshold
-// is a FRACTION; >= is inclusive). Id: cross-year.answer-deviation (ValidationCheck.Deviation). Each
-// instantiated role must produce ids unique across the catalogue.
+// is a FRACTION; >= is inclusive). Id: cross-year.answer-deviation (ValidationCheck.Deviation),
+// Information by default (PO decision 2026-12-17). Each instantiated role must produce ids unique
+// across the catalogue.
+//
+// Message: DeviationMessages.SignificantRelativeChange — current and previous value, then, when the
+// profile wires materialChangeSelector (RLQ: column L), the current material-change answer.
 
 public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : class, IAlignmentIdentity
 {
@@ -44,6 +49,7 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
     private readonly Func<T, string?> _providedBy;
     private readonly Func<T, string?>? _requestedData;
     private readonly Func<T, object?>? _native;
+    private readonly Func<T, string?>? _materialChange;
     private readonly string _column;
     private readonly double _threshold;
     private readonly string _deviationId;
@@ -57,9 +63,10 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
         string role,
         string column,
         double threshold,
-        FindingEvaluation deviationDefault = FindingEvaluation.Warning,
+        FindingEvaluation deviationDefault = FindingEvaluation.Information,
         Func<T, object?>? nativeSelector = null,
-        Func<T, string?>? requestedDataSelector = null)
+        Func<T, string?>? requestedDataSelector = null,
+        Func<T, string?>? materialChangeSelector = null)
     {
         _answer = answerSelector ?? throw new ArgumentNullException(nameof(answerSelector));
         _templateDvType = templateDvTypeSelector ?? throw new ArgumentNullException(nameof(templateDvTypeSelector));
@@ -70,6 +77,8 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
         // ONE selector serves BOTH sides: cur and prev are the same record type, and the cell
         // already applies its single _answer selector to both.
         _native = nativeSelector;
+        // Optional — null: the question has no material-change cell, so the message leaves that sentence out.
+        _materialChange = materialChangeSelector;
         if (string.IsNullOrWhiteSpace(role)) throw new ArgumentException("role must be non-empty.", nameof(role));
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column = column;
@@ -143,9 +152,10 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
                 findings.Add(emitter.Emit(_deviationId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
                     requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
-                    $"Answer at {_column}{row} changed from {prevS!.Trim()} to {curS!.Trim()} " +
-                    $"({relChange.ToString("P0", CultureInfo.InvariantCulture)}), exceeding the " +
-                    $"{_threshold.ToString("P0", CultureInfo.InvariantCulture)} year-over-year deviation threshold."));
+                    DeviationMessages.SignificantRelativeChange(
+                        $"{_column}{row}", curS!, prevS!,
+                        hasMaterialChangeQuestion: _materialChange is not null,
+                        materialChange: _materialChange?.Invoke(cur))));
             }
         }
         return findings;
