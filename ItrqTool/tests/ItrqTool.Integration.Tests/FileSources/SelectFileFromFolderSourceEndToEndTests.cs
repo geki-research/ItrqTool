@@ -11,7 +11,7 @@ namespace ItrqTool.Integration.Tests.FileSources;
 
 /// <summary>
 /// SelectFileFromFolderSource → StaticFileSink through the real object graph: the source keeps the
-/// selected file's name ([[sourceFileName]]), the session records the reported path, and the sink
+/// selected file's name ([[fileNameInclExt]]), the session records the reported path, and the sink
 /// receives that file.
 /// </summary>
 public sealed class SelectFileFromFolderSourceEndToEndTests
@@ -43,7 +43,7 @@ public sealed class SelectFileFromFolderSourceEndToEndTests
                         ["id"] = "load-previous-response",
                         ["type"] = "SelectFileFromFolderSource",
                         ["inputs"] = new JsonObject(),
-                        ["outputs"] = new JsonObject { ["output"] = "[[sourceFileName]]" },
+                        ["outputs"] = new JsonObject { ["output"] = "[[fileNameInclExt]]" },
                         ["parameters"] = new JsonObject
                         {
                             ["sourceFolder"] = sourceDir,

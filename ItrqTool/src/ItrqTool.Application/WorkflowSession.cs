@@ -12,7 +12,11 @@ public sealed class WorkflowSession
     private readonly IReadOnlyList<TaskNode> _topologicalOrder;
     private readonly List<TaskResult?> _results;
     private readonly Dictionary<string, IReadOnlyDictionary<string, string>> _recordedOutputPaths = new();
+    private readonly TimeProvider _timeProvider;
     private bool _hasExecutedFirstTask;
+
+    // Windows MAX_PATH minus the terminating null; a resolved output path must fit.
+    private const int MaxPath = 259;
 
     public WorkflowDefinition Workflow { get; }
     public WorkflowSessionStatus Status { get; private set; }
@@ -23,7 +27,8 @@ public sealed class WorkflowSession
         WorkflowDefinition workflow,
         ITaskRegistry taskRegistry,
         string workingDirectory,
-        ILogger<WorkflowSession> logger)
+        ILogger<WorkflowSession> logger,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(workflow);
         ArgumentNullException.ThrowIfNull(taskRegistry);
@@ -34,6 +39,7 @@ public sealed class WorkflowSession
         _taskRegistry = taskRegistry;
         WorkingDirectory = workingDirectory;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
 
         _graph = new WorkflowGraph(workflow);
         _topologicalOrder = _graph.GetTopologicalOrder();
@@ -115,9 +121,40 @@ public sealed class WorkflowSession
             }
         }
 
+        // Output names may hold placeholders ([[runTimestamp]], [[taskId.outputKey:fileNameInclExt]], …);
+        // the graph checked them at load time, so every referenced upstream output is recorded by now.
+        var runTime = _timeProvider.GetLocalNow();
         var outputPaths = new Dictionary<string, string>();
         foreach (var (localKey, fileName) in currentNode.OutputFileNames)
-            outputPaths[localKey] = Path.Combine(WorkingDirectory, fileName);
+        {
+            string? nameError = null;
+            string path = string.Empty;
+            try
+            {
+                var resolvedName = OutputNamePlaceholders.Resolve(fileName, RecordedPathOf, runTime);
+                path = Path.Combine(WorkingDirectory, resolvedName);
+                if (Path.GetFullPath(path).Length > MaxPath)
+                    nameError = $"Output '{localKey}' would be written to '{path}', which is longer than {MaxPath} " +
+                                "characters; shorten the output name or the names it is built from.";
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                nameError = $"Output '{localKey}' name \"{fileName}\" cannot be filled in: {ex.Message}";
+            }
+
+            if (nameError is not null)
+            {
+                _logger.LogError("Task '{TaskId}': {Error}", currentNode.Id, nameError);
+                var nameFailure = new TaskResult(
+                    Succeeded: false,
+                    Messages: new[] { new TaskMessage(MessageSeverity.Error, nameError, DateTimeOffset.Now) },
+                    Duration: TimeSpan.Zero);
+                _results[CurrentIndex] = nameFailure;
+                Status = WorkflowSessionStatus.Failed;
+                return nameFailure;
+            }
+            outputPaths[localKey] = path;
+        }
 
         _recordedOutputPaths[currentNode.Id] = outputPaths;
 
@@ -146,25 +183,26 @@ public sealed class WorkflowSession
                 return result;
             }
 
-            if (result.ProducedOutputPaths is { Count: > 0 } produced)
+            var produced = result.ProducedOutputPaths ?? new Dictionary<string, string>();
+            var error = (produced.Count > 0 ? DescribeInvalidProducedPath(currentNode, produced) : null)
+                        ?? DescribeUnfilledTaskPlaceholder(currentNode, outputPaths, produced);
+            if (error is not null)
             {
-                var error = DescribeInvalidProducedPath(currentNode, produced);
-                if (error is not null)
+                _logger.LogError("Task '{TaskId}' left an invalid output path: {Error}", currentNode.Id, error);
+                var rejected = result with
                 {
-                    _logger.LogError("Task '{TaskId}' reported an invalid output path: {Error}",
-                                     currentNode.Id, error);
-                    var rejected = result with
-                    {
-                        Succeeded = false,
-                        Messages = [.. result.Messages,
-                            new TaskMessage(MessageSeverity.Error, error, DateTimeOffset.Now)],
-                        ProducedOutputPaths = null,
-                    };
-                    _results[CurrentIndex] = rejected;
-                    Status = WorkflowSessionStatus.Failed;
-                    return rejected;
-                }
+                    Succeeded = false,
+                    Messages = [.. result.Messages,
+                        new TaskMessage(MessageSeverity.Error, error, DateTimeOffset.Now)],
+                    ProducedOutputPaths = null,
+                };
+                _results[CurrentIndex] = rejected;
+                Status = WorkflowSessionStatus.Failed;
+                return rejected;
+            }
 
+            if (produced.Count > 0)
+            {
                 var recorded = new Dictionary<string, string>(outputPaths);
                 foreach (var (key, path) in produced)
                     recorded[key] = Path.GetFullPath(path);
@@ -196,6 +234,35 @@ public sealed class WorkflowSession
             Status = WorkflowSessionStatus.Failed;
             return failed;
         }
+    }
+
+    private string? RecordedPathOf(TaskOutputRef reference) =>
+        _recordedOutputPaths.TryGetValue(reference.TaskId, out var outputs) &&
+        outputs.TryGetValue(reference.OutputKey, out var path)
+            ? path
+            : null;
+
+    /// <summary>
+    /// Null unless a declared output name still holds a task file-name placeholder
+    /// (<c>[[fileNameInclExt]]</c> / <c>[[fileNameExclExt]]</c>) that the task did not fill in, i.e. did not
+    /// report a produced path for; otherwise the reason.
+    /// </summary>
+    private static string? DescribeUnfilledTaskPlaceholder(
+        TaskNode node,
+        IReadOnlyDictionary<string, string> outputPaths,
+        IReadOnlyDictionary<string, string> produced)
+    {
+        foreach (var (key, path) in outputPaths)
+        {
+            if (produced.ContainsKey(key))
+                continue;
+            var unfilled = OutputNamePlaceholders.TaskFileNamePlaceholders(Path.GetFileName(path));
+            if (unfilled.Count > 0)
+                return $"Task '{node.Id}' does not fill in {string.Join(", ", unfilled)} in output '{key}'. " +
+                       "Only tasks that pick their own file do; to name an output after an upstream file, " +
+                       "use [[taskId.outputKey:fileNameInclExt]] or [[taskId.outputKey:fileNameExclExt]].";
+        }
+        return null;
     }
 
     /// <summary>

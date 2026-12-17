@@ -11,12 +11,14 @@ namespace ItrqTool.Tasks;
 /// A relative <c>destinationFolder</c> is resolved against <c>AppContext.BaseDirectory</c>;
 /// an absolute path is used as-is. The destination folder is created if absent.
 /// <para>
-/// <c>destinationFileName</c> may contain placeholders of the form <c>[[name]]</c>. Supported:
-/// <c>[[timestamp]]</c> (name matched case-insensitively) → the input file's local last-write
-/// time as <c>yyyyMMdd-HHmmss</c>. Last-write rather than creation time because NTFS file
-/// tunneling can carry a previous run's creation time onto a re-created working-dir file.
-/// An unknown placeholder or a malformed one (leftover <c>[[</c> / <c>]]</c>) fails the task
-/// and nothing is written.
+/// <c>destinationFileName</c> may contain placeholders of the form <c>[[name]]</c> (names matched
+/// case-insensitively): <c>[[fileNameInclExt]]</c> / <c>[[fileNameExclExt]]</c> → the input file's
+/// name with / without extension (e.g. keep the timestamped name an upstream task gave it), and
+/// <c>[[lastModifiedTimestamp]]</c> → the input file's local last-write time as
+/// <c>yyyyMMdd-HHmmss</c>. Last-write rather than creation time because NTFS file tunneling can carry
+/// a previous run's creation time onto a re-created working-dir file. The former
+/// <c>[[timestamp]]</c> fails with a "was renamed" message; any other unknown placeholder or a
+/// malformed one (leftover <c>[[</c> / <c>]]</c>) fails the task and nothing is written.
 /// </para>
 /// </summary>
 public sealed partial class StaticFileSinkTask : IWorkflowTask
@@ -63,7 +65,8 @@ public sealed partial class StaticFileSinkTask : IWorkflowTask
             ct.ThrowIfCancellationRequested();
 
             var inputLastWrite = File.GetLastWriteTime(inputPath);
-            if (!TryExpandPlaceholders(rawFileName, inputLastWrite, out var fileName, out var expanded, out var error))
+            if (!TryExpandPlaceholders(rawFileName, Path.GetFileName(inputPath), inputLastWrite,
+                    out var fileName, out var expanded, out var error))
             {
                 messages.Add(new(MessageSeverity.Error, error!, DateTimeOffset.Now));
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
@@ -97,43 +100,62 @@ public sealed partial class StaticFileSinkTask : IWorkflowTask
         }
     }
 
+    private const string Supported = "[[fileNameInclExt]], [[fileNameExclExt]], [[lastModifiedTimestamp]]";
+
     /// <summary>
-    /// Replaces every <c>[[timestamp]]</c> in <paramref name="raw"/>. Fails on an unknown
-    /// placeholder or on a leftover <c>[[</c> / <c>]]</c> after replacement.
+    /// Replaces every supported placeholder in <paramref name="raw"/>. <paramref name="timestampExpanded"/>
+    /// tells whether <c>[[lastModifiedTimestamp]]</c> was used. Fails on the renamed <c>[[timestamp]]</c>,
+    /// on an unknown placeholder, or on a leftover <c>[[</c> / <c>]]</c> after replacement.
     /// </summary>
     private static bool TryExpandPlaceholders(
-        string raw, DateTime inputLastWrite,
-        out string resolved, out bool expanded, out string? error)
+        string raw, string inputFileName, DateTime inputLastWrite,
+        out string resolved, out bool timestampExpanded, out string? error)
     {
         var unknown = new List<string>();
-        var anyExpanded = false;
+        var renamed = false;
+        var anyTimestamp = false;
         var stamp = inputLastWrite.ToString(TimestampFormat, CultureInfo.InvariantCulture);
 
         var result = PlaceholderRegex().Replace(raw, m =>
         {
-            if (string.Equals(m.Groups[1].Value, "timestamp", StringComparison.OrdinalIgnoreCase))
+            var name = m.Groups[1].Value;
+            if (name.Equals("lastModifiedTimestamp", StringComparison.OrdinalIgnoreCase))
             {
-                anyExpanded = true;
+                anyTimestamp = true;
                 return stamp;
             }
-            unknown.Add(m.Value);
+            if (name.Equals("fileNameInclExt", StringComparison.OrdinalIgnoreCase))
+                return inputFileName;
+            if (name.Equals("fileNameExclExt", StringComparison.OrdinalIgnoreCase))
+                return Path.GetFileNameWithoutExtension(inputFileName);
+            if (name.Equals("timestamp", StringComparison.OrdinalIgnoreCase))
+                renamed = true;
+            else
+                unknown.Add(m.Value);
             return m.Value;
         });
 
         resolved = result;
-        expanded = anyExpanded;
+        timestampExpanded = anyTimestamp;
+
+        if (renamed)
+        {
+            error = "[[timestamp]] in destinationFileName was renamed to [[lastModifiedTimestamp]]; " +
+                    "please update the workflow file.";
+            return false;
+        }
 
         if (unknown.Count > 0)
         {
             error = $"Unknown placeholder {string.Join(", ", unknown.Distinct(StringComparer.Ordinal))} " +
-                    "in destinationFileName. Supported: [[timestamp]].";
+                    $"in destinationFileName. Supported: {Supported}.";
             return false;
         }
 
         if (result.Contains("[[", StringComparison.Ordinal) || result.Contains("]]", StringComparison.Ordinal))
         {
             error = $"Malformed placeholder in destinationFileName: \"{raw}\". " +
-                    "Placeholders have the form [[name]]; supported: [[timestamp]].";
+                    $"Placeholders have the form [[name]]; supported: {Supported}.";
             return false;
         }
 

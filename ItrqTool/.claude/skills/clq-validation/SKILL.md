@@ -164,7 +164,7 @@ workflow's working directory as its `output` file; downstream tasks receive that
 the normal input wiring. Two implementations exist: `StaticFileSource` (source given by the
 `sourcePath` parameter, relative paths resolved against `AppContext.BaseDirectory`) and
 `SelectFileFromFolderSource` (picks the file from a folder by extension, name order and rank; may keep
-the picked name via `[[sourceFileName]]`). A future `DynamicFileSource` (file-picker dialog, source
+the picked name via `[[fileNameInclExt]]`; see the `file-tasks` skill). A future `DynamicFileSource` (file-picker dialog, source
 chosen at runtime) will carry the **same output
 contract** — the chosen file, copied to the `output` file in the working directory. The swap is a
 pure rewiring of the three file-source nodes with zero changes to

@@ -240,7 +240,7 @@ public sealed class SelectFileFromFolderSourceTaskTests : IDisposable
     public async Task Placeholder_KeepsSourceNameAndReportsProducedPath()
     {
         Seed("a.xlsx", "resp_2026.xlsx");
-        var ctx = MakeCtx(outputName: "[[sourceFileName]]", sortOrder: "descending");
+        var ctx = MakeCtx(outputName: "[[fileNameInclExt]]", sortOrder: "descending");
 
         var result = await MakeTask().ExecuteAsync(ctx, CancellationToken.None);
 
@@ -256,13 +256,26 @@ public sealed class SelectFileFromFolderSourceTaskTests : IDisposable
     public async Task Placeholder_NameIsCaseInsensitiveAndMayBeEmbedded()
     {
         Seed("resp.xlsx");
-        var ctx = MakeCtx(outputName: "prev_[[SOURCEFILENAME]]");
+        var ctx = MakeCtx(outputName: "prev_[[FILENAMEINCLEXT]]");
 
         var result = await MakeTask().ExecuteAsync(ctx, CancellationToken.None);
 
         result.Succeeded.Should().BeTrue();
         result.ProducedOutputPaths!["output"].Should().Be(Path.Combine(WorkDir, "prev_resp.xlsx"));
         File.Exists(Path.Combine(WorkDir, "prev_resp.xlsx")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task FileNameExclExt_KeepsNameWithoutExtension()
+    {
+        Seed("resp.xlsx");
+        var ctx = MakeCtx(outputName: "[[fileNameExclExt]]_prev.xlsx");
+
+        var result = await MakeTask().ExecuteAsync(ctx, CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue();
+        result.ProducedOutputPaths!["output"].Should().Be(Path.Combine(WorkDir, "resp_prev.xlsx"));
+        (await File.ReadAllTextAsync(Path.Combine(WorkDir, "resp_prev.xlsx"))).Should().Be("resp.xlsx");
     }
 
     [Fact]
@@ -283,16 +296,18 @@ public sealed class SelectFileFromFolderSourceTaskTests : IDisposable
     public async Task UnknownPlaceholder_Fails()
     {
         Seed("resp.xlsx");
-        await RunExpectingFailure(MakeCtx(outputName: "[[timestamp]].xlsx"), "Unknown placeholder [[timestamp]]");
+        await RunExpectingFailure(MakeCtx(outputName: "[[sourceFileName]].xlsx"),
+            "The output file name \"[[sourceFileName]].xlsx\" holds a placeholder this task does not fill in. " +
+            "Supported: [[fileNameInclExt]], [[fileNameExclExt]].");
     }
 
     [Theory]
-    [InlineData("[[sourceFileName]")]
-    [InlineData("x]]_[[sourceFileName]]")]
+    [InlineData("[[fileNameInclExt]")]
+    [InlineData("x]]_[[fileNameInclExt]]")]
     public async Task MalformedPlaceholder_Fails(string outputName)
     {
         Seed("resp.xlsx");
-        await RunExpectingFailure(MakeCtx(outputName: outputName), "Malformed placeholder");
+        await RunExpectingFailure(MakeCtx(outputName: outputName), "holds a placeholder this task does not fill in");
     }
 
     // ── parameters and folder ────────────────────────────────────────────────

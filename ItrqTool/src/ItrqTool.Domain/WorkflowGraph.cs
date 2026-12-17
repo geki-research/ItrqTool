@@ -66,6 +66,57 @@ public sealed class WorkflowGraph
                 $"Workflow contains a cycle involving node '{cycleNode.Id}'.");
         }
 
+        ValidateOutputNamePlaceholders(order, nodeById);
+
         return order;
+    }
+
+    /// <summary>
+    /// c. Output-name placeholders: every placeholder parses, and every upstream reference names an
+    /// existing output of an ancestor — only an ancestor is sure to have run when the node runs.
+    /// </summary>
+    private static void ValidateOutputNamePlaceholders(
+        IReadOnlyList<TaskNode> order, IReadOnlyDictionary<string, TaskNode> nodeById)
+    {
+        var ancestors = new Dictionary<string, HashSet<string>>();
+        foreach (var node in order)
+        {
+            var set = new HashSet<string>();
+            foreach (var upstreamId in node.Inputs.Values.Select(r => r.TaskId))
+            {
+                set.Add(upstreamId);
+                set.UnionWith(ancestors[upstreamId]);
+            }
+            ancestors[node.Id] = set;
+        }
+
+        foreach (var node in order)
+        {
+            foreach (var (outputKey, outputName) in node.OutputFileNames)
+            {
+                var where = $"Task '{node.Id}' output '{outputKey}'";
+
+                if (!OutputNamePlaceholders.TryParse(outputName, out var placeholders, out var error))
+                    throw new WorkflowDefinitionException($"{where}: {error}");
+
+                foreach (var placeholder in placeholders.Where(p => p.Kind == OutputNamePlaceholderKind.UpstreamFileName))
+                {
+                    var reference = placeholder.Reference!;
+                    if (!nodeById.TryGetValue(reference.TaskId, out var upstream))
+                        throw new WorkflowDefinitionException(
+                            $"{where}: {placeholder.Text} refers to unknown task '{reference.TaskId}'.");
+
+                    if (!upstream.OutputFileNames.ContainsKey(reference.OutputKey))
+                        throw new WorkflowDefinitionException(
+                            $"{where}: {placeholder.Text} refers to unknown output key '{reference.OutputKey}' on task '{reference.TaskId}'.");
+
+                    if (!ancestors[node.Id].Contains(reference.TaskId))
+                        throw new WorkflowDefinitionException(
+                            $"{where}: {placeholder.Text} refers to task '{reference.TaskId}', which is not upstream of " +
+                            $"'{node.Id}'. Only tasks whose outputs '{node.Id}' uses, directly or through other tasks, " +
+                            "are sure to have run by then.");
+                }
+            }
+        }
     }
 }

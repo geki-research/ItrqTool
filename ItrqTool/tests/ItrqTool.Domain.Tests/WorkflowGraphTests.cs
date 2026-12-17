@@ -108,4 +108,50 @@ public sealed class WorkflowGraphTests
         ids.IndexOf("a").Should().BeLessThan(ids.IndexOf("b"));
         ids.IndexOf("c").Should().BeLessThan(ids.IndexOf("d"));
     }
+
+    // ── output-name placeholders ───────────────────────────────────────────────
+
+    private static TaskNode Node(string id, string output, params (string Key, string TaskId)[] inputs) =>
+        new(id, "Type" + id,
+            inputs.ToDictionary(i => i.Key, i => new TaskOutputRef(i.TaskId, "out")),
+            new Dictionary<string, string> { ["out"] = output });
+
+    [Fact]
+    public void OutputNamePlaceholder_ReferenceToAncestorTwoLevelsUp_IsAccepted()
+    {
+        var def = new WorkflowDefinition("wf", "WF", null,
+        [
+            Node("load", "[[fileNameInclExt]]"),
+            Node("validate", "report.json", ("in", "load")),
+            Node("assemble", "[[load.out:fileNameExclExt]]_[[runTimestamp]].xlsx", ("in", "validate")),
+        ]);
+
+        var act = () => new WorkflowGraph(def);
+
+        act.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData("[[sibling.out:fileNameInclExt]]", "which is not upstream of 'b'")]
+    [InlineData("[[c.out:fileNameInclExt]]", "which is not upstream of 'b'")]
+    [InlineData("[[b.out:fileNameInclExt]]", "which is not upstream of 'b'")]
+    [InlineData("[[ghost.out:fileNameInclExt]]", "refers to unknown task 'ghost'")]
+    [InlineData("[[a.missing:fileNameInclExt]]", "refers to unknown output key 'missing' on task 'a'")]
+    [InlineData("[[timestamp]].xlsx", "unknown placeholder [[timestamp]]")]
+    public void OutputNamePlaceholder_Invalid_ThrowsNamingTaskAndOutput(string output, string expected)
+    {
+        // a → b → c; "sibling" runs independently of b.
+        var def = new WorkflowDefinition("wf", "WF", null,
+        [
+            Node("a", "a.csv"),
+            Node("sibling", "s.csv"),
+            Node("b", output, ("in", "a")),
+            Node("c", "c.csv", ("in", "b")),
+        ]);
+
+        var act = () => new WorkflowGraph(def);
+
+        act.Should().ThrowExactly<WorkflowDefinitionException>()
+            .Which.Message.Should().StartWith("Task 'b' output 'out': ").And.Contain(expected);
+    }
 }

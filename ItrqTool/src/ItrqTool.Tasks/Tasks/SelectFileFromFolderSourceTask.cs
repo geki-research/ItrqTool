@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
 
@@ -18,17 +17,18 @@ namespace ItrqTool.Tasks;
 /// is resolved against <c>AppContext.BaseDirectory</c>; an absolute path is used as-is.
 /// </para>
 /// <para>
-/// Output name: the workflow's <c>outputs.output</c> value. <c>[[sourceFileName]]</c> in it (name
-/// matched case-insensitively) is replaced by the selected file's name, alone (keep the name) or inside
-/// a name (<c>prev_[[sourceFileName]]</c>); the resulting path is reported in
-/// <see cref="TaskResult.ProducedOutputPaths"/> so downstream tasks receive it. Without a placeholder
-/// the file is renamed to the declared name. An unknown or malformed placeholder fails the task and
-/// nothing is written.
+/// Output name: the workflow's <c>outputs.output</c> value, after the session has filled in its own
+/// placeholders. <c>[[fileNameInclExt]]</c> / <c>[[fileNameExclExt]]</c> in it (matched
+/// case-insensitively, grammar in <see cref="OutputNamePlaceholders"/>) become the selected file's name
+/// with / without extension, alone (keep the name) or inside a name (<c>[[fileNameExclExt]]_prev.xlsx</c>);
+/// the resulting path is reported in <see cref="TaskResult.ProducedOutputPaths"/> so downstream tasks
+/// receive it. Without a placeholder the file is renamed to the declared name. Any other placeholder
+/// left in the name fails the task and nothing is written.
 /// </para>
 /// </summary>
-public sealed partial class SelectFileFromFolderSourceTask : IWorkflowTask
+public sealed class SelectFileFromFolderSourceTask : IWorkflowTask
 {
-    private const string SourceFileNamePlaceholder = "sourceFileName";
+    private const string FileNamePlaceholders = "[[fileNameInclExt]], [[fileNameExclExt]]";
 
     public string TaskType => "SelectFileFromFolderSource";
 
@@ -119,8 +119,10 @@ public sealed partial class SelectFileFromFolderSourceTask : IWorkflowTask
                 selectedName, rank, sorted.Count, extension, folder, order, string.Join(", ", sorted));
 
             var declaredName = Path.GetFileName(declaredPath);
-            if (!TryExpandPlaceholders(declaredName, selectedName, out var outputName, out var expanded, out var error))
-                return Fail(error!);
+            var outputName = OutputNamePlaceholders.FillTaskFileName(declaredName, selectedName, out var expanded);
+            if (outputName.Contains("[[", StringComparison.Ordinal) || outputName.Contains("]]", StringComparison.Ordinal))
+                return Fail($"The output file name \"{declaredName}\" holds a placeholder this task does not fill in. " +
+                            $"Supported: {FileNamePlaceholders}.");
 
             var outputPath = expanded
                 ? Path.Combine(Path.GetDirectoryName(declaredPath)!, outputName)
@@ -182,49 +184,4 @@ public sealed partial class SelectFileFromFolderSourceTask : IWorkflowTask
                bare.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
     }
 
-    /// <summary>
-    /// Replaces every <c>[[sourceFileName]]</c> in <paramref name="raw"/>. Fails on an unknown
-    /// placeholder or on a leftover <c>[[</c> / <c>]]</c> after replacement.
-    /// </summary>
-    private static bool TryExpandPlaceholders(
-        string raw, string sourceFileName,
-        out string resolved, out bool expanded, out string? error)
-    {
-        var unknown = new List<string>();
-        var anyExpanded = false;
-
-        var result = PlaceholderRegex().Replace(raw, m =>
-        {
-            if (string.Equals(m.Groups[1].Value, SourceFileNamePlaceholder, StringComparison.OrdinalIgnoreCase))
-            {
-                anyExpanded = true;
-                return sourceFileName;
-            }
-            unknown.Add(m.Value);
-            return m.Value;
-        });
-
-        resolved = result;
-        expanded = anyExpanded;
-
-        if (unknown.Count > 0)
-        {
-            error = $"Unknown placeholder {string.Join(", ", unknown.Distinct(StringComparer.Ordinal))} " +
-                    "in the output file name. Supported: [[sourceFileName]].";
-            return false;
-        }
-
-        if (result.Contains("[[", StringComparison.Ordinal) || result.Contains("]]", StringComparison.Ordinal))
-        {
-            error = $"Malformed placeholder in the output file name: \"{raw}\". " +
-                    "Placeholders have the form [[name]]; supported: [[sourceFileName]].";
-            return false;
-        }
-
-        error = null;
-        return true;
-    }
-
-    [GeneratedRegex(@"\[\[([^\[\]]*)\]\]")]
-    private static partial Regex PlaceholderRegex();
 }

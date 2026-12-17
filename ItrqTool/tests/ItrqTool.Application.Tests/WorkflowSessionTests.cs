@@ -364,7 +364,7 @@ public sealed class WorkflowSessionTests
     // ── produced output paths (a task that names an output at run time) ──────────
 
     /// <summary>
-    /// Runs a two-node workflow: "a" declares outputs "data" (a_[[x]].csv) and "log" (a.log) and returns
+    /// Runs a two-node workflow: "a" declares outputs "data" (a_[[fileNameInclExt]].csv) and "log" (a.log) and returns
     /// <paramref name="produced"/>; "b" reads both. Returns the status after "a", the result of "a",
     /// and the input paths "b" saw (null when "b" did not run).
     /// </summary>
@@ -373,7 +373,7 @@ public sealed class WorkflowSessionTests
     {
         var a = new TaskNode("a", "TypeA",
             new Dictionary<string, TaskOutputRef>(),
-            new Dictionary<string, string> { ["data"] = "a_[[x]].csv", ["log"] = "a.log" });
+            new Dictionary<string, string> { ["data"] = "a_[[fileNameInclExt]].csv", ["log"] = "a.log" });
         var b = new TaskNode("b", "TypeB",
             new Dictionary<string, TaskOutputRef>
             {
@@ -472,5 +472,141 @@ public sealed class WorkflowSessionTests
         afterA.Should().Be(WorkflowSessionStatus.Failed);
         resultA.Messages.Should().Contain(m =>
             m.Severity == MessageSeverity.Error && m.Text.Contains("reported an empty path for output 'data'"));
+    }
+
+    // ── output-name placeholders filled in by the session ──────────────────────
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    }
+
+    private static readonly FixedTimeProvider Clock = new(new DateTimeOffset(2026, 12, 17, 14, 30, 5, TimeSpan.Zero));
+
+    /// <summary>
+    /// Runs every node in order with stub tasks; <paramref name="resultOf"/> gives each task's result.
+    /// Returns the contexts the tasks received, the session, and its working directory (deleted afterwards).
+    /// </summary>
+    private static async Task<(Dictionary<string, TaskExecutionContext> Contexts, WorkflowSessionStatus Status, TaskResult? Last)>
+        RunAll(IReadOnlyList<TaskNode> nodes, Func<TaskExecutionContext, TaskResult> resultOf, string? workDir = null)
+    {
+        var def = new WorkflowDefinition("wf", "WF", null, nodes);
+        workDir ??= TestWorkDir();
+        var contexts = new Dictionary<string, TaskExecutionContext>();
+
+        var registry = Substitute.For<ITaskRegistry>();
+        foreach (var node in nodes)
+        {
+            var task = Substitute.For<IWorkflowTask>();
+            task.ExecuteAsync(Arg.Any<TaskExecutionContext>(), Arg.Any<CancellationToken>())
+                .Returns(ci =>
+                {
+                    var ctx = ci.ArgAt<TaskExecutionContext>(0);
+                    contexts[ctx.TaskId] = ctx;
+                    return Task.FromResult(resultOf(ctx));
+                });
+            registry.FindTask(node.TaskType).Returns(task);
+        }
+
+        var session = new WorkflowSession(def, registry, workDir, NullLogger<WorkflowSession>.Instance, Clock);
+        try
+        {
+            TaskResult? last = null;
+            while (session.Status is WorkflowSessionStatus.ReadyToRun or WorkflowSessionStatus.AwaitingReview)
+                last = await session.RunCurrentTaskAsync();
+            return (contexts, session.Status, last);
+        }
+        finally
+        {
+            try { Directory.Delete(workDir, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    private static TaskNode Node(string id, string output, params string[] upstream) =>
+        new(id, "Type" + id,
+            upstream.ToDictionary(u => "in_" + u, u => new TaskOutputRef(u, "out")),
+            new Dictionary<string, string> { ["out"] = output });
+
+    [Fact]
+    public async Task RunCurrentTask_RunTimestamp_UsesTheSessionClock()
+    {
+        var (contexts, status, _) = await RunAll([Node("a", "report_[[runTimestamp]].json")], _ => SuccessResult());
+
+        status.Should().Be(WorkflowSessionStatus.Completed);
+        Path.GetFileName(contexts["a"].OutputPaths["out"]).Should().Be("report_20261217-143005.json");
+    }
+
+    [Fact]
+    public async Task RunCurrentTask_UpstreamFileName_UsesTheRecordedPath_IncludingAProducedOne()
+    {
+        // "load" keeps the picked name (reports it); "check" has a fixed name; "assemble" uses both.
+        var nodes = new[]
+        {
+            Node("load", "[[fileNameInclExt]]"),
+            Node("check", "check.json", "load"),
+            Node("assemble", "[[load.out:fileNameExclExt]]_[[check.out:fileNameInclExt]]_[[runTimestamp]].xlsx", "check"),
+        };
+
+        var (contexts, status, _) = await RunAll(nodes, ctx => ctx.TaskId == "load"
+            ? SuccessResult() with
+            {
+                ProducedOutputPaths = new Dictionary<string, string>
+                {
+                    ["out"] = Path.Combine(ctx.WorkingDirectory, "CLQ response OU-17.xlsx"),
+                },
+            }
+            : SuccessResult());
+
+        status.Should().Be(WorkflowSessionStatus.Completed);
+        Path.GetFileName(contexts["assemble"].OutputPaths["out"])
+            .Should().Be("CLQ response OU-17_check.json_20261217-143005.xlsx");
+        contexts["check"].InputPaths["in_load"].Should().EndWith("CLQ response OU-17.xlsx");
+    }
+
+    [Fact]
+    public async Task RunCurrentTask_UnfilledTaskFileName_Fails()
+    {
+        var (_, status, last) = await RunAll([Node("assemble", "[[fileNameInclExt]]")], _ => SuccessResult());
+
+        status.Should().Be(WorkflowSessionStatus.Failed);
+        last!.Succeeded.Should().BeFalse();
+        last.Messages.Should().Contain(m => m.Severity == MessageSeverity.Error && m.Text.StartsWith(
+            "Task 'assemble' does not fill in [[fileNameInclExt]] in output 'out'."));
+    }
+
+    [Fact]
+    public async Task RunCurrentTask_ResolvedPathTooLong_FailsBeforeTheTaskRuns()
+    {
+        var longName = new string('n', 200);
+        var nodes = new[]
+        {
+            Node("load", "[[fileNameInclExt]]"),
+            Node("assemble", "[[load.out:fileNameExclExt]]_[[load.out:fileNameExclExt]].xlsx", "load"),
+        };
+
+        var (contexts, status, last) = await RunAll(nodes, ctx => SuccessResult() with
+        {
+            ProducedOutputPaths = new Dictionary<string, string>
+            {
+                ["out"] = Path.Combine(ctx.WorkingDirectory, longName + ".xlsx"),
+            },
+        });
+
+        status.Should().Be(WorkflowSessionStatus.Failed);
+        contexts.Should().NotContainKey("assemble", "the task must not run with a path that cannot be written");
+        last!.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error)
+            .Which.Text.Should().Contain("is longer than 259 characters");
+    }
+
+    [Fact]
+    public void Constructor_InvalidOutputNamePlaceholder_Throws()
+    {
+        var def = new WorkflowDefinition("wf", "WF", null, [Node("a", "[[timestamp]].xlsx")]);
+
+        var act = () => new WorkflowSession(
+            def, Substitute.For<ITaskRegistry>(), TestWorkDir(), NullLogger<WorkflowSession>.Instance);
+
+        act.Should().Throw<WorkflowDefinitionException>().WithMessage("*unknown placeholder [[timestamp]]*");
     }
 }

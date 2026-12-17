@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill); updated 2026-12-14 (CLAUDE.md trimmed: pipeline entry points moved to `clq-validation-v02`; logging and workflow-grouping detail to `presentation-conventions`); updated 2026-12-15 (added `identity-check`); updated 2026-12-15 (`rlq-validation`: RLQ validation reads structure files + node parameters, like GD).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill); updated 2026-12-14 (CLAUDE.md trimmed: pipeline entry points moved to `clq-validation-v02`; logging and workflow-grouping detail to `presentation-conventions`); updated 2026-12-15 (added `identity-check`); updated 2026-12-15 (`rlq-validation`: RLQ validation reads structure files + node parameters, like GD); updated 2026-12-17 (added `file-tasks`: SelectFileFromFolderSource, output-name placeholders, sink placeholder rename).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -25,6 +25,7 @@ Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-v
 | auditor-change-runbook | `auditor-change-runbook/` | Runbook for an auditor-mandated questionnaire change (add/remove/move a within-year input column) on a core validator |
 | presentation-conventions | `presentation-conventions/` | WPF/MVVM Presentation-layer reference (view models, UI-model records, shell/navigation, composition root) |
 | json-editor | `json-editor/` | In-app JSON editor for workflow and config files (syntax-only config check), its entry points and helpers |
+| file-tasks | `file-tasks/` | File sources and sink, and output-name placeholders ([[runTimestamp]], upstream and picked file names) |
 
 ---
 
@@ -429,3 +430,18 @@ repo root (invokes `dotnet publish` with canonical flags, stages `appsettings.js
 **Runtime paths:** `AppContext.BaseDirectory` is the exe's directory (where it finds `appsettings.json`
 and `workflows/`); working data and logs default to `%USERPROFILE%\Documents\ItrqTool` and
 `…\ItrqTool\logs`, configurable in `appsettings.json` and persisting across installs/upgrades.
+
+## file-tasks
+
+The three file tasks — `StaticFileSource` (copy one fixed file into the working folder),
+`SelectFileFromFolderSource` (pick one file from a folder: extension, ordinal ignore-case name order,
+`sortOrder`, 1-based `rank`; skips `~$`/hidden/system files) and `StaticFileSink` (copy a working-folder
+file to a destination folder) — and the **output-name placeholders** of `OutputNamePlaceholders` (Domain):
+session placeholders `[[runTimestamp]]` and `[[taskId.outputKey:fileNameInclExt|fileNameExclExt]]` filled in by
+`WorkflowSession` before a task runs, task placeholders `[[fileNameInclExt]]`/`[[fileNameExclExt]]` filled in by
+a task that picks its own file and reported via `TaskResult.ProducedOutputPaths`. Covers the load-time check in
+`WorkflowGraph` (referenced task must be an ancestor), the session's run-time checks, the sink's
+`destinationFileName` placeholders (`[[lastModifiedTimestamp]]`, renamed from `[[timestamp]]`), and the
+named-checklist trial workflow.
+
+---

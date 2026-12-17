@@ -142,14 +142,16 @@
 <code>name</code>, and a list of <code>tasks</code>. Tasks pass files to each other: a task's
 <code>outputs</code> are file names in the workflow's working folder, and a later task's
 <code>inputs</code> refer to them as <code>"taskId.outputKey"</code>.</p>
-<p>This example loads three workbooks, validates the current CLQ v02 response, and writes a feedback checklist:</p>
+<p>This example picks the newest current response from a folder, loads the template and last year's response,
+validates the current CLQ v02 response, writes a feedback checklist named after that response and the time it is
+made, and places the checklist in a delivery folder under the same name:</p>
 <pre><code>{
   "hierarchicalPath": "ITRQ RefYear 2025:Stage 0",
   "name": "CLQ v02 Validation",
   "tasks": [
-    { "id": "load-current-response", "type": "StaticFileSource", "inputs": {},
-      "outputs": { "output": "clq_current_response.xlsx" },
-      "parameters": { "sourcePath": "C:\\ITRQ\\2025\\CLQ current response.xlsx" } },
+    { "id": "load-current-response", "type": "SelectFileFromFolderSource", "inputs": {},
+      "outputs": { "output": "[[fileNameInclExt]]" },
+      "parameters": { "sourceFolder": "C:\\ITRQ\\2025\\Responses", "extension": "xlsx", "sortOrder": "descending" } },
     { "id": "load-empty-template", "type": "StaticFileSource", "inputs": {},
       "outputs": { "output": "clq_empty_template.xlsx" },
       "parameters": { "sourcePath": "C:\\ITRQ\\2025\\CLQ empty template.xlsx" } },
@@ -166,10 +168,15 @@
       "parameters": { "configurationFullFilename": "configs/clq-v02-validation-config.json" } },
     { "id": "assemble", "type": "FeedbackChecklistAssembler",
       "inputs": { "findings01": "validate.report" },
-      "outputs": { "checklist": "clq-v02-feedback-checklist.xlsx" },
-      "parameters": { "configurationFullFilename": "configs/feedback-checklist-assembler-config.json" } }
+      "outputs": { "checklist": "[[load-current-response.output:fileNameExclExt]]_[[runTimestamp]].xlsx" },
+      "parameters": { "configurationFullFilename": "configs/feedback-checklist-assembler-config.json" } },
+    { "id": "place-checklist", "type": "StaticFileSink",
+      "inputs": { "input": "assemble.checklist" }, "outputs": {},
+      "parameters": { "destinationFolder": "C:\\ITRQ\\2025\\Feedback", "destinationFileName": "[[fileNameInclExt]]" } }
   ]
 }</code></pre>
+<p>With a response named <code>CLQ response OU-17.xlsx</code>, the checklist is called
+<code>CLQ response OU-17_20261217-143005.xlsx</code> in the working folder and in <code>C:\ITRQ\2025\Feedback</code>.</p>
 
 <h3>Rules</h3>
 <ul>
@@ -189,6 +196,15 @@
   <li>Inputs must refer to an output of another task in the same file. References to unknown tasks or outputs,
       and circular references, are reported when the workflow is loaded.</li>
   <li>Tasks run in dependency order: a task always runs after the tasks whose outputs it uses.</li>
+  <li>An output file name may contain placeholders, filled in when the task runs:
+      <code>[[runTimestamp]]</code> is the time the task starts, as <code>yyyyMMdd-HHmmss</code>;
+      <code>[[taskId.outputKey:fileNameInclExt]]</code> and <code>[[taskId.outputKey:fileNameExclExt]]</code> are the
+      file name of an earlier task's output, with or without its extension. That task must be one whose outputs
+      this task uses, directly or through other tasks, so that it has run by then. A task that picks its own file
+      (<code>SelectFileFromFolderSource</code>) also accepts <code>[[fileNameInclExt]]</code> and
+      <code>[[fileNameExclExt]]</code> for the picked file. Unknown placeholders are reported when the workflow is
+      loaded. When several validation reports go into one checklist, name it after the response that identifies
+      the organisational unit best.</li>
   <li>In JSON, a backslash in a Windows path must be doubled (<code>C:\\ITRQ\\file.xlsx</code>), or use forward
       slashes (<code>C:/ITRQ/file.xlsx</code>).</li>
 </ul>
@@ -308,7 +324,7 @@ file of that day.</p>
     "suggestedId": "load-previous-response",
     "inputs": [],
     "outputs": [
-      { "key": "output", "description": "The copied file. [[sourceFileName]] keeps the picked file's name (also inside a name, e.g. prev_[[sourceFileName]]); any other name renames it.", "example": "[[sourceFileName]]" }
+      { "key": "output", "description": "The copied file. [[fileNameInclExt]] keeps the picked file's name; [[fileNameExclExt]] is the name without its extension, for use inside a name (e.g. [[fileNameExclExt]]_prev.xlsx). Any other name renames the file.", "example": "[[fileNameInclExt]]" }
     ],
     "parameters": [
       { "key": "sourceFolder", "required": true, "description": "The folder to pick from. Absolute, or relative to the app folder.", "example": "<absolute path to the folder>" },
@@ -330,7 +346,7 @@ file of that day.</p>
     "outputs": [],
     "parameters": [
       { "key": "destinationFolder", "required": true, "description": "Target folder. Absolute, or relative to the app folder.", "example": "<absolute path to the destination folder>" },
-      { "key": "destinationFileName", "required": true, "description": "File name to write in that folder. [[timestamp]] in the name is replaced by the input file's last-modified time as yyyyMMdd-HHmmss, e.g. injected_[[timestamp]].xlsx becomes injected_20261212-143005.xlsx.", "example": "<file name, e.g. injected_current.xlsx>" }
+      { "key": "destinationFileName", "required": true, "description": "File name to write in that folder. Placeholders: [[fileNameInclExt]] is the input file's name (keep the name an earlier task gave it), [[fileNameExclExt]] the same without its extension, and [[lastModifiedTimestamp]] the input file's last-modified time as yyyyMMdd-HHmmss, e.g. injected_[[lastModifiedTimestamp]].xlsx becomes injected_20261212-143005.xlsx. The former [[timestamp]] was renamed to [[lastModifiedTimestamp]].", "example": "<file name, e.g. injected_current.xlsx>" }
     ],
     "configs": []
   },
@@ -710,7 +726,7 @@ file of that day.</p>
       { "key": "findings01", "description": "A findings report of a validation task. Any key name is allowed; add findings02, findings03, ... for more reports.", "example": "validate.report" }
     ],
     "outputs": [
-      { "key": "checklist", "description": "Feedback checklist (Excel).", "example": "feedback-checklist.xlsx" }
+      { "key": "checklist", "description": "Feedback checklist (Excel). To name it after the response and the time it is made, use e.g. [[load-current-response.output:fileNameExclExt]]_[[runTimestamp]].xlsx (see Workflow files).", "example": "feedback-checklist.xlsx" }
     ],
     "parameters": [
       { "key": "configurationFullFilename", "required": true, "description": "Checklist configuration: template workbook path, sheet name, first data row and column letters.", "example": "configs/feedback-checklist-assembler-config.json" }

@@ -1,0 +1,72 @@
+{
+  "hierarchicalPath": "rlq-v02-named-checklist-trial",
+  "name": "RLQ v02 — Named Checklist Trial",
+  "tasks": [
+    {
+      "id": "load-current-response",
+      "type": "SelectFileFromFolderSource",
+      "inputs": {},
+      "outputs": { "output": "[[fileNameInclExt]]" },
+      "parameters": {
+        "sourceFolder": "trial-workbooks/rlq-v02-named/responses",
+        "extension": "xlsx",
+        "sortOrder": "descending"
+      }
+    },
+    {
+      "id": "load-empty-template",
+      "type": "StaticFileSource",
+      "inputs": {},
+      "outputs": { "output": "rlq_empty_template.xlsx" },
+      "parameters": {
+        "sourcePath": "trial-workbooks/rlq-v02-named/rlq_empty_template.xlsx"
+      }
+    },
+    {
+      "id": "load-previous-response",
+      "type": "StaticFileSource",
+      "inputs": {},
+      "outputs": { "output": "rlq_previous_response.xlsx" },
+      "parameters": {
+        "sourcePath": "trial-workbooks/rlq-v02-named/rlq_previous_response.xlsx"
+      }
+    },
+    {
+      "id": "validate",
+      "type": "RiskLevelQuestionValidation_v02",
+      "inputs": {
+        "currentResponse": "load-current-response.output",
+        "emptyTemplate": "load-empty-template.output",
+        "previousResponse": "load-previous-response.output"
+      },
+      "outputs": { "report": "rlq-v02-validation-report.json" },
+      "parameters": {
+        "currentStructureFullFilename": "configs/rlq-v02-validation-trial-structure.json",
+        "previousStructureFullFilename": "configs/rlq-v02-validation-trial-structure.json",
+        "deviationThreshold": "0.25",
+        "materialChangeExplanationTriggers": "Yes"
+      }
+    },
+    {
+      "id": "assemble",
+      "type": "FeedbackChecklistAssembler",
+      "inputs": {
+        "findings01": "validate.report"
+      },
+      "outputs": { "checklist": "[[load-current-response.output:fileNameExclExt]]_[[runTimestamp]].xlsx" },
+      "parameters": {
+        "configurationFullFilename": "configs/feedback-checklist-assembler-config.json"
+      }
+    },
+    {
+      "id": "place-checklist",
+      "type": "StaticFileSink",
+      "inputs": { "input": "assemble.checklist" },
+      "outputs": {},
+      "parameters": {
+        "destinationFolder": "checklist-output/rlq-v02-named",
+        "destinationFileName": "[[fileNameInclExt]]"
+      }
+    }
+  ]
+}

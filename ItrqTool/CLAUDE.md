@@ -236,7 +236,7 @@ public record TaskResult(
 )
 {
     // Paths actually written, by output key, when a task names an output at run time
-    // (SelectFileFromFolderSource's [[sourceFileName]]). Null → declared OutputPaths stand.
+    // (task placeholder [[fileNameInclExt]]; see the file-tasks skill). Null → declared OutputPaths stand.
     public IReadOnlyDictionary<string, string>? ProducedOutputPaths { get; init; }
 }
 
@@ -370,10 +370,10 @@ case-insensitively keyed. Output values are file names placed in the working dir
 `SelectFileFromFolderSource.sourceFolder` resolve against `AppContext.BaseDirectory`; diff-task workbook paths
 are used verbatim.
 
-**File sources:** `StaticFileSource` copies one fixed file; `SelectFileFromFolderSource` picks one from
-`sourceFolder` (`extension`, `sortOrder` ascending|descending by name — ordinal, ignore case — and optional
-1-based `rank`, default 1; skips `~$`/hidden/system files). Its `outputs.output` value may contain
-`[[sourceFileName]]` to keep the picked name (reported via `ProducedOutputPaths`); otherwise it renames.
+**Output-name placeholders** (`OutputNamePlaceholders`, checked by `WorkflowGraph` at load time):
+`[[runTimestamp]]` and `[[taskId.outputKey:fileNameInclExt|fileNameExclExt]]` (an ancestor's output) are filled
+in by the session; `[[fileNameInclExt]]`/`[[fileNameExclExt]]` by a task that picks its own file. File tasks,
+placeholders and the sink's `destinationFileName` placeholders: `file-tasks` skill.
 
 **Input reference syntax:** `"taskId.outputKey"` — the loader splits on the first `.`.
 A task with no inputs declares `"inputs": {}`.
@@ -410,7 +410,8 @@ WorkflowSessionStatus values:
 
 **Execution sequence (per task):**
 1. Resolve `InputPaths` from the completed tasks' recorded `OutputPaths`.
-2. Resolve `OutputPaths` into the workflow's working directory (`<workflowDataRoot>/<IdentitySegments…>`).
+2. Resolve `OutputPaths` into the workflow's working directory (`<workflowDataRoot>/<IdentitySegments…>`),
+   filling in session output-name placeholders (`file-tasks` skill).
 3. Call `task.ExecuteAsync(context, ct)`.
 4. If `result.Succeeded` is false → set status to `Failed`, stop.
 5. Record the result; a reported `ProducedOutputPaths` entry replaces that output's recorded path for downstream
@@ -663,7 +664,7 @@ This codebase uses Claude Code's layered documentation model:
   here. Current skills: `diff-task-conventions`, `clq-diff`, `rlq-diff`, `gd-diff`,
   `cell-range-diff`, `clq-validation`, `clq-validation-v02`, `rlq-validation`, `gd-validation`,
   `rle-validation`, `inject-tasks`, `identity-check`, `auditor-change-runbook`, `presentation-conventions`, `json-editor`,
-  `deployment`.
+  `deployment`, `file-tasks`.
 
 **Hard constraints never move to a skill.** Every non-negotiable rule, the
 conservative-input posture, and the detect-everything principle stay in CLAUDE.md
