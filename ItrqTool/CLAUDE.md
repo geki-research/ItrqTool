@@ -298,8 +298,8 @@ Diff tasks come in two families:
 compare this year's EMPTY template with last year's, id first, and report ids that may no longer mean the same
 question (wording changed, conflict / swapped ids, new id with known wording, unusable ids; GD also answer ids).
 HTML report only; separate from validation, diff and inject. CLQ/RLQ use the first CLQ/RLQ structure files
-(`configs/clq-v0x.json`, `rlq-v0x.json`, `rlq-ed-v0x.json`; CLQ and RLQ validation read `clq-v0x.json` / `rlq-v0x.json`
-as well, the CLQ/RLQ diff and inject tasks still read their legacy pairs). See the `identity-check` skill.
+(`configs/clq-v0x.json`, `rlq-v0x.json`, `rlq-ed-v0x.json`, also read by CLQ/RLQ validation; CLQ/RLQ diff and
+inject still read their legacy pairs). See the `identity-check` skill.
 
 ### Validation tasks
 
@@ -371,14 +371,16 @@ Files live in `/workflows/*.json`. The loader reads all files in that directory 
     { "id": "validate", "type": "RiskLevelQuestionValidation_v02",
       "inputs": { "currentResponse": "load-current.output", "…": "…" },
       "outputs": { "report": "rlq-v02-validation-report.json" },
-      "parameters": { "configurationFullFilename": "configs/rlq-v02-validation-config.json" } }
+      "parameters": { "currentStructureFullFilename": "configs/rlq-v02.json",
+        "previousStructureFullFilename": "configs/rlq-v02.json",
+        "deviationThreshold": "0.25", "materialChangeExplanationTriggers": "Yes" } }
   ]
 }
 ```
 
 `inputs`/`outputs` are required (may be `{}`); `parameters` is optional, string-valued, and
 case-insensitively keyed. Output values are file names placed in the working directory. Relative
-`configurationFullFilename`/config paths, `StaticFileSource.sourcePath` and
+structure-file and config paths, `StaticFileSource.sourcePath` and
 `SelectFileFromFolderSource.sourceFolder` resolve against `AppContext.BaseDirectory`; diff-task workbook paths
 are used verbatim.
 
