@@ -15,6 +15,8 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 ///   (<c>"cross-year.answer-deviation=Information"</c>). Severity is a <see cref="FindingEvaluation"/>
 ///   name. Ids are checked against the finding catalogue later, by the pipeline.</item>
 /// </list>
+/// The optional <c>requestedDataNotApplicable</c> parameter is read separately by every validation task
+/// (<see cref="RequestedDataParameter"/>).
 /// </summary>
 public sealed record ValidationTaskSettings(
     double DeviationThreshold,

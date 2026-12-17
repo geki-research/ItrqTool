@@ -129,13 +129,14 @@ public static class GdV01Profile
                     q => q.Answers
                           .Where(a => !GdAllowedEmptyAnswers.IsAllowedBlank(allowedEmptyAnswers, q.XrefId, a.AnswerId, a.Answer))
                           .SelectMany(a => a.Explanations.Select(r =>
-                             new ExplanationRowView(r.Requested, r.Current, r.RowNumber, a.ProvidedBy))),
+                             new ExplanationRowView(r.Requested, r.Current, r.RowNumber, a.ProvidedBy, RequestedType: a.RequestedType))),
                     config.CurrentExplanationColumn),
 
                 // ── within-year structure (qid grain) ────────────────────────────────
                 new WithinYearStructureCheck<GdV01Question>(
-                    providedBySelector: q => q.Answers.FirstOrDefault()?.ProvidedBy,
-                    column:             config.XrefIdColumn),
+                    providedBySelector:    q => q.Answers.FirstOrDefault()?.ProvidedBy,
+                    requestedDataSelector: q => q.Answers.FirstOrDefault()?.RequestedType,
+                    column:                config.XrefIdColumn),
 
                 // ── SameXrefIdTextDiverged (qid grain) ───────────────────────────────
                 new GdAnswerTextDivergedCell(

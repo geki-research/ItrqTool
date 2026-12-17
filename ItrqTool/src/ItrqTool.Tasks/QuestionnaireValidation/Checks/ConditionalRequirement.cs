@@ -38,6 +38,7 @@ public sealed class ConditionalRequirement<T> : IExtensionCheck<T> where T : cla
     private readonly Func<T, string?> _target;
     private readonly Func<T, string?> _trigger;
     private readonly Func<T, string?> _providedBy;
+    private readonly Func<T, string?>? _requestedData;
     private readonly string _targetColumn;
     private readonly string _triggerColumn;
     private readonly IReadOnlyList<string> _triggerValues;
@@ -52,11 +53,13 @@ public sealed class ConditionalRequirement<T> : IExtensionCheck<T> where T : cla
         string targetColumn,
         string triggerColumn,
         IReadOnlyList<string> triggerValues,
-        FindingEvaluation missingDefault = FindingEvaluation.Error)
+        FindingEvaluation missingDefault = FindingEvaluation.Error,
+        Func<T, string?>? requestedDataSelector = null)
     {
         _target     = targetValueSelector  ?? throw new ArgumentNullException(nameof(targetValueSelector));
         _trigger    = triggerValueSelector ?? throw new ArgumentNullException(nameof(triggerValueSelector));
         _providedBy = providedBySelector   ?? throw new ArgumentNullException(nameof(providedBySelector));
+        _requestedData = requestedDataSelector;   // null → not applicable
         if (string.IsNullOrWhiteSpace(role))          throw new ArgumentException("role must be non-empty.",          nameof(role));
         if (string.IsNullOrWhiteSpace(targetColumn))  throw new ArgumentException("targetColumn must be non-empty.",  nameof(targetColumn));
         if (string.IsNullOrWhiteSpace(triggerColumn)) throw new ArgumentException("triggerColumn must be non-empty.", nameof(triggerColumn));
@@ -108,7 +111,7 @@ public sealed class ConditionalRequirement<T> : IExtensionCheck<T> where T : cla
             {
                 findings.Add(emitter.Emit(_missingId,
                     $"{_targetColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: _providedBy(cur),
+                    requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
                     $"{_targetColumn}{row} is required because {_triggerColumn}{row} is '{trigger}', but it is blank."));
             }
         }

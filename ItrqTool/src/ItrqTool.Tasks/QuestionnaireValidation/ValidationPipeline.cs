@@ -146,7 +146,7 @@ public static class ValidationPipeline
         if (unknownKeys.Count > 0)
             throw new ConfigException("Unknown SeverityOverrides keys: " + string.Join(", ", unknownKeys));
 
-        var emitter = new FindingEmitter(severityOverrides, catalogue);
+        var emitter = new FindingEmitter(severityOverrides, catalogue, profile.RequestedDataNotApplicable);
 
         // ── identity-integrity gate ──
         // Opt-in: when enabled and any malformed key exists in ANY of the three workbooks, emit ONLY

@@ -42,6 +42,7 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
     private readonly Func<T, string?> _templateDvType;
     private readonly Func<T, string?> _currentDvType;
     private readonly Func<T, string?> _providedBy;
+    private readonly Func<T, string?>? _requestedData;
     private readonly Func<T, object?>? _native;
     private readonly string _column;
     private readonly double _threshold;
@@ -57,12 +58,14 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
         string column,
         double threshold,
         FindingEvaluation deviationDefault = FindingEvaluation.Warning,
-        Func<T, object?>? nativeSelector = null)
+        Func<T, object?>? nativeSelector = null,
+        Func<T, string?>? requestedDataSelector = null)
     {
         _answer = answerSelector ?? throw new ArgumentNullException(nameof(answerSelector));
         _templateDvType = templateDvTypeSelector ?? throw new ArgumentNullException(nameof(templateDvTypeSelector));
         _currentDvType = currentDvTypeSelector ?? throw new ArgumentNullException(nameof(currentDvTypeSelector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
+        _requestedData = requestedDataSelector;   // null → not applicable
         // Optional — null means "not wired", which keeps the pure text-parse path byte-for-byte.
         // ONE selector serves BOTH sides: cur and prev are the same record type, and the cell
         // already applies its single _answer selector to both.
@@ -139,7 +142,7 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
                 int row = cur.RowNumber;
                 findings.Add(emitter.Emit(_deviationId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: _providedBy(cur),
+                    requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
                     $"Answer at {_column}{row} changed from {prevS!.Trim()} to {curS!.Trim()} " +
                     $"({relChange.ToString("P0", CultureInfo.InvariantCulture)}), exceeding the " +
                     $"{_threshold.ToString("P0", CultureInfo.InvariantCulture)} year-over-year deviation threshold."));

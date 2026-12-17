@@ -46,6 +46,23 @@ validate)` (the validate delegate → `ConfigException`); severity-override-key 
 (`FindingEvaluation`), `CellAddresses`, `QuestionNumber`, `QuestionText`, `RequestedData`, `ProvidedBy`,
 `CheckResult`.
 
+**`RequestedData` convention (all validation tasks).** It is the checklist's "Requested data" column, there
+to help the reader understand a finding:
+- GD and RLQ findings about a question or answer carry the source sheet's requested-type cell (F) as-is;
+  a blank F stays blank. GD reads F per answer at its anchor row (`GdAnswer.RequestedType`), RLQ per
+  question (`RlqV0xQuestion.RequestedType`).
+- Findings about the requested explanations (`ExplanationCompletenessCell`) carry F plus the row's
+  requested-explanation cell (I), joined by a line break (`RequestedDataText.Combine`; a blank F gives I alone).
+- Everything else carries the emitter's not-applicable text: every CLQ and RLE finding (no requested-type
+  column), and findings not about one question (malformed key, worksheet structure, GD section-header gate,
+  `ConfiguredTriggerInDvList`). The text is the optional node parameter `requestedDataNotApplicable`
+  (default `N/A`, `QuestionnaireValidation/Config/RequestedDataParameter`), read by every validation task and
+  carried by `ValidationPipelineProfile.RequestedDataNotApplicable` → `FindingEmitter.RequestedDataNotApplicable`;
+  `StructureGate.VerifyAll` and the GD/RLE header gates take it as an argument.
+- Mechanism: the generic checks take an optional `requestedDataSelector` (like `providedBySelector`); without
+  one they emit the not-applicable text (`RequestedDataText.Resolve`). The GD per-answer checks read
+  `answer.RequestedType` directly.
+
 ## Task contract
 
 | | |

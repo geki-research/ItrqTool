@@ -24,6 +24,7 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
 {
     private readonly Func<T, string?> _value;
     private readonly Func<T, string?> _providedBy;
+    private readonly Func<T, string?>? _requestedData;
     private readonly string _column;
     private readonly string _missingId;
     private readonly string? _missingMessage;
@@ -35,10 +36,12 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
         string role,
         string column,
         FindingEvaluation missingDefault = FindingEvaluation.Error,
-        string? missingMessage = null)
+        string? missingMessage = null,
+        Func<T, string?>? requestedDataSelector = null)
     {
         _value = valueSelector ?? throw new ArgumentNullException(nameof(valueSelector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
+        _requestedData = requestedDataSelector;   // null → not applicable
         if (string.IsNullOrWhiteSpace(role))   throw new ArgumentException("role must be non-empty.",   nameof(role));
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column = column;
@@ -77,7 +80,7 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
             {
                 findings.Add(emitter.Emit(_missingId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: _providedBy(cur),
+                    requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
                     _missingMessage ?? $"Required input cell {_column}{row} is empty; the value was not provided."));
             }
         }

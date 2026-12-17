@@ -20,7 +20,7 @@ public sealed class GdV01ToV02LiftTests
         MaterialChangeDvType: "List", MaterialChangeDvFormula: "\"No,Yes\"",
         MaterialChangeDvOperator: "mc-op", MaterialChangeDvFormula2: "mc-f2",
         AnswerDvListValues: ["a1", "a2"], MaterialChangeDvListValues: ["No", "Yes"],
-        AnswerNativeValue: 1.5);
+        AnswerNativeValue: 1.5, RequestedType: "Number of FTEs");
 
     [Fact]
     public void LiftAnswer_CopiesEveryField_AndSetsHowExplanationNull()
@@ -32,6 +32,7 @@ public sealed class GdV01ToV02LiftTests
         lifted.Should().BeEquivalentTo(a, o => o.ExcludingMissingMembers());
         lifted.HowExplanation.Should().BeNull();
         lifted.AnswerNativeValue.Should().Be(1.5);
+        lifted.RequestedType.Should().Be("Number of FTEs");
         lifted.Explanations.Should().Equal(Expl);
     }
 

@@ -69,7 +69,7 @@ public sealed class MalformedKeyCheck<T> : IExtensionCheck<T>
             var column = mk.Workbook == ValidationWorkbook.PreviousResponse ? _previousColumn : _column;
             findings.Add(emitter.Emit(MalformedKeyId,
                 $"{column}{mk.RowNumber}",
-                questionNumber: null, questionText: null, requestedData: null, providedBy: null,
+                questionNumber: null, questionText: null, requestedData: emitter.RequestedDataNotApplicable, providedBy: null,
                 $"Identity key in {WorkbookName(mk.Workbook)} at row {mk.RowNumber} is {reason}; " +
                 "the question cannot be reliably matched within or across years."));
         }

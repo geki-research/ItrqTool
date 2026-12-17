@@ -26,6 +26,7 @@ public sealed class RequiredInputCell<T> : IExtensionCheck<T> where T : class, I
 {
     private readonly Func<T, string?> _value;
     private readonly Func<T, string?> _providedBy;
+    private readonly Func<T, string?>? _requestedData;
     private readonly string _column;
     private readonly IReadOnlyList<string> _allowed;
     private readonly string _missingId;
@@ -39,10 +40,12 @@ public sealed class RequiredInputCell<T> : IExtensionCheck<T> where T : class, I
         string column,
         IReadOnlyList<string> allowed,
         FindingEvaluation missingDefault = FindingEvaluation.Error,
-        FindingEvaluation notInSetDefault = FindingEvaluation.Fatal)
+        FindingEvaluation notInSetDefault = FindingEvaluation.Fatal,
+        Func<T, string?>? requestedDataSelector = null)
     {
         _value = valueSelector ?? throw new ArgumentNullException(nameof(valueSelector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
+        _requestedData = requestedDataSelector;   // null → not applicable
         if (string.IsNullOrWhiteSpace(role)) throw new ArgumentException("role must be non-empty.", nameof(role));
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column = column;
@@ -82,14 +85,14 @@ public sealed class RequiredInputCell<T> : IExtensionCheck<T> where T : class, I
             {
                 findings.Add(emitter.Emit(_missingId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: _providedBy(cur),
+                    requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
                     $"Required input cell {_column}{row} is empty; the value was not provided."));
             }
             else if (!_allowed.Contains(value, StringComparer.Ordinal))
             {
                 findings.Add(emitter.Emit(_notInSetId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: _providedBy(cur),
+                    requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
                     $"Value '{value}' at {_column}{row} is not in the allowed set [{string.Join(", ", _allowed)}]."));
             }
         }

@@ -1,5 +1,6 @@
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;  // ValidationWorkbook
+using ItrqTool.Tasks.QuestionnaireValidation.Config;     // RequestedDataParameter
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;   // FindingDescriptor, FindingCatalogue, FindingEmitter
 
 namespace ItrqTool.Tasks.GeneralDataValidationV01;
@@ -40,7 +41,8 @@ public static class GdSectionHeaderGate
         GdV01ParseResult current,
         GdV01ParseResult template,
         GdV01ParseResult previous,
-        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides)
+        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides,
+        string requestedDataNotApplicable = RequestedDataParameter.Default)
     {
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(template);
@@ -50,7 +52,8 @@ public static class GdSectionHeaderGate
             current.SectionHeaderMismatches,
             template.SectionHeaderMismatches,
             previous.SectionHeaderMismatches,
-            severityOverrides);
+            severityOverrides,
+            requestedDataNotApplicable);
     }
 
     /// <summary>
@@ -62,14 +65,15 @@ public static class GdSectionHeaderGate
         IReadOnlyList<GdSectionHeaderMismatch> current,
         IReadOnlyList<GdSectionHeaderMismatch> template,
         IReadOnlyList<GdSectionHeaderMismatch> previous,
-        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides)
+        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides,
+        string requestedDataNotApplicable = RequestedDataParameter.Default)
     {
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(template);
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(severityOverrides);
 
-        var emitter = new FindingEmitter(severityOverrides, new FindingCatalogue([Descriptor]));
+        var emitter = new FindingEmitter(severityOverrides, new FindingCatalogue([Descriptor]), requestedDataNotApplicable);
 
         var findings = new List<ValidationFinding>();
         EmitFor(findings, emitter, current,  ValidationWorkbook.CurrentResponse);
@@ -87,7 +91,7 @@ public static class GdSectionHeaderGate
             var cell = $"{m.NameColumn}{m.HeaderRow}";
             var actual = m.ActualName is null ? "blank" : $"'{m.ActualName}'";
             findings.Add(emitter.Emit(MismatchId,
-                cell, questionNumber: null, questionText: null, requestedData: null, providedBy: null,
+                cell, questionNumber: null, questionText: null, requestedData: emitter.RequestedDataNotApplicable, providedBy: null,
                 $"Section header in {WorkbookName(workbook)} at {cell} is {actual}; expected " +
                 $"'{m.ExpectedName}'. The section cannot be reliably anchored."));
         }

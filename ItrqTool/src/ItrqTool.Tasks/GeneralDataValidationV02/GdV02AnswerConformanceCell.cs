@@ -98,7 +98,7 @@ public sealed class GdV02AnswerConformanceCell : IExtensionCheck<GdV02Question>
                     var cell = GdV02PerAnswerEmit.CellAddress(_column, answer);
                     findings.Add(emitter.Emit(_notConformantId,
                         cell, cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: _providedBy(answer),
+                        requestedData: answer.RequestedType, providedBy: _providedBy(answer),
                         DvRuleMessages.NotConformant(value!, cell, Rule(answer),
                             pair.Counterpart is null ? null : Rule(pair.Counterpart))));
                 }
@@ -107,7 +107,7 @@ public sealed class GdV02AnswerConformanceCell : IExtensionCheck<GdV02Question>
                     var cell = GdV02PerAnswerEmit.CellAddress(_column, answer);
                     findings.Add(emitter.Emit(_unresolvableId,
                         cell, cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: _providedBy(answer),
+                        requestedData: answer.RequestedType, providedBy: _providedBy(answer),
                         $"The data-validation controlled vocabulary for {cell} could not be resolved from the empty template; conformance was not checked."));
                 }
             }

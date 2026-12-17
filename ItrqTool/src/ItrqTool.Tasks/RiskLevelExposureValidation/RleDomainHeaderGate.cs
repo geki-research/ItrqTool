@@ -1,5 +1,6 @@
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
+using ItrqTool.Tasks.QuestionnaireValidation.Config;   // RequestedDataParameter
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
 using ItrqTool.Tasks.Shared;   // WhitespaceGlyphs
 
@@ -28,14 +29,15 @@ public static class RleDomainHeaderGate
         IReadOnlyList<RleDomainHeaderMismatch> current,
         IReadOnlyList<RleDomainHeaderMismatch> template,
         IReadOnlyList<RleDomainHeaderMismatch> previous,
-        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides)
+        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides,
+        string requestedDataNotApplicable = RequestedDataParameter.Default)
     {
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(template);
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(severityOverrides);
 
-        var emitter = new FindingEmitter(severityOverrides, new FindingCatalogue([Descriptor]));
+        var emitter = new FindingEmitter(severityOverrides, new FindingCatalogue([Descriptor]), requestedDataNotApplicable);
         var findings = new List<ValidationFinding>();
         EmitFor(findings, emitter, current,  ValidationWorkbook.CurrentResponse);
         EmitFor(findings, emitter, template, ValidationWorkbook.EmptyTemplate);
@@ -51,7 +53,7 @@ public static class RleDomainHeaderGate
         {
             var cell = $"{m.NameColumn}{m.Row}";
             findings.Add(emitter.Emit(MismatchId,
-                cell, questionNumber: null, questionText: m.ExpectedName, requestedData: null, providedBy: null,
+                cell, questionNumber: null, questionText: m.ExpectedName, requestedData: emitter.RequestedDataNotApplicable, providedBy: null,
                 $"Domain name in {WorkbookName(workbook)} at {cell} does not match; its answers cannot be " +
                 "attributed to the domain." +
                 $"\nExpected: {Visible(m.ExpectedName)}" +

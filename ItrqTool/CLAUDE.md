@@ -314,6 +314,11 @@ when the response's question text is identical to the empty template's, a wordin
 auditor's; the identity key carries the identity, so there is no diverged-text finding and the cross-year checks run.
 Whether a template key still means the same question as last year is for separate template tasks, not validation.
 
+**Standard rule — `RequestedData`** (PO decision 2026-12-17, all validation tasks, shipped versions included): GD/RLQ question and answer findings carry the sheet's
+requested-type cell (F) as-is; findings about the requested explanations carry F plus the requested explanation (I)
+on a second line; everything else (CLQ, RLE, findings not about one question) carries the optional node parameter
+`requestedDataNotApplicable` (default `N/A`). Details: `clq-validation-v02`.
+
 All validation stacks run on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core: a per-version
 record, a config, a `…Profile.Build` that composes declarative extension primitives, and a thin task that
 calls into `ValidationPipeline`. The core and its entry points (`Run`, `RunFromParsed`, `RunFromParsedGated`,

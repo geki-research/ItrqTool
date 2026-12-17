@@ -40,7 +40,7 @@ public static class ClqBaselineChecks
                 : $"duplicated ('{mk.XrefId}')";
             findings.Add(emitter.Emit(ClqBaselineFinding.XrefIdEmptyOrDuplicated,
                 $"{config.XrefIdColumn}{mk.RowNumber}",
-                questionNumber: null, questionText: null, requestedData: null, providedBy: null,
+                questionNumber: null, questionText: null, requestedData: emitter.RequestedDataNotApplicable, providedBy: null,
                 $"Identity key in {WorkbookName(mk.Workbook)} at row {mk.RowNumber} is {reason}; " +
                 "the question cannot be reliably matched within or across years."));
         }
@@ -51,7 +51,7 @@ public static class ClqBaselineChecks
             findings.Add(emitter.Emit(ClqBaselineFinding.QuestionRemoved,
                 $"{config.XrefIdColumn}{removed.RowNumber}",
                 questionNumber: removed.QuestionNumber, questionText: removed.QuestionText,
-                requestedData: null, providedBy: null,   // template-side: no responder
+                requestedData: emitter.RequestedDataNotApplicable, providedBy: null,   // template-side: no responder
                 $"Template question (identity key '{removed.XrefId}', template row {removed.RowNumber}) " +
                 "is absent from the response."));
         }
@@ -72,7 +72,7 @@ public static class ClqBaselineChecks
             if (roles.NumberFormatUnrecognized(cur))
                 findings.Add(emitter.Emit(ClqBaselineFinding.NumberFormatUnrecognized,
                     $"{config.TextColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: roles.ProvidedBy(cur),
+                    requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                     $"Question-number prefix at {config.TextColumn}{row} is not a recognised two-level " +
                     $"form: '{cur.OriginalText}'."));
 
@@ -81,7 +81,7 @@ public static class ClqBaselineChecks
             {
                 findings.Add(emitter.Emit(ClqBaselineFinding.QuestionAdded,
                     $"{config.XrefIdColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: roles.ProvidedBy(cur),
+                    requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                     $"Response question (identity key '{cur.XrefId}', row {row}) is absent from the empty template."));
             }
             else if (aq.WithinYear == WithinYearJoin.JoinedByXrefId)
@@ -91,7 +91,7 @@ public static class ClqBaselineChecks
                 if (aq.RowShifted)
                     findings.Add(emitter.Emit(ClqBaselineFinding.QuestionRowShifted,
                         $"{config.XrefIdColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: roles.ProvidedBy(cur),
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                         $"Question (identity key '{cur.XrefId}') moved from template row {tmpl.RowNumber} " +
                         $"to response row {row}."));
 
@@ -110,7 +110,7 @@ public static class ClqBaselineChecks
                         alteredCols.Distinct(StringComparer.Ordinal).Select(c => $"{c}{row}"));
                     findings.Add(emitter.Emit(ClqBaselineFinding.ReferenceTextAltered,
                         cells, cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: roles.ProvidedBy(cur),
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                         $"Frozen reference text differs from the template in: {string.Join(", ", alteredFields)}."));
                 }
 
@@ -121,7 +121,7 @@ public static class ClqBaselineChecks
                 {
                     findings.Add(emitter.Emit(ClqBaselineFinding.AnswerValidationRuleChanged,
                         $"{config.AnswerColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: roles.ProvidedBy(cur),
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                         $"Answer-cell data-validation rule at {config.AnswerColumn}{row} differs from the template."));
                 }
             }
@@ -134,14 +134,14 @@ public static class ClqBaselineChecks
             {
                 findings.Add(emitter.Emit(ClqBaselineFinding.AnswerMissing,
                     $"{config.AnswerColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: roles.ProvidedBy(cur),
+                    requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                     $"Answer cell {config.AnswerColumn}{row} is empty; the question was not answered."));
             }
             else if (!config.AllowedAnswers.Contains(answer, StringComparer.Ordinal))
             {
                 findings.Add(emitter.Emit(ClqBaselineFinding.AnswerNotInAllowedSet,
                     $"{config.AnswerColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: roles.ProvidedBy(cur),
+                    requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                     $"Answer '{answer}' at {config.AnswerColumn}{row} is not in the allowed set " +
                     $"[{string.Join(", ", config.AllowedAnswers)}]."));
             }
@@ -158,13 +158,13 @@ public static class ClqBaselineChecks
                 if (requireStrengths && string.IsNullOrWhiteSpace(roles.Strengths(cur)))
                     findings.Add(emitter.Emit(ClqBaselineFinding.StrengthsMissing,
                         $"{config.StrengthsColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: roles.ProvidedBy(cur),
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                         $"Answer '{answer}' requires a strengths explanation but {config.StrengthsColumn}{row} is empty."));
 
                 if (requireWeaknesses && string.IsNullOrWhiteSpace(roles.Weaknesses(cur)))
                     findings.Add(emitter.Emit(ClqBaselineFinding.WeaknessesMissing,
                         $"{config.WeaknessesColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: roles.ProvidedBy(cur),
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                         $"Answer '{answer}' requires a weaknesses explanation but {config.WeaknessesColumn}{row} is empty."));
             }
 
@@ -174,7 +174,7 @@ public static class ClqBaselineChecks
                 case CrossYearOutcome.XrefIdConflict:
                     findings.Add(emitter.Emit(ClqBaselineFinding.XrefIdConflict,
                         $"{config.XrefIdColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: roles.ProvidedBy(cur),
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                         $"Identity key and question text disagree about the previous-year question: the key " +
                         $"'{cur.XrefId}' points to previous {Describe(aq.XrefIdCounterpart)}, but the text best " +
                         $"matches previous {Describe(aq.MatcherCandidate)}. Verify which previous question this is."));
@@ -183,7 +183,7 @@ public static class ClqBaselineChecks
                 case CrossYearOutcome.NewXrefIdWithLookalike:
                     findings.Add(emitter.Emit(ClqBaselineFinding.NewXrefIdResemblesPrevious,
                         $"{config.XrefIdColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: roles.ProvidedBy(cur),
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                         $"New identity key '{cur.XrefId}' (absent from the previous year) but a textual twin exists: " +
                         $"previous {Describe(aq.MatcherCandidate)}. Verify whether this is a rescope or a mistyped key " +
                         "(not auto-used as a baseline)."));
@@ -192,7 +192,7 @@ public static class ClqBaselineChecks
                 case CrossYearOutcome.SameXrefIdTextDiverged:
                     findings.Add(emitter.Emit(ClqBaselineFinding.SameXrefIdTextDiverged,
                         $"{config.XrefIdColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: roles.ProvidedBy(cur),
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                         $"Identity key '{cur.XrefId}' is shared with previous {Describe(aq.XrefIdCounterpart)} but the " +
                         "question text has diverged beyond the match threshold. Verify whether this is a heavy rewrite " +
                         "or a reused key."));
@@ -201,7 +201,7 @@ public static class ClqBaselineChecks
                 case CrossYearOutcome.Neither:
                     findings.Add(emitter.Emit(ClqBaselineFinding.NoPreviousBaseline,
                         $"{config.XrefIdColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: roles.ProvidedBy(cur),
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                         "No previous-year counterpart by key or text; ordinary new/orphan question with no cross-year baseline."));
                     break;
 
@@ -213,7 +213,7 @@ public static class ClqBaselineChecks
                     if (!string.Equals(TrimOrEmpty(roles.PreviousAnswer(cur)), TrimOrEmpty(roles.Answer(prev)), StringComparison.Ordinal))
                         findings.Add(emitter.Emit(ClqBaselineFinding.PreviousAnswerAltered,
                             $"{config.PreviousAnswerColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                            requestedData: null, providedBy: roles.ProvidedBy(cur),
+                            requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                             $"Injected previous answer at {config.PreviousAnswerColumn}{row} ('{TrimOrEmpty(roles.PreviousAnswer(cur))}') " +
                             $"differs from the prior year's actual answer ('{TrimOrEmpty(roles.Answer(prev))}')."));
 
@@ -228,7 +228,7 @@ public static class ClqBaselineChecks
                         {
                             findings.Add(emitter.Emit(ClqBaselineFinding.PreviousAnswerUnusable,
                                 $"{config.AnswerColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                                requestedData: null, providedBy: roles.ProvidedBy(cur),
+                                requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                                 "Year-over-year deviation cannot be evaluated: the confidently-matched previous answer is " +
                                 "empty or not in the allowed set."));
                         }
@@ -236,7 +236,7 @@ public static class ClqBaselineChecks
                         {
                             findings.Add(emitter.Emit(ClqBaselineFinding.AnswerDeviation,
                                 $"{config.AnswerColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                                requestedData: null, providedBy: roles.ProvidedBy(cur),
+                                requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
                                 $"Answer deviates from the previous year by {Math.Abs(curValue - prevValue)} " +
                                 $"(threshold {config.DeviationThreshold}): {prevValue} → {curValue}."));
                         }

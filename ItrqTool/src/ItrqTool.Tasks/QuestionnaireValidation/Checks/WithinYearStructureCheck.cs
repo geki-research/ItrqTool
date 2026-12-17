@@ -41,6 +41,7 @@ public sealed class WithinYearStructureCheck<T> : IExtensionCheck<T>
     private const string AddedId      = "structure.question-added";
     private const string RowShiftedId = "structure.question-row-shifted";
     private readonly Func<T, string?> _providedBy;
+    private readonly Func<T, string?>? _requestedData;
     private readonly string _column;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
 
@@ -49,9 +50,11 @@ public sealed class WithinYearStructureCheck<T> : IExtensionCheck<T>
         string column,
         FindingEvaluation removedDefault   = FindingEvaluation.Error,
         FindingEvaluation addedDefault     = FindingEvaluation.Error,
-        FindingEvaluation rowShiftDefault  = FindingEvaluation.Error)
+        FindingEvaluation rowShiftDefault  = FindingEvaluation.Error,
+        Func<T, string?>? requestedDataSelector = null)
     {
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
+        _requestedData = requestedDataSelector;   // null → not applicable
         if (string.IsNullOrWhiteSpace(column))
             throw new ArgumentException("column must be non-empty.", nameof(column));
         _column = column;
@@ -82,7 +85,8 @@ public sealed class WithinYearStructureCheck<T> : IExtensionCheck<T>
             findings.Add(emitter.Emit(RemovedId,
                 $"{_column}{removed.RowNumber}",
                 questionNumber: removed.QuestionNumber, questionText: removed.QuestionText,
-                requestedData: null, providedBy: null,   // template-side: no responder
+                requestedData: RequestedDataText.Resolve(_requestedData, removed, emitter),
+                providedBy: null,   // template-side: no responder
                 $"Template question (identity key '{removed.XrefId}', template row {removed.RowNumber}) " +
                 "is absent from the response."));
         }
@@ -96,7 +100,7 @@ public sealed class WithinYearStructureCheck<T> : IExtensionCheck<T>
             int row = cur.RowNumber;
             findings.Add(emitter.Emit(AddedId,
                 $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
-                requestedData: null, providedBy: _providedBy(cur),
+                requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
                 $"Response question (identity key '{cur.XrefId}', row {row}) is absent from the empty template."));
         }
 
@@ -178,7 +182,7 @@ public sealed class WithinYearStructureCheck<T> : IExtensionCheck<T>
 
             findings.Add(emitter.Emit(RowShiftedId,
                 $"{_column}{cur.RowNumber}", cur.QuestionNumber, cur.QuestionText,
-                requestedData: null, providedBy: _providedBy(cur),
+                requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
                 $"Question (identity key '{cur.XrefId}') is shifted from its expected position in the " +
                 $"question sequence (expected to follow {expected}, found following {actual})."));
         }

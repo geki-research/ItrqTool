@@ -20,6 +20,8 @@ namespace ItrqTool.Tasks;
 /// </summary>
 /// <remarks>
 /// Parameters: <c>configurationFullFilename</c> (absolute path, or relative to the application directory (AppContext.BaseDirectory)).
+/// Optional <c>requestedDataNotApplicable</c>: the <c>RequestedData</c> text of findings the requested data
+/// does not apply to (default <c>N/A</c>; see <see cref="RequestedDataParameter"/>).
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>.
 /// Output: <c>report</c>.
 /// Succeeded semantics: false only on unreadable/missing files or invalid config.
@@ -98,13 +100,16 @@ public sealed class ControlLevelQuestionValidationV01Task : IWorkflowTask
 
             ct.ThrowIfCancellationRequested();
 
-            var profile = ClqV01Profile.Build(config);
+            // RequestedData of findings it does not apply to (node parameter; default "N/A").
+            var requestedDataNotApplicable = RequestedDataParameter.Read(ctx.Parameters);
+            var profile = ClqV01Profile.Build(config)
+                with { RequestedDataNotApplicable = requestedDataNotApplicable };
 
             var gate = StructureGate.VerifyAll(_mediator, new[] {
                 (currentPath,  new WorksheetSchemaRef("clq", "v01")),
                 (templatePath, new WorksheetSchemaRef("clq", "v01")),
                 (previousPath, new WorksheetSchemaRef("clq", "v01")),
-            });
+            }, requestedDataNotApplicable);
             if (gate.AssetFailed)
             {
                 messages.Add(new(MessageSeverity.Error,

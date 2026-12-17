@@ -18,7 +18,7 @@ align → `ClqBaselineChecks` → serialize.
 | | |
 |---|---|
 | **TaskType** | `ControlLevelQuestionValidation_v01` |
-| **Parameter** | `configurationFullFilename` — path to the CLQ_v01 config JSON (absolute paths used as-is; relative paths resolved against `AppContext.BaseDirectory` via `ConfigPathResolver`, like `StaticFileSource`/assembler) |
+| **Parameter** | `configurationFullFilename` — path to the CLQ_v01 config JSON (absolute paths used as-is; relative paths resolved against `AppContext.BaseDirectory` via `ConfigPathResolver`, like `StaticFileSource`/assembler); optional `requestedDataNotApplicable` — `RequestedData` of every finding (CLQ has no requested-type column; default `N/A`; see the `RequestedData` convention in `clq-validation-v02`) |
 | **Input** `currentResponse` | Current-year response workbook path (wired from the file-source task) |
 | **Input** `emptyTemplate` | Empty auditor template workbook path (wired from file-source) |
 | **Input** `previousResponse` | Previous-year response workbook path (wired from file-source) |

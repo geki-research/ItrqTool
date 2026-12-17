@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill); updated 2026-12-14 (CLAUDE.md trimmed: pipeline entry points moved to `clq-validation-v02`; logging and workflow-grouping detail to `presentation-conventions`); updated 2026-12-15 (added `identity-check`); updated 2026-12-15 (`rlq-validation`: RLQ validation reads structure files + node parameters, like GD); updated 2026-12-17 (added `file-tasks`: SelectFileFromFolderSource, output-name placeholders, sink placeholder rename).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill); updated 2026-12-14 (CLAUDE.md trimmed: pipeline entry points moved to `clq-validation-v02`; logging and workflow-grouping detail to `presentation-conventions`); updated 2026-12-15 (added `identity-check`); updated 2026-12-15 (`rlq-validation`: RLQ validation reads structure files + node parameters, like GD); updated 2026-12-17 (added `file-tasks`: SelectFileFromFolderSource, output-name placeholders, sink placeholder rename); updated 2026-12-17 (validation `RequestedData` convention and the `requestedDataNotApplicable` node parameter of every validation task, documented in `clq-validation-v02`).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -246,7 +246,7 @@ HowExplanation **M** + ProvidedBy **P** / XrefId **R**. **DvRoles:** answer → 
 Configured like GD: structure files `configs/rlq-v0x.json` (`currentStructureFullFilename` +
 `previousStructureFullFilename`; the previous response is read with its own geometry) plus node parameters
 `deviationThreshold` (**relative, a fraction**, e.g. 0.25 = 25 %), `materialChangeExplanationTriggers` (v02),
-`severityOverrides`; the legacy `rlq-v0x-validation-config.json` files are read by RLQ inject only. **Finding catalogue: 14 (v01) / 17
+`severityOverrides`, `requestedDataNotApplicable`; the legacy `rlq-v0x-validation-config.json` files are read by RLQ inject only. **Finding catalogue: 14 (v01) / 17
 (v02)** — pinned by `RlqV02ProfileCatalogueTests`. v02 adds three ids: **Rule 1**
 `ConditionalRequirement` on column **M** (required when **L** material-change ∈
 `MaterialChangeExplanationTriggers`) → `…conditionally-required-missing` (Error); **Rule 2**
@@ -275,7 +275,7 @@ succeeds). The v02 task parses and patches the v01 previous with the v01 code, l
 finding). Each GD version is described by ONE structure file (`configs/gd-v01.json`, `configs/gd-v02.json`:
 sheet, header row, role → column letter + expected header, sections; structure only), which also feeds the
 structure gate in memory; task settings (`deviationThreshold`, `materialChangeExplanationTriggers`,
-`severityOverrides`) are node parameters. Parameters (both tasks): `currentStructureFullFilename` +
+`severityOverrides`, `requestedDataNotApplicable`) are node parameters. Parameters (both tasks): `currentStructureFullFilename` +
 `previousStructureFullFilename` (v01 task: two v01 files with the same column roles; the previous year's
 geometry — rows, sections, headers, column letters — may differ); optional `allowedEmptyAnswersFullFilename` lists answers whose H/L may be
 blank (their missing-input findings, and while H is blank their missing-explanation findings, are suppressed; listed IDs must exist in the template). The legacy `gd-v0x-validation-config.json` +
@@ -297,7 +297,7 @@ file and task settings, trial workflows, and the integration fixtures
 provided-by K on the row below). One structure file per reference year (`configs/rle-v01.json`: sheet, header
 row, role → column letter + row-2 header, domains) feeds the reader and the in-memory structure gate;
 `currentStructureFullFilename` governs current response + template, `previousStructureFullFilename` the
-previous response; optional `severityOverrides` (shared parser with GD, ids checked up front). `RleReader`
+previous response; optional `severityOverrides` (shared parser with GD, ids checked up front) and `requestedDataNotApplicable`. `RleReader`
 reads only the declared cells (one `ReadCells`), a domain-name gate halts on a wrong or empty D{n},
 `RleAligner` joins by domain name (previous year only where it has the domain), then `RunFromAlignedGated`.
 Catalogue (7 ids): G required, G conforms to and keeps the template DV, H required (all Error), changed risk

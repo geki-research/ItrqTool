@@ -79,6 +79,11 @@ Task settings (`QuestionnaireValidation/Config/ValidationTaskSettings`, shared w
 (v02 only and required there; `;`-separated, e.g. `"Yes"`), `severityOverrides` (optional;
 `"id=Severity;id=Severity"`, Severity = `FindingEvaluation` name). All problems are reported in one
 `Invalid task parameter(s): …` error; unknown override ids still fail inside the pipeline.
+Optional `requestedDataNotApplicable` (default `N/A`): `RequestedData` of findings not about one answer
+(section-header gate, malformed key, worksheet structure, v02 trigger-not-in-DV-list). Answer findings carry the
+answer's requested type (F, `GdAnswer.RequestedType` / `GdV02Answer.RequestedType`, read at the anchor row);
+explanation-incomplete findings carry F and the row's requested explanation (I) on two lines. See the
+`RequestedData` convention in `clq-validation-v02`.
 
 ## Allowed-empty answers (optional)
 

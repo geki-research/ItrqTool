@@ -39,7 +39,7 @@ public sealed class GdV01Config
     public string QuestionNumberColumn { get; init; } = "";       // C
     public string TextColumn { get; init; } = "";                 // D (section name / question text dual-purpose)
     public string GuidanceColumn { get; init; } = "";             // E
-    public string RequestedTypeColumn { get; init; } = "";        // F (supplemental — no check keys off F)
+    public string RequestedTypeColumn { get; init; } = "";        // F (no check keys off F; carried into findings as RequestedData)
     public string PreviousAnswerColumn { get; init; } = "";       // G
     public string AnswerColumn { get; init; } = "";               // H
     public string RequestedExplanationColumn { get; init; } = ""; // I

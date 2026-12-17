@@ -148,6 +148,46 @@ public sealed class RiskLevelExposureValidationV01TaskTests
     });
 
     [Fact]
+    public Task ExecuteAsync_Findings_RequestedData_IsNotApplicable() => InTempDir(async dir =>
+    {
+        // RLE has no requested-type column: every finding carries the default "N/A".
+        var i = WriteInputs(dir);
+        var reader = Reader(i, current: Cells(securityAnswer: null, securityExplanation: null));
+
+        await MakeTask(reader).ExecuteAsync(Ctx(dir, i, out var reportPath), CancellationToken.None);
+
+        (await Report(reportPath)).Findings.Should().HaveCount(2)
+            .And.OnlyContain(f => f.RequestedData == "N/A");
+    });
+
+    [Fact]
+    public Task ExecuteAsync_RequestedDataNotApplicableParameter_ReplacesNA() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+        var reader = Reader(i, current: Cells(securityAnswer: null, securityExplanation: null));
+        var extra = new Dictionary<string, string> { ["requestedDataNotApplicable"] = "-" };
+
+        await MakeTask(reader).ExecuteAsync(Ctx(dir, i, out var reportPath, extra), CancellationToken.None);
+
+        (await Report(reportPath)).Findings.Should().HaveCount(2)
+            .And.OnlyContain(f => f.RequestedData == "-");
+    });
+
+    [Fact]
+    public Task ExecuteAsync_DomainHeaderMismatch_RequestedData_IsTheParameterText() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+        var reader = Reader(i, current: Cells(securityName: "IT sec risk"));
+        var extra = new Dictionary<string, string> { ["requestedDataNotApplicable"] = "-" };
+
+        await MakeTask(reader).ExecuteAsync(Ctx(dir, i, out var reportPath, extra), CancellationToken.None);
+
+        var report = await Report(reportPath);
+        report.Halted.Should().BeTrue();
+        report.Findings.Should().NotBeEmpty().And.OnlyContain(f => f.RequestedData == "-");
+    });
+
+    [Fact]
     public Task ExecuteAsync_AnswerNotInTheTemplateList_IsReported() => InTempDir(async dir =>
     {
         var i = WriteInputs(dir);

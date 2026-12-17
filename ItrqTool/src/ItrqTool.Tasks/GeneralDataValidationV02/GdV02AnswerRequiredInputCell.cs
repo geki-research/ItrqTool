@@ -73,7 +73,7 @@ public sealed class GdV02AnswerRequiredInputCell : IExtensionCheck<GdV02Question
                     var cell = GdV02PerAnswerEmit.CellAddress(_column, answer);
                     findings.Add(emitter.Emit(_missingId,
                         cell, cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: _providedBy(answer),
+                        requestedData: answer.RequestedType, providedBy: _providedBy(answer),
                         "Missing data."));
                 }
             }

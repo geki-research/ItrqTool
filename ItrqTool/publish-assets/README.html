@@ -550,7 +550,8 @@ file of that day.</p>
       { "key": "report", "description": "Findings report (JSON).", "example": "clq-v01-validation-report.json" }
     ],
     "parameters": [
-      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration: sheet, columns, chapter and section rows, allowed answers, deviation threshold, severity overrides.", "example": "configs/clq-v01-validation-config.json" }
+      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration: sheet, columns, chapter and section rows, allowed answers, deviation threshold, severity overrides.", "example": "configs/clq-v01-validation-config.json" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
     ],
     "configs": ["clq-v01-validation-config.json"]
   },
@@ -569,7 +570,8 @@ file of that day.</p>
       { "key": "report", "description": "Findings report (JSON).", "example": "clq-v02-validation-report.json" }
     ],
     "parameters": [
-      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration for CLQ v02.", "example": "configs/clq-v02-validation-config.json" }
+      { "key": "configurationFullFilename", "required": true, "description": "Validation configuration for CLQ v02.", "example": "configs/clq-v02-validation-config.json" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
     ],
     "configs": ["clq-v02-validation-config.json"]
   },
@@ -591,7 +593,8 @@ file of that day.</p>
       { "key": "currentStructureFullFilename", "required": true, "description": "RLQ v01 structure file (current response and template): sheet, header row, columns and sections.", "example": "configs/rlq-v01.json" },
       { "key": "previousStructureFullFilename", "required": true, "description": "RLQ v01 structure file of the previous year (previous response). It has the same columns as the current file, but their positions, the rows, sections and headers may differ; name the current file again if nothing changed.", "example": "configs/rlq-v01.json" },
       { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
-      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" }
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
     "configs": ["rlq-v01.json"]
   },
@@ -614,7 +617,8 @@ file of that day.</p>
       { "key": "previousStructureFullFilename", "required": true, "description": "RLQ v02 structure file of the previous year (previous response). It has the same columns as the current file, but their positions, the rows, sections and headers may differ; name the current file again if nothing changed.", "example": "configs/rlq-v02.json" },
       { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
       { "key": "materialChangeExplanationTriggers", "required": true, "description": "Values of column L that make column M required, separated by semicolons, e.g. Yes or Yes;Partly. Each must be in L's dropdown list.", "example": "Yes" },
-      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" }
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
     "configs": ["rlq-v02.json"]
   },
@@ -637,7 +641,8 @@ file of that day.</p>
       { "key": "previousStructureFullFilename", "required": true, "description": "GD v01 structure file of the previous year (previous response). It has the same columns as the current file, but their positions, the rows, sections and headers may differ; name the current file again if nothing changed.", "example": "configs/gd-v01.json" },
       { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Information. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
-      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; while such an answer is blank, neither it nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" }
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; while such an answer is blank, neither it nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
     "configs": ["gd-v01.json"],
     "files": [
@@ -676,7 +681,8 @@ file of that day.</p>
       { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
       { "key": "materialChangeExplanationTriggers", "required": true, "description": "Values of column L that make column M required, separated by semicolons, e.g. Yes or Yes;Partly.", "example": "Yes" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Information" },
-      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; while such an answer is blank, neither it nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" }
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; while such an answer is blank, neither it nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
     "configs": ["gd-v02.json", "gd-v01.json"],
     "files": [
@@ -712,7 +718,8 @@ file of that day.</p>
     "parameters": [
       { "key": "currentStructureFullFilename", "required": true, "description": "RLE v01 structure file (current response and template): sheet, header row, columns and domains.", "example": "configs/rle-v01.json" },
       { "key": "previousStructureFullFilename", "required": true, "description": "RLE v01 structure file of the previous year (previous response). Headers and domains may differ from the current year's; name the current file again if nothing changed.", "example": "configs/rle-v01.json" },
-      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-changed=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-changed=Warning" }
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-changed=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-changed=Warning" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
     ],
     "configs": ["rle-v01.json"]
   },

@@ -66,6 +66,7 @@ public sealed class RiskLevelQuestionValidationTaskTests
             {
                 ["C"] = new("1", null, null, null),
                 ["D"] = new("Number of incidents?", null, null, null),
+                ["F"] = new("Count", null, null, null),   // requested type → findings' RequestedData
                 ["H"] = new(answer, null, null, null),
                 ["L"] = new("No", null, null, null),
                 [providedBy ?? p] = new("Unit-A", null, null, null),
@@ -426,6 +427,25 @@ public sealed class RiskLevelQuestionValidationTaskTests
             f.Check == ValidationCheck.Deviation && f.Evaluation == FindingEvaluation.Information && f.CellAddresses == "H4");
     });
 
+    // RequestedData: a question finding carries the question's requested type (F); the
+    // requestedDataNotApplicable parameter does not touch it.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_QuestionFinding_RequestedData_IsTheRequestedType(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var settings = DefaultSettings(version);
+        settings["requestedDataNotApplicable"] = "-";
+        var reader = Reader(version, i.Previous, Rows(version, answer: "100"), previousAnswer: 100);
+
+        var result = await MakeTask(version, reader)
+            .ExecuteAsync(Ctx(dir, version, i, out var reportPath, settings: settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(string.Join("; ", result.Messages.Select(m => m.Text)));
+        (await Report(reportPath)).Findings.Should().ContainSingle().Which.RequestedData.Should().Be("Count");
+    });
+
     // The previous year's template placed providedBy and xrefId elsewhere and moved the section one row
     // down. Read with its own structure file, its question matches the current one by XrefId, so the
     // cross-year deviation check runs on it.
@@ -501,6 +521,7 @@ public sealed class RiskLevelQuestionValidationTaskTests
         report.Findings.Select(f => f.CellAddresses).Should().Equal("T5", "T7");
         report.Findings.Should().OnlyContain(f =>
             f.Check == ValidationCheck.Structure && f.CheckResult.Contains("the previous response"));
+        report.Findings.Should().OnlyContain(f => f.RequestedData == "N/A", "a malformed key is not about one question");
     });
 
     [Theory]

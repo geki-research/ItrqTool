@@ -52,6 +52,7 @@ public sealed class GeneralDataValidationV01TaskTests
         {
             ["C"] = new("1", null, null, null),
             ["D"] = new("Headcount?", null, null, null),
+            ["F"] = new("FTEs", null, null, null),   // requested type → findings' RequestedData
             ["H"] = new(answer, null, null, null),
             ["L"] = new("No", null, null, null),
             [providedBy] = new("Unit-A", null, null, null),
@@ -326,7 +327,42 @@ public sealed class GeneralDataValidationV01TaskTests
         report.Halted.Should().BeTrue();
         report.Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
             f.Check == ValidationCheck.Structure && f.CellAddresses == "R5" &&
-            f.CheckResult.Contains("the previous response"));
+            f.CheckResult.Contains("the previous response") && f.RequestedData == "N/A");
+    });
+
+    // RequestedData: an answer finding carries the answer's requested type (F); a finding not about one
+    // question (here the section-header gate) carries the requestedDataNotApplicable text.
+    [Fact]
+    public Task ExecuteAsync_AnswerFinding_RequestedData_IsTheAnswersRequestedType() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+        var settings = new Dictionary<string, string> { ["deviationThreshold"] = "0.25", ["requestedDataNotApplicable"] = "-" };
+
+        var result = await MakeTask(Reader(i.Current, currentAnswer: ""))
+            .ExecuteAsync(Ctx(dir, i, out var reportPath, settings: settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(string.Join("; ", result.Messages.Select(m => m.Text)));
+        var report = ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
+        report.Findings.Should().ContainSingle(f => f.CellAddresses == "H4").Which.RequestedData.Should().Be("FTEs");
+    });
+
+    [Fact]
+    public Task ExecuteAsync_SectionHeaderMismatch_RequestedData_IsTheParameterText() => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir);
+        var reader = Reader(previousPath: i.Previous, previousRows:
+        [
+            new ExcelRowStructure(3, new Dictionary<string, ExcelCellStructure> { ["D"] = new("G-XX", null, null, null) }),
+            .. Rows().Skip(1),
+        ]);
+        var settings = new Dictionary<string, string> { ["deviationThreshold"] = "0.25", ["requestedDataNotApplicable"] = "-" };
+
+        var result = await MakeTask(reader).ExecuteAsync(Ctx(dir, i, out var reportPath, settings: settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(string.Join("; ", result.Messages.Select(m => m.Text)));
+        var report = ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
+        report.Halted.Should().BeTrue();
+        report.Findings.Should().ContainSingle().Which.RequestedData.Should().Be("-");
     });
 
     [Fact]

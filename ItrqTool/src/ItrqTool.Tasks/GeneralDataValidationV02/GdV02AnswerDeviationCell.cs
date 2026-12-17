@@ -113,7 +113,7 @@ public sealed class GdV02AnswerDeviationCell : IExtensionCheck<GdV02Question>
                     var cell = GdV02PerAnswerEmit.CellAddress(_column, answer);
                     findings.Add(emitter.Emit(_deviationId,
                         cell, cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: _providedBy(answer),
+                        requestedData: answer.RequestedType, providedBy: _providedBy(answer),
                         $"Answer at {cell} changed from {prevS!.Trim()} to {curS!.Trim()} " +
                         $"({relChange.ToString("P0", CultureInfo.InvariantCulture)})."));
                 }

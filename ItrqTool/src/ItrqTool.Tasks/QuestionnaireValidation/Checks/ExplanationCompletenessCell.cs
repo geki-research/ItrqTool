@@ -19,6 +19,10 @@ using ItrqTool.Tasks.QuestionnaireValidation.Findings;
 // template or cross-year baseline, so it mirrors that gate exactly — it runs on every
 // aligned row except NotEvaluatedMalformedKey rows (covered by the structure sweep).
 //
+// RequestedData: the requested type (F) and this row's requested explanation (I), joined by a
+// line break (RequestedDataText.Combine) — the check is about the requested explanation, so it
+// carries I in addition to F.
+//
 // Id: input-cell.explanation.incomplete (ValidationCheck.MissingResponse), default Error —
 // parity with CLQ's explanation-missing (Strengths/Weaknesses) findings. The single role-fixed
 // id must be unique across the assembled catalogue (the catalogue throws on duplicate ids).
@@ -71,7 +75,7 @@ public sealed class ExplanationCompletenessCell<T> : IExtensionCheck<T> where T 
                 {
                     findings.Add(emitter.Emit(_incompleteId,
                         $"{_column}{v.RowNumber}", cur.QuestionNumber, cur.QuestionText,
-                        requestedData: v.Requested, providedBy: v.ProvidedBy,
+                        requestedData: RequestedDataText.Combine(v.RequestedType, v.Requested), providedBy: v.ProvidedBy,
                         $"An explanation was requested but the current explanation at " +
                         $"{_column}{v.RowNumber} is missing."));
                 }

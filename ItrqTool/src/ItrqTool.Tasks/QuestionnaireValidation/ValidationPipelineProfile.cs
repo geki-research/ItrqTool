@@ -4,6 +4,7 @@ using ItrqTool.Domain;                                   // IExcelStructureReade
 using ItrqTool.Domain.Validation;                        // ValidationFinding, FindingEvaluation
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;  // AlignmentResult<T>, IAlignmentIdentity
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;     // IExtensionCheck<T>
+using ItrqTool.Tasks.QuestionnaireValidation.Config;     // RequestedDataParameter
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;   // FindingDescriptor, FindingEmitter
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;    // QuestionnaireLayout, QuestionRowContext
 
@@ -26,5 +27,8 @@ public sealed record ValidationPipelineProfile<T>(
     // profiles (CLQ v01/v02) are byte-identical; RLQ-v01 opts in and supplies a
     // pre-constructed MalformedKeyCheck as the gate check.
     bool HaltOnMalformedKeys = false,
-    IExtensionCheck<T>? IdentityGateCheck = null
+    IExtensionCheck<T>? IdentityGateCheck = null,
+    // The RequestedData text of findings the requested data does not apply to (the task's
+    // requestedDataNotApplicable node parameter); handed to the pipeline's FindingEmitter.
+    string RequestedDataNotApplicable = RequestedDataParameter.Default
 ) where T : class, IAlignmentIdentity;

@@ -54,7 +54,7 @@ public sealed class StructureGateTests
         result.AssetFailed.Should().BeFalse();
         result.AssetErrorReason.Should().BeNull();
         result.StructureFindings.Should().HaveCount(1);
-        result.StructureFindings.Should().Contain(finding);
+        result.StructureFindings.Should().Contain(finding with { RequestedData = "N/A" });
     }
 
     [Fact]
@@ -74,8 +74,8 @@ public sealed class StructureGateTests
         result.AssetFailed.Should().BeFalse();
         result.AssetErrorReason.Should().BeNull();
         result.StructureFindings.Should().HaveCount(2);
-        result.StructureFindings[0].Should().Be(findingA);
-        result.StructureFindings[1].Should().Be(findingB);
+        result.StructureFindings[0].Should().Be(findingA with { RequestedData = "N/A" });
+        result.StructureFindings[1].Should().Be(findingB with { RequestedData = "N/A" });
     }
 
     [Fact]
@@ -108,5 +108,16 @@ public sealed class StructureGateTests
         Action act = () => StructureGate.VerifyAll(mediator, [("bad.xlsx", SchemaA)]);
 
         act.Should().Throw<IOException>().WithMessage("disk error");
+    }
+
+    [Fact]
+    public void Mismatch_FindingsCarryTheConfiguredNotApplicableText()
+    {
+        var mediator = Substitute.For<IWorksheetStructureMediator>();
+        mediator.Verify("path1.xlsx", SchemaA).Returns(WorksheetStructureResult.Mismatch([MakeFinding("H2")]));
+
+        var result = StructureGate.VerifyAll(mediator, [("path1.xlsx", SchemaA)], requestedDataNotApplicable: "-");
+
+        result.StructureFindings.Should().ContainSingle().Which.RequestedData.Should().Be("-");
     }
 }

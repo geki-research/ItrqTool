@@ -9,7 +9,7 @@ namespace ItrqTool.Tasks.Tests.QuestionnaireValidation.Clq;
 
 // D1a coverage: the two pre-loop structure sweeps (malformed-key, within-year removed),
 // the malformed-key per-row guard, and the standalone NumberFormatUnrecognized check —
-// plus the shape/conformance assertions (configured columns, null RequestedData,
+// plus the shape/conformance assertions (configured columns, "N/A" RequestedData,
 // metadata pass-through, severity-override flow). Within-year structure (D1b),
 // input-validity (D1c), and the cross-year switch (D2) are NOT exercised here.
 public sealed class ClqBaselineChecksTests
@@ -111,7 +111,7 @@ public sealed class ClqBaselineChecksTests
         f.QuestionNumber.Should().Be("9.9");
         f.QuestionText.Should().Be("Gone");
         f.ProvidedBy.Should().BeNull();  // template-side finding: no responder
-        f.RequestedData.Should().BeNull();
+        f.RequestedData.Should().Be("N/A");   // CLQ has no requested-type column
     }
 
     // ── Phase 3a: within-year row structure (D1b) ────────────────────────────────
@@ -250,7 +250,7 @@ public sealed class ClqBaselineChecksTests
     // ── shape / conformance ──────────────────────────────────────────────────────
 
     [Fact]
-    public void OutputMapping_UsesConfiguredColumns_AndNullRequestedData()
+    public void OutputMapping_UsesConfiguredColumns_AndNotApplicableRequestedData()
     {
         var config = ClqBaselineTestHarness.Config(textColumn: "AA");
         var cur = Q(rowNumber: 10, questionNumber: "7.7", questionText: "Mapped?", providedBy: "Unit B",
@@ -261,7 +261,7 @@ public sealed class ClqBaselineChecksTests
         // textColumn=AA, xrefIdColumn=N (default). Default-Neither row now also emits NoPreviousBaseline at N10.
         findings.Should().HaveCount(2);
         var f = findings.Should().ContainSingle(x => x.CellAddresses == "AA10").Subject;
-        f.RequestedData.Should().BeNull();
+        f.RequestedData.Should().Be("N/A");   // CLQ has no requested-type column
         f.QuestionNumber.Should().Be("7.7");
         f.QuestionText.Should().Be("Mapped?");
         f.ProvidedBy.Should().Be("Unit B");

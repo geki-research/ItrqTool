@@ -26,6 +26,8 @@ namespace ItrqTool.Tasks;
 /// period and the domains may change between years). Both absolute, or relative to the application
 /// directory (AppContext.BaseDirectory). Optional <c>severityOverrides</c> (<c>id=Severity;…</c>; ids
 /// are checked against the catalogue before any workbook is read).
+/// Optional <c>requestedDataNotApplicable</c>: the <c>RequestedData</c> text of findings the requested data
+/// does not apply to (default <c>N/A</c>; see <see cref="RequestedDataParameter"/>).
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>. Output: <c>report</c>.
 /// Succeeded semantics: false only on missing/invalid parameters, missing inputs/files, an invalid
 /// structure file, a schema asset error or an unexpected exception (e.g. a missing sheet). Findings —
@@ -113,7 +115,10 @@ public sealed class RiskLevelExposureValidationV01Task : IWorkflowTask
                 return Fail(messages, sw, $"Structure file error ({previousStructurePath}): {ex.Message}");
             }
 
-            var profile = RleV01Profile.Build(structure);
+            // RequestedData of findings it does not apply to (node parameter; default "N/A").
+            var requestedDataNotApplicable = RequestedDataParameter.Read(ctx.Parameters);
+            var profile = RleV01Profile.Build(structure)
+                with { RequestedDataNotApplicable = requestedDataNotApplicable };
 
             // Override ids are checked before any workbook is read, so a typo fails even on a run the
             // domain-header gate would halt.
@@ -129,7 +134,7 @@ public sealed class RiskLevelExposureValidationV01Task : IWorkflowTask
 
             // Row-2 headers, each workbook against its own structure file. Both files share the
             // SchemaRef rle/v01, so each gets its own mediator (current + template, then previous).
-            var gate = VerifyStructure(currentPath, templatePath, structure, previousPath, previousStructure);
+            var gate = VerifyStructure(currentPath, templatePath, structure, previousPath, previousStructure, requestedDataNotApplicable);
             if (gate.AssetFailed)
                 return Fail(messages, sw, $"Worksheet-structure schema asset error: {gate.AssetErrorReason}");
 
@@ -140,7 +145,7 @@ public sealed class RiskLevelExposureValidationV01Task : IWorkflowTask
             ct.ThrowIfCancellationRequested();
 
             var headerFindings = RleDomainHeaderGate.Verify(
-                cur.HeaderMismatches, tmp.HeaderMismatches, prv.HeaderMismatches, severityOverrides);
+                cur.HeaderMismatches, tmp.HeaderMismatches, prv.HeaderMismatches, severityOverrides, requestedDataNotApplicable);
             var runResult = headerFindings.Count > 0
                 ? new ValidationRunResult(headerFindings, Halted: true)
                 : ValidationPipeline.RunFromAlignedGated(
@@ -185,18 +190,18 @@ public sealed class RiskLevelExposureValidationV01Task : IWorkflowTask
 
     private StructureGateResult VerifyStructure(
         string currentPath, string templatePath, RleStructure structure,
-        string previousPath, RleStructure previousStructure)
+        string previousPath, RleStructure previousStructure, string requestedDataNotApplicable)
     {
         var current = StructureGate.VerifyAll(MediatorFor(structure), new[] {
             (currentPath,  structure.SchemaRef),
             (templatePath, structure.SchemaRef),
-        });
+        }, requestedDataNotApplicable);
         if (current.AssetFailed)
             return current;
 
         var previous = StructureGate.VerifyAll(MediatorFor(previousStructure), new[] {
             (previousPath, previousStructure.SchemaRef),
-        });
+        }, requestedDataNotApplicable);
         if (previous.AssetFailed)
             return previous;
 

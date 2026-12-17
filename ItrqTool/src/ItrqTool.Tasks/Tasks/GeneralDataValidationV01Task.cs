@@ -38,6 +38,8 @@ namespace ItrqTool.Tasks;
 /// (mirroring the CURRENT structure file's questionnaire/version) listing answers whose H and L cells
 /// may be blank (while H is blank, its requested explanations in K are not required either); every
 /// listed answer must exist in the empty template, or the task fails.
+/// Optional <c>requestedDataNotApplicable</c>: the <c>RequestedData</c> text of findings the requested data
+/// does not apply to (default <c>N/A</c>; see <see cref="RequestedDataParameter"/>).
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>.
 /// Output: <c>report</c>.
 /// Succeeded semantics: false only on missing/invalid parameters, unreadable/missing files or an
@@ -176,7 +178,10 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
 
             ct.ThrowIfCancellationRequested();
 
-            var profile        = GdV01Profile.Build(config, allowedEmpty?.Keys, previousConfig.XrefIdColumn);
+            // RequestedData of findings it does not apply to (node parameter; default "N/A").
+            var requestedDataNotApplicable = RequestedDataParameter.Read(ctx.Parameters);
+            var profile        = GdV01Profile.Build(config, allowedEmpty?.Keys, previousConfig.XrefIdColumn)
+                with { RequestedDataNotApplicable = requestedDataNotApplicable };
             // The profile is built from the previous config only for its Layout, so the previous file's
             // sections are laid out exactly as the current file's are.
             var previousLayout = GdV01Profile.Build(previousConfig).Layout;
@@ -184,7 +189,7 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             // The structure gate checks the headers stated in the two structure files themselves. Both
             // files share the SchemaRef gd/v01, so each gets its own mediator; the gate runs current and
             // template first, then previous — the same order (and so the same findings) as one gate.
-            var gate = VerifyStructure(currentPath, templatePath, structure, previousPath, previousStructure);
+            var gate = VerifyStructure(currentPath, templatePath, structure, previousPath, previousStructure, requestedDataNotApplicable);
             if (gate.AssetFailed)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -208,7 +213,7 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             // GD-local section-header gate (pre-align, fail-loud). A section-header mismatch in any
             // workbook halts further processing — a wrong header invalidates section-anchored semantics.
             // The task still Succeeds: this is a data/structure finding, not an unrecoverable error.
-            var headerFindings = GdSectionHeaderGate.Verify(cur, tmp, prv, severityOverrides);
+            var headerFindings = GdSectionHeaderGate.Verify(cur, tmp, prv, severityOverrides, requestedDataNotApplicable);
             ValidationRunResult runResult;
             if (headerFindings.Count > 0)
             {
@@ -290,18 +295,18 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
 
     private StructureGateResult VerifyStructure(
         string currentPath, string templatePath, GdStructure structure,
-        string previousPath, GdStructure previousStructure)
+        string previousPath, GdStructure previousStructure, string requestedDataNotApplicable)
     {
         var current = StructureGate.VerifyAll(MediatorFor(structure), new[] {
             (currentPath,  structure.SchemaRef),
             (templatePath, structure.SchemaRef),
-        });
+        }, requestedDataNotApplicable);
         if (current.AssetFailed)
             return current;   // first asset error wins, as in one VerifyAll
 
         var previous = StructureGate.VerifyAll(MediatorFor(previousStructure), new[] {
             (previousPath, previousStructure.SchemaRef),
-        });
+        }, requestedDataNotApplicable);
         if (previous.AssetFailed)
             return previous;
 

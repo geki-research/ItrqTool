@@ -89,7 +89,7 @@ public sealed class GdAnswerFrozenConstraintCell : IExtensionCheck<GdV01Question
                     var cell = GdPerAnswerEmit.CellAddress(_column, ans);
                     findings.Add(emitter.Emit(_ruleChangedId,
                         cell, cur.QuestionNumber, cur.QuestionText,
-                        requestedData: null, providedBy: ans.ProvidedBy,
+                        requestedData: ans.RequestedType, providedBy: ans.ProvidedBy,
                         DvRuleMessages.RuleChanged(cell, Rule(ans), Rule(tmpl))));
                 }
             }

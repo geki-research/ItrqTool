@@ -53,7 +53,7 @@ public sealed class RleAnswerChangedCell : IExtensionCheck<RleQuestion>
             var cell = $"{_column}{aq.Current.RowNumber}";
             findings.Add(emitter.Emit(ChangedId,
                 cell, aq.Current.QuestionNumber, aq.Current.QuestionText,
-                requestedData: null, providedBy: aq.Current.ProvidedBy,
+                requestedData: emitter.RequestedDataNotApplicable, providedBy: aq.Current.ProvidedBy,
                 $"Answer at {cell} changed from {previous} (previous year) to {current}."));
         }
         return findings;

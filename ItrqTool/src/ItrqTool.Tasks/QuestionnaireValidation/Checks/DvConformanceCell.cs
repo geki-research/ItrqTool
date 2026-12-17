@@ -36,6 +36,7 @@ public sealed class DvConformanceCell<T> : IExtensionCheck<T> where T : class, I
     private readonly Func<T, string?> _dvFormula2;
     private readonly Func<T, IReadOnlyList<string>?> _listValues;
     private readonly Func<T, string?> _providedBy;
+    private readonly Func<T, string?>? _requestedData;
     private readonly Func<T, object?>? _native;
     private readonly bool _describeRules;
     private readonly string _column;
@@ -56,7 +57,8 @@ public sealed class DvConformanceCell<T> : IExtensionCheck<T> where T : class, I
         FindingEvaluation notConformantDefault = FindingEvaluation.Error,
         FindingEvaluation unresolvableDefault = FindingEvaluation.Error,
         Func<T, object?>? nativeSelector = null,
-        bool describeRules = false)
+        bool describeRules = false,
+        Func<T, string?>? requestedDataSelector = null)
     {
         _value = valueSelector ?? throw new ArgumentNullException(nameof(valueSelector));
         _dvType = dvTypeSelector ?? throw new ArgumentNullException(nameof(dvTypeSelector));
@@ -65,6 +67,7 @@ public sealed class DvConformanceCell<T> : IExtensionCheck<T> where T : class, I
         _dvFormula2 = dvFormula2Selector ?? throw new ArgumentNullException(nameof(dvFormula2Selector));
         _listValues = listValuesSelector ?? throw new ArgumentNullException(nameof(listValuesSelector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
+        _requestedData = requestedDataSelector;   // null → not applicable
         _native = nativeSelector;   // optional — null keeps the invariant text-parse path byte-for-byte
         // Optional: the not-conformant message names the template's rule (and the response's when it
         // differs) via DvRuleMessages. false keeps the default text (CLQ/RLQ).
@@ -120,7 +123,7 @@ public sealed class DvConformanceCell<T> : IExtensionCheck<T> where T : class, I
                 int row = cur.RowNumber;
                 findings.Add(emitter.Emit(_notConformantId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: _providedBy(cur),
+                    requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
                     _describeRules
                         ? DvRuleMessages.NotConformant(value!, $"{_column}{row}", Rule(cur), Rule(tmpl), DvRuleBasis.Template)
                         : $"Value '{value}' at {_column}{row} does not conform to the data-validation rule defined on the empty template."));
@@ -130,7 +133,7 @@ public sealed class DvConformanceCell<T> : IExtensionCheck<T> where T : class, I
                 int row = cur.RowNumber;
                 findings.Add(emitter.Emit(_unresolvableId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: _providedBy(cur),
+                    requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
                     $"The data-validation controlled vocabulary for {_column}{row} could not be resolved from the empty template; conformance was not checked."));
             }
         }

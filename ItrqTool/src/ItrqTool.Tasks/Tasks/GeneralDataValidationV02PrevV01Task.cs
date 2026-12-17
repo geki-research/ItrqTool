@@ -37,6 +37,8 @@ namespace ItrqTool.Tasks;
 /// (it affects current-response checks only), listing answers whose H and L cells may be blank (while H
 /// is blank, its requested explanations in K are not required either); every
 /// listed answer must exist in the empty template, or the task fails.
+/// Optional <c>requestedDataNotApplicable</c>: the <c>RequestedData</c> text of findings the requested data
+/// does not apply to (default <c>N/A</c>; see <see cref="RequestedDataParameter"/>).
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>. Output: <c>report</c>.
 /// Succeeded semantics: false only on missing/invalid parameters, missing inputs/files, an invalid
 /// structure file, a schema asset error, or an unexpected exception. A finding is data, not a failure.
@@ -174,7 +176,10 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
 
             ct.ThrowIfCancellationRequested();
 
-            var profile        = GdV02Profile.Build(config, previousConfig.XrefIdColumn, allowedEmpty?.Keys);
+            // RequestedData of findings it does not apply to (node parameter; default "N/A").
+            var requestedDataNotApplicable = RequestedDataParameter.Read(ctx.Parameters);
+            var profile        = GdV02Profile.Build(config, previousConfig.XrefIdColumn, allowedEmpty?.Keys)
+                with { RequestedDataNotApplicable = requestedDataNotApplicable };
             // The v01 profile is built only for its Layout, so the previous file's sections are laid out
             // exactly as GD v01 validation lays them out.
             var previousLayout = GdV01Profile.Build(previousConfig).Layout;
@@ -191,7 +196,7 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
                 (currentPath,  structure.SchemaRef),
                 (templatePath, structure.SchemaRef),
                 (previousPath, previousStructure.SchemaRef),
-            });
+            }, requestedDataNotApplicable);
             if (gate.AssetFailed)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -216,7 +221,7 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
             // but the task still Succeeds — it is a data/structure finding.
             var headerFindings = GdSectionHeaderGate.Verify(
                 cur.SectionHeaderMismatches, tmp.SectionHeaderMismatches, prv.SectionHeaderMismatches,
-                severityOverrides);
+                severityOverrides, requestedDataNotApplicable);
             ValidationRunResult runResult;
             if (headerFindings.Count > 0)
             {

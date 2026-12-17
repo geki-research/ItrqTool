@@ -64,7 +64,7 @@ public sealed class GdAnswerTextDivergedCell : IExtensionCheck<GdV01Question>
 
             findings.Add(emitter.Emit(_divergedId,
                 $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
-                requestedData: null, providedBy: _providedBy(cur),
+                requestedData: cur.Answers.FirstOrDefault()?.RequestedType, providedBy: _providedBy(cur),
                 Message(cur, aq.TemplateMatch, aq.XrefIdCounterpart)));
         }
         return findings;

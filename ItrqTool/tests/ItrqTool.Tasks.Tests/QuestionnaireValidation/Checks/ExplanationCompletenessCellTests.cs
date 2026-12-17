@@ -20,6 +20,11 @@ public sealed class ExplanationCompletenessCellTests
     private static ExplanationCompletenessCell<RlqV01Question> Primitive() =>
         new(q => q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy)), Column);
 
+    // As the RLQ profiles wire it: the question's requested type (F) travels with each row.
+    private static ExplanationCompletenessCell<RlqV01Question> PrimitiveWithRequestedType() =>
+        new(q => q.ExplanationRows.Select(r =>
+            new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy, RequestedType: q.RequestedType)), Column);
+
     private static RlqExplanationRow Expl(int rowNumber, string? requested, string? current) =>
         new(Requested: requested, Previous: null, Current: current, RowNumber: rowNumber);
 
@@ -92,6 +97,28 @@ public sealed class ExplanationCompletenessCellTests
         f.ProvidedBy.Should().Be("Unit-A");
         f.RequestedData.Should().Be("Please explain");
         f.CheckResult.Should().Contain("K8");
+    }
+
+    [Fact]
+    public void RequestedData_IsRequestedTypeThenRequestedExplanation_OnTwoLines()
+    {
+        var p = PrimitiveWithRequestedType();
+        var q = Q(8, Expl(8, requested: "Please explain", current: null)) with { RequestedType = "Yes / No" };
+
+        var f = p.Run(Result(Aq(q)), Emitter(p)).Should().ContainSingle().Subject;
+
+        f.RequestedData.Should().Be("Yes / No\nPlease explain");
+    }
+
+    [Fact]
+    public void RequestedData_BlankRequestedType_IsRequestedExplanationAlone()
+    {
+        var p = PrimitiveWithRequestedType();
+        var q = Q(8, Expl(8, requested: "Please explain", current: null)) with { RequestedType = "  " };
+
+        var f = p.Run(Result(Aq(q)), Emitter(p)).Should().ContainSingle().Subject;
+
+        f.RequestedData.Should().Be("Please explain");
     }
 
     [Fact]

@@ -94,15 +94,18 @@ public static class RlqV01Profile
                 new RequiredInputCellAnyValue<RlqV01Question>(
                     valueSelector:      q => q.MaterialChange,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:               "material-change",
                     column:             config.MaterialChangeColumn),
                 new RequiredInputCellAnyValue<RlqV01Question>(
                     valueSelector:      q => q.Answer,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:               "answer",
                     column:             config.AnswerColumn),
                 new WithinYearStructureCheck<RlqV01Question>(
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     column:             config.XrefIdColumn),
                 new FrozenConstraintCell<RlqV01Question>(
                     dvTypeSelector:     q => q.AnswerDvType,
@@ -110,6 +113,7 @@ public static class RlqV01Profile
                     dvFormulaSelector:  q => q.AnswerDvFormula,
                     dvFormula2Selector: q => q.AnswerDvFormula2,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:   "answer-dv",
                     column: config.AnswerColumn),
                 new FrozenConstraintCell<RlqV01Question>(
@@ -118,6 +122,7 @@ public static class RlqV01Profile
                     dvFormulaSelector:  q => q.MaterialChangeDvFormula,
                     dvFormula2Selector: q => q.MaterialChangeDvFormula2,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:   "material-change-dv",
                     column: config.MaterialChangeColumn),
                 new DvConformanceCell<RlqV01Question>(
@@ -128,6 +133,7 @@ public static class RlqV01Profile
                     dvFormula2Selector: q => q.AnswerDvFormula2,
                     listValuesSelector: q => q.AnswerDvListValues,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:   "answer",
                     column: config.AnswerColumn,
                     nativeSelector: q => q.AnswerNativeValue),
@@ -141,6 +147,7 @@ public static class RlqV01Profile
                     dvFormula2Selector: q => q.MaterialChangeDvFormula2,
                     listValuesSelector: q => q.MaterialChangeDvListValues,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:   "material-change",
                     column: config.MaterialChangeColumn),
                 // Cross-year numeric deviation (finding 6a): a confidently-matched (Agree) answer
@@ -152,6 +159,7 @@ public static class RlqV01Profile
                     templateDvTypeSelector: q => q.AnswerDvType,
                     currentDvTypeSelector:  q => q.AnswerDvType,
                     providedBySelector:     q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:      "answer",
                     column:    config.AnswerColumn,
                     threshold: config.DeviationThreshold,
@@ -163,7 +171,7 @@ public static class RlqV01Profile
                 // request (I) is present but the current explanation (K) is blank, emit one finding
                 // at K{row}. Input-only (current workbook); one finding per offending row.
                 new ExplanationCompletenessCell<RlqV01Question>(
-                    q => q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy)),
+                    q => q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy, RequestedType: q.RequestedType)),
                     config.CurrentExplanationColumn),
             ],
             HaltOnMalformedKeys: true,

@@ -34,6 +34,8 @@ namespace ItrqTool.Tasks;
 /// gate checks (see <see cref="RlqStructure"/>; questionnaire <c>rlq</c> only); both are absolute, or
 /// relative to the application directory (AppContext.BaseDirectory). Task settings:
 /// <c>deviationThreshold</c> (required) and <c>severityOverrides</c> (optional) — see <see cref="ValidationTaskSettings"/>.
+/// Optional <c>requestedDataNotApplicable</c>: the <c>RequestedData</c> text of findings the requested data
+/// does not apply to (default <c>N/A</c>; see <see cref="RequestedDataParameter"/>).
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>.
 /// Output: <c>report</c>.
 /// Succeeded semantics: false only on missing/invalid parameters, missing inputs/files, an invalid
@@ -132,14 +134,17 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
 
             ct.ThrowIfCancellationRequested();
 
-            var profile = RlqV01Profile.Build(config, previousConfig.XrefIdColumn);
+            // RequestedData of findings it does not apply to (node parameter; default "N/A").
+            var requestedDataNotApplicable = RequestedDataParameter.Read(ctx.Parameters);
+            var profile = RlqV01Profile.Build(config, previousConfig.XrefIdColumn)
+                with { RequestedDataNotApplicable = requestedDataNotApplicable };
             // Built from the previous config only for its sheet, Layout and DV-role columns.
             var previousProfile = RlqV01Profile.Build(previousConfig);
 
             // The structure gate checks the headers stated in the two structure files themselves. Both
             // files share the SchemaRef rlq/v01, so each gets its own mediator; the gate runs current and
             // template first, then previous — the same order (and so the same findings) as one gate.
-            var gate = VerifyStructure(currentPath, templatePath, structure, previousPath, previousStructure);
+            var gate = VerifyStructure(currentPath, templatePath, structure, previousPath, previousStructure, requestedDataNotApplicable);
             if (gate.AssetFailed)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -230,18 +235,18 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
 
     private StructureGateResult VerifyStructure(
         string currentPath, string templatePath, RlqStructure structure,
-        string previousPath, RlqStructure previousStructure)
+        string previousPath, RlqStructure previousStructure, string requestedDataNotApplicable)
     {
         var current = StructureGate.VerifyAll(MediatorFor(structure), new[] {
             (currentPath,  structure.SchemaRef),
             (templatePath, structure.SchemaRef),
-        });
+        }, requestedDataNotApplicable);
         if (current.AssetFailed)
             return current;   // first asset error wins, as in one VerifyAll
 
         var previous = StructureGate.VerifyAll(MediatorFor(previousStructure), new[] {
             (previousPath, previousStructure.SchemaRef),
-        });
+        }, requestedDataNotApplicable);
         if (previous.AssetFailed)
             return previous;
 

@@ -99,7 +99,8 @@ public static class GdV02QuestionParser
                     answer:          GetCellText(row, config.AnswerColumn),
                     materialChange:  GetCellText(row, config.MaterialChangeColumn),
                     howExplanation:  GetCellText(row, config.HowExplanationColumn),
-                    providedBy:      GetCellText(row, config.ProvidedByColumn));
+                    providedBy:      GetCellText(row, config.ProvidedByColumn),
+                    requestedType:   GetCellText(row, config.RequestedTypeColumn));
                 qAcc.ByAid[aidKey] = aAcc;
                 qAcc.Answers.Add(aAcc);
             }
@@ -197,7 +198,7 @@ public static class GdV02QuestionParser
     {
         public AnswerAccumulator(
             string? answerId, int anchorRow, string? previousAnswer, string? answer,
-            string? materialChange, string? howExplanation, string? providedBy)
+            string? materialChange, string? howExplanation, string? providedBy, string? requestedType)
         {
             AnswerId = answerId;
             AnchorRow = anchorRow;
@@ -206,6 +207,7 @@ public static class GdV02QuestionParser
             MaterialChange = materialChange;
             HowExplanation = howExplanation;
             ProvidedBy = providedBy;
+            RequestedType = requestedType;
         }
 
         public string? AnswerId { get; }
@@ -215,6 +217,7 @@ public static class GdV02QuestionParser
         public string? MaterialChange { get; }
         public string? HowExplanation { get; }
         public string? ProvidedBy { get; }
+        public string? RequestedType { get; }
         public List<GdExplanationRow> Explanations { get; } = [];
 
         // Delta 3: produce GdV02Answer
@@ -226,7 +229,8 @@ public static class GdV02QuestionParser
             MaterialChange: MaterialChange,
             HowExplanation: HowExplanation,
             ProvidedBy:     ProvidedBy,
-            Explanations:   Explanations);
+            Explanations:   Explanations,
+            RequestedType:  RequestedType);
     }
 }
 

@@ -138,6 +138,40 @@ public sealed class ControlLevelQuestionValidationV01TaskTests
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
 
+    // ── RequestedData: CLQ has no requested-type column → the not-applicable text ─
+
+    [Theory]
+    [InlineData(null, "N/A")]
+    [InlineData("-", "-")]
+    public async Task ExecuteAsync_Findings_RequestedData_IsTheNotApplicableText(string? parameter, string expected)
+    {
+        var dir = TestWorkDir();
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var (c, t, p, cfg) = WriteInputs(dir, ValidConfigJson);
+            var reader = Substitute.For<IExcelStructureReader>();
+            reader.ReadRows(Arg.Any<string>(), "CLQ").Returns(MalformedKeyRows());
+            StubReadCells(reader);
+
+            var ctx = Ctx(dir, c, t, p, cfg, out var reportPath);
+            if (parameter is not null)
+                ctx = ctx with
+                {
+                    Parameters = new Dictionary<string, string>(ctx.Parameters, StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["requestedDataNotApplicable"] = parameter,
+                    },
+                };
+
+            (await MakeTask(reader).ExecuteAsync(ctx, CancellationToken.None)).Succeeded.Should().BeTrue();
+
+            var report = ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
+            report.Findings.Should().NotBeEmpty().And.OnlyContain(f => f.RequestedData == expected);
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
+
     // ── Fatal finding does NOT fail the task ─────────────────────────────────────
 
     [Fact]

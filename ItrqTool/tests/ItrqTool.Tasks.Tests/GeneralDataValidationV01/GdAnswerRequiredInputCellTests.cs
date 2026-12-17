@@ -69,6 +69,21 @@ public sealed class GdAnswerRequiredInputCellTests
     }
 
     [Fact]
+    public void H_Finding_CarriesThatAnswersRequestedType()
+    {
+        var cur = Question(
+        [
+            Answer("Yes", 10) with { RequestedType = "Group FTEs" },
+            Answer(null,  20) with { RequestedType = "SE FTEs" },   // blank → finding
+        ]);
+        var check = HCheck();
+
+        var f = check.Run(Result(Aq(cur)), Emitter(check)).Should().ContainSingle().Subject;
+
+        f.RequestedData.Should().Be("SE FTEs");
+    }
+
+    [Fact]
     public void H_AllNonBlank_NoFindings()
     {
         var cur = Question([Answer("Yes", 10), Answer("No", 20)]);

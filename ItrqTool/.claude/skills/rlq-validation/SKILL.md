@@ -61,7 +61,11 @@ profile, patcher and checks are unchanged); `ToWorksheetSchema()` feeds the stru
   (invariant decimal, finite, ≥ 0: a **relative fraction**, `0.25` = 25 %: a confidently-matched answer whose
   value moved by `|cur − prev| / |prev|` ≥ the fraction is flagged; WholeNumber/Decimal answers only;
   `prev == 0` skipped), `materialChangeExplanationTriggers` (v02; `;`-separated, e.g. `"Yes"`; rejected on
-  v01), `severityOverrides` (`"id=Severity;…"`).
+  v01), `severityOverrides` (`"id=Severity;…"`); optional `requestedDataNotApplicable` (read by the task via
+  `RequestedDataParameter`, default `N/A`): `RequestedData` of findings not about one question (malformed key,
+  worksheet structure, v02 trigger-not-in-DV-list). Question findings carry the question's requested type (F);
+  explanation-incomplete findings carry F and the row's requested explanation (I) on two lines. See the
+  `RequestedData` convention in `clq-validation-v02`.
 - **Two files, like GD:** the previous response is gated, parsed and DV-patched with
   `previousStructureFullFilename` (its own letters, rows, headers and sheet name; same role set, because both
   load as the task's version); current and template use `currentStructureFullFilename`. Naming one file

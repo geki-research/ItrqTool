@@ -118,6 +118,7 @@ public sealed class GdV01QuestionParserTests
         a1.Answer.Should().Be("100");
         a1.MaterialChange.Should().Be("No");
         a1.ProvidedBy.Should().Be("Group");
+        a1.RequestedType.Should().Be("Group FTEs");   // F, per answer at its anchor row
 
         var a2 = q.Answers[1];
         a2.AnswerId.Should().Be("A-02");
@@ -126,6 +127,7 @@ public sealed class GdV01QuestionParserTests
         a2.Answer.Should().Be("50");
         a2.MaterialChange.Should().Be("Yes");
         a2.ProvidedBy.Should().Be("SE");
+        a2.RequestedType.Should().Be("SE FTEs");
     }
 
     [Fact]

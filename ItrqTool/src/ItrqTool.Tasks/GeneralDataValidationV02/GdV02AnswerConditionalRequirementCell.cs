@@ -94,7 +94,7 @@ public sealed class GdV02AnswerConditionalRequirementCell : IExtensionCheck<GdV0
                 var triggerCell = GdV02PerAnswerEmit.CellAddress(_triggerColumn, answer);
                 findings.Add(emitter.Emit(_missingId,
                     targetCell, cur.QuestionNumber, cur.QuestionText,
-                    requestedData: null, providedBy: _providedBy(answer),
+                    requestedData: answer.RequestedType, providedBy: _providedBy(answer),
                     $"{targetCell} is required because {triggerCell} is '{trigger}', but it is blank."));
             }
         }

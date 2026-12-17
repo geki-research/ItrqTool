@@ -124,7 +124,8 @@ public static class GdV01QuestionParser
                     previousAnswer: GetCellText(row, config.PreviousAnswerColumn),
                     answer:         GetCellText(row, config.AnswerColumn),
                     materialChange: GetCellText(row, config.MaterialChangeColumn),
-                    providedBy:     GetCellText(row, config.ProvidedByColumn));
+                    providedBy:     GetCellText(row, config.ProvidedByColumn),
+                    requestedType:  GetCellText(row, config.RequestedTypeColumn));
                 qAcc.ByAid[aidKey] = aAcc;
                 qAcc.Answers.Add(aAcc);
             }
@@ -230,7 +231,7 @@ public static class GdV01QuestionParser
     {
         public AnswerAccumulator(
             string? answerId, int anchorRow, string? previousAnswer, string? answer,
-            string? materialChange, string? providedBy)
+            string? materialChange, string? providedBy, string? requestedType)
         {
             AnswerId = answerId;
             AnchorRow = anchorRow;
@@ -238,6 +239,7 @@ public static class GdV01QuestionParser
             Answer = answer;
             MaterialChange = materialChange;
             ProvidedBy = providedBy;
+            RequestedType = requestedType;
         }
 
         public string? AnswerId { get; }
@@ -246,6 +248,7 @@ public static class GdV01QuestionParser
         public string? Answer { get; }
         public string? MaterialChange { get; }
         public string? ProvidedBy { get; }
+        public string? RequestedType { get; }
         public List<GdExplanationRow> Explanations { get; } = [];
 
         public GdAnswer ToAnswer() => new(
@@ -255,7 +258,8 @@ public static class GdV01QuestionParser
             Answer:         Answer,
             MaterialChange: MaterialChange,
             ProvidedBy:     ProvidedBy,
-            Explanations:   Explanations);
+            Explanations:   Explanations,
+            RequestedType:  RequestedType);
     }
 }
 

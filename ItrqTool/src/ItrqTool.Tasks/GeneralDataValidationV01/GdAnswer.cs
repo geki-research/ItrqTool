@@ -39,4 +39,7 @@ public sealed record GdAnswer(
     // locale (BLG-0022/decimal-conformance — the GD twin of the RLQ AnswerNativeValue). Trailing-
     // optional; null (the default) keeps the invariant text-parse path byte-for-byte. Only the H
     // (answer) role carries it — material-change L is a List DV, where native never fires.
-    object? AnswerNativeValue = null);
+    object? AnswerNativeValue = null,
+    // Requested-type cell (F), merged once-per-answer at the AnchorRow. Not checked; carried into
+    // every finding about this answer as its RequestedData (the checklist's "Requested data").
+    string? RequestedType = null);

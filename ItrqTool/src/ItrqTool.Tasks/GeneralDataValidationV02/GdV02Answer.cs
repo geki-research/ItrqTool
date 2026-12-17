@@ -33,4 +33,7 @@ public sealed record GdV02Answer(
     // parse; stamped by the validation DV patcher, or carried over when a v01 previous answer is
     // lifted into v02 shape. Mirrors GdAnswer.AnswerNativeValue (BLG-0022): the deviation check
     // compares it instead of re-parsing a comma-decimal text value. GD inject never reads it.
-    object? AnswerNativeValue = null);
+    object? AnswerNativeValue = null,
+    // Requested-type cell (F), merged once-per-answer at the AnchorRow. Not checked; carried into
+    // every finding about this answer as its RequestedData (the checklist's "Requested data").
+    string? RequestedType = null);

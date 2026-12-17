@@ -49,6 +49,9 @@ risk (D9/10). A new or moved domain is a structure-file edit, not code.
 Node parameters: `currentStructureFullFilename` (current + template), `previousStructureFullFilename`
 (previous), optional `severityOverrides` (`id=Severity;…`, `QuestionnaireValidation/Config/SeverityOverridesParameter`,
 shared with GD). Override ids are checked against the catalogue **before** any workbook is read.
+Optional `requestedDataNotApplicable` (default `N/A`): RLE has no requested-type column, so every finding
+(incl. the domain-name gate and worksheet structure) carries this text as `RequestedData`. See the
+`RequestedData` convention in `clq-validation-v02`.
 
 ## Pipeline (task body)
 

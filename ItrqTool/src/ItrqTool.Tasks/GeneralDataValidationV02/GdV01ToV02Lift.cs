@@ -61,6 +61,7 @@ public static class GdV01ToV02Lift
             MaterialChangeDvFormula2:   a.MaterialChangeDvFormula2,
             AnswerDvListValues:         a.AnswerDvListValues,
             MaterialChangeDvListValues: a.MaterialChangeDvListValues,
-            AnswerNativeValue:          a.AnswerNativeValue);
+            AnswerNativeValue:          a.AnswerNativeValue,
+            RequestedType:              a.RequestedType);
     }
 }

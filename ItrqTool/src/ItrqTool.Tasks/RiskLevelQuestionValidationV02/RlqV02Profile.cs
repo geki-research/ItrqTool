@@ -80,15 +80,18 @@ public static class RlqV02Profile
                 new RequiredInputCellAnyValue<RlqV02Question>(
                     valueSelector:      q => q.MaterialChange,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:               "material-change",
                     column:             config.MaterialChangeColumn),
                 new RequiredInputCellAnyValue<RlqV02Question>(
                     valueSelector:      q => q.Answer,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:               "answer",
                     column:             config.AnswerColumn),
                 new WithinYearStructureCheck<RlqV02Question>(
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     column:             config.XrefIdColumn),
                 new FrozenConstraintCell<RlqV02Question>(
                     dvTypeSelector:     q => q.AnswerDvType,
@@ -96,6 +99,7 @@ public static class RlqV02Profile
                     dvFormulaSelector:  q => q.AnswerDvFormula,
                     dvFormula2Selector: q => q.AnswerDvFormula2,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:   "answer-dv",
                     column: config.AnswerColumn),
                 new FrozenConstraintCell<RlqV02Question>(
@@ -104,6 +108,7 @@ public static class RlqV02Profile
                     dvFormulaSelector:  q => q.MaterialChangeDvFormula,
                     dvFormula2Selector: q => q.MaterialChangeDvFormula2,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:   "material-change-dv",
                     column: config.MaterialChangeColumn),
                 new DvConformanceCell<RlqV02Question>(
@@ -114,6 +119,7 @@ public static class RlqV02Profile
                     dvFormula2Selector: q => q.AnswerDvFormula2,
                     listValuesSelector: q => q.AnswerDvListValues,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:   "answer",
                     column: config.AnswerColumn,
                     nativeSelector: q => q.AnswerNativeValue),
@@ -127,6 +133,7 @@ public static class RlqV02Profile
                     dvFormula2Selector: q => q.MaterialChangeDvFormula2,
                     listValuesSelector: q => q.MaterialChangeDvListValues,
                     providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:   "material-change",
                     column: config.MaterialChangeColumn),
                 new CrossYearDeviationCell<RlqV02Question>(
@@ -134,6 +141,7 @@ public static class RlqV02Profile
                     templateDvTypeSelector: q => q.AnswerDvType,
                     currentDvTypeSelector:  q => q.AnswerDvType,
                     providedBySelector:     q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:      "answer",
                     column:    config.AnswerColumn,
                     threshold: config.DeviationThreshold,
@@ -142,13 +150,14 @@ public static class RlqV02Profile
                     // silently read as a thousands-grouped integer on either side of the compare.
                     nativeSelector: q => q.AnswerNativeValue),
                 new ExplanationCompletenessCell<RlqV02Question>(
-                    q => q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy)),
+                    q => q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy, RequestedType: q.RequestedType)),
                     config.CurrentExplanationColumn),
                 // Rule 1 — M is conditionally required when L is in the configured trigger set.
                 new ConditionalRequirement<RlqV02Question>(
                     targetValueSelector:  q => q.HowExplanation,
                     triggerValueSelector: q => q.MaterialChange,
                     providedBySelector:   q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
                     role:          "material-change-explanation",
                     targetColumn:  config.HowExplanationColumn,
                     triggerColumn: config.MaterialChangeColumn,

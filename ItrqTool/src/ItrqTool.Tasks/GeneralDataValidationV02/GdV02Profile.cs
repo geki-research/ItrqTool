@@ -122,13 +122,14 @@ public static class GdV02Profile
                     q => q.Answers
                           .Where(a => !GdAllowedEmptyAnswers.IsAllowedBlank(allowedEmptyAnswers, q.XrefId, a.AnswerId, a.Answer))
                           .SelectMany(a => a.Explanations.Select(r =>
-                             new ExplanationRowView(r.Requested, r.Current, r.RowNumber, a.ProvidedBy))),
+                             new ExplanationRowView(r.Requested, r.Current, r.RowNumber, a.ProvidedBy, RequestedType: a.RequestedType))),
                     config.CurrentExplanationColumn),
 
                 // ── within-year structure (qid grain) ────────────────────────────────
                 new WithinYearStructureCheck<GdV02Question>(
-                    providedBySelector: q => q.Answers.FirstOrDefault()?.ProvidedBy,
-                    column:             config.XrefIdColumn),
+                    providedBySelector:    q => q.Answers.FirstOrDefault()?.ProvidedBy,
+                    requestedDataSelector: q => q.Answers.FirstOrDefault()?.RequestedType,
+                    column:                config.XrefIdColumn),
 
                 // ── Rule 1: M required when L is a configured trigger (per answer) ────
                 new GdV02AnswerConditionalRequirementCell(

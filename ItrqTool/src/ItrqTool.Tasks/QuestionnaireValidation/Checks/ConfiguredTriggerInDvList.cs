@@ -89,7 +89,7 @@ public sealed class ConfiguredTriggerInDvList<T> : IExtensionCheck<T> where T : 
                     findings.Add(emitter.Emit(_notInListId,
                         _triggerColumn,
                         questionNumber: null, questionText: null,
-                        requestedData: null, providedBy: null,
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: null,
                         $"Configured trigger value '{trigger}' is not a member of the template data-validation " +
                         $"list [{string.Join(", ", repList)}] on column {_triggerColumn}."));
                 }
@@ -102,7 +102,7 @@ public sealed class ConfiguredTriggerInDvList<T> : IExtensionCheck<T> where T : 
             findings.Add(emitter.Emit(_unresolvableId,
                 _triggerColumn,
                 questionNumber: null, questionText: null,
-                requestedData: null, providedBy: null,
+                requestedData: emitter.RequestedDataNotApplicable, providedBy: null,
                 $"Column {_triggerColumn}'s controlled vocabulary (data-validation list) could not be resolved " +
                 $"from the template; the configured trigger value(s) could not be verified."));
         }
