@@ -96,8 +96,9 @@ inject still read their legacy pairs). See the `identity-check` skill.
 
 **Inject tasks** (previous-year response → current-year template; each version pair VCP-frozen):
 `ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
-`RiskLevelQuestionInjectED_v01_to_v02`, `GeneralDataInject_v01_to_v02`, and the parameter-driven
-`CellRangeInject`. See the `inject-tasks` skill.
+`RiskLevelQuestionInjectED_v01_to_v02`, `GeneralDataInject_v01_to_v02`, the parameter-driven
+`CellRangeInject`, and `StaticValueInject` (fixed values from a JSON values file into one or more sheets). See the
+`inject-tasks` skill.
 
 ### Worksheet-structure gate
 
@@ -107,7 +108,7 @@ shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD, RLQ, RLE and
 `structure.unexpected-worksheet-structure` finding per workbook (validation: prepended to the report,
 task still succeeds; inject: emitted as Errors, task fails, nothing written; identity check: listed in the report, comparison continues); **AssetError** (schema
 missing/unparseable/unsupported `schemaFormatVersion`) → `Succeeded:false`. A new shipped version
-needs its own schema file. `CellRangeInject` and the diff tasks have no gate.
+needs its own schema file. `CellRangeInject`, `StaticValueInject` and the diff tasks have no gate.
 
 ## Task authoring checklist
 
@@ -187,7 +188,8 @@ Tasks that process xlsx files inject **`IExcelStructureReader`** from `ItrqTool.
 Each `ExcelCellStructure` carries the cell text, the DV and CF rule fields, and `NativeValue` (the
 locale-safe CLR value — a `double` for numbers — used for typed inject writes and numeric
 comparisons; never re-stringify it into the text). Inject tasks write through
-`IExcelTemplateWriter.Populate`, which preserves the template's effective cell formatting.
+`IExcelTemplateWriter.Populate` (or `PopulateSheets` for several sheets in one save), which preserves the
+template's effective cell formatting.
 A missing sheet throws `ArgumentException` (the task converts it to `Succeeded:false`).
 
 **Never reference ClosedXML in `ItrqTool.Tasks`.** This will be caught by the architecture tests.

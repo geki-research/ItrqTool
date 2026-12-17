@@ -262,4 +262,95 @@ public sealed class ClosedXmlTemplateWriterTests
         cell.GetValue<decimal>().Should().Be(2.5m);
     }
 
+    // ── 7. PopulateSheets: several sheets, one open, one save ─────────────────
+
+    private const string SecondSheet = "Other";
+
+    private static string BuildTwoSheetTemplate(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "template2.xlsx");
+
+        using var wb = new XLWorkbook();
+        var ws1 = wb.Worksheets.Add(SheetName);
+        ws1.Column("C").Style.NumberFormat.Format = "0.00";
+        ws1.Cell("A1").Value = "keep-me";
+        var ws2 = wb.Worksheets.Add(SecondSheet);
+        ws2.Column("B").Style.Alignment.WrapText = true;
+        ws2.Cell("D4").Value = "keep-me-too";
+        wb.SaveAs(path);
+        return path;
+    }
+
+    [Fact]
+    public void PopulateSheets_WritesEverySheet_NativeTypes_FormatsKept()
+    {
+        var dir = TestWorkDir();
+        var template = BuildTwoSheetTemplate(dir);
+        var output = Path.Combine(dir, "out.xlsx");
+        var date = new DateTime(2025, 12, 31);
+
+        MakeWriter().PopulateSheets(template,
+            [
+                new SheetWriteBatch(SheetName, [new(3, "C", "1.5", TypedValue: 1.5d), new(4, "C", "TRUE", TypedValue: true)]),
+                new SheetWriteBatch(SecondSheet, [new(2, "B", "line 1\nline 2"), new(3, "B", "2025-12-31", TypedValue: date)]),
+            ],
+            output);
+
+        using var wb = new XLWorkbook(output);
+        var ws1 = wb.Worksheet(SheetName);
+        ws1.Cell("C3").DataType.Should().Be(XLDataType.Number);
+        ws1.Cell("C3").GetValue<double>().Should().BeApproximately(1.5, 1e-9);
+        ws1.Cell("C3").Style.NumberFormat.Format.Should().Be("0.00");
+        ws1.Cell("C4").DataType.Should().Be(XLDataType.Boolean);
+        ws1.Cell("A1").GetString().Should().Be("keep-me");
+
+        var ws2 = wb.Worksheet(SecondSheet);
+        ws2.Cell("B2").GetString().Should().Be("line 1\nline 2");
+        ws2.Cell("B2").Style.Alignment.WrapText.Should().BeTrue();
+        ws2.Cell("B3").DataType.Should().Be(XLDataType.DateTime);
+        ws2.Cell("B3").GetDateTime().Should().Be(date);
+        ws2.Cell("D4").GetString().Should().Be("keep-me-too");
+    }
+
+    [Fact]
+    public void PopulateSheets_MissingSheets_ThrowsNamingAll_AndWritesNoOutput()
+    {
+        var dir = TestWorkDir();
+        var template = BuildTwoSheetTemplate(dir);
+        var output = Path.Combine(dir, "out.xlsx");
+
+        var act = () => MakeWriter().PopulateSheets(template,
+            [
+                new SheetWriteBatch(SheetName, [new(3, "C", "x")]),
+                new SheetWriteBatch("Missing1", [new(3, "C", "x")]),
+                new SheetWriteBatch("Missing2", [new(3, "C", "x")]),
+            ],
+            output);
+
+        act.Should().Throw<ArgumentException>()
+           .Where(e => e.Message.Contains("'Missing1'") && e.Message.Contains("'Missing2'"));
+        File.Exists(output).Should().BeFalse();
+    }
+
+    [Fact]
+    public void PopulateSheets_EmptyBatch_LeavesSheetUnchanged()
+    {
+        var dir = TestWorkDir();
+        var template = BuildTwoSheetTemplate(dir);
+        var output = Path.Combine(dir, "out.xlsx");
+
+        MakeWriter().PopulateSheets(template,
+            [
+                new SheetWriteBatch(SheetName, [new(3, "C", "x")]),
+                new SheetWriteBatch(SecondSheet, []),
+            ],
+            output);
+
+        using var wb = new XLWorkbook(output);
+        wb.Worksheet(SheetName).Cell("C3").GetString().Should().Be("x");
+        var ws2 = wb.Worksheet(SecondSheet);
+        ws2.CellsUsed().Select(c => c.Address.ToString()).Should().Equal("D4");
+        ws2.Cell("D4").GetString().Should().Be("keep-me-too");
+    }
 }

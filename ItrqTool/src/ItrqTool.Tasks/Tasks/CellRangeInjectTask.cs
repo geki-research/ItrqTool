@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
 using ItrqTool.Tasks.CellRangeInject;
-using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 using ItrqTool.Tasks.Shared;
 
 namespace ItrqTool.Tasks;
@@ -160,30 +159,10 @@ public sealed class CellRangeInjectTask : IWorkflowTask
                 throw;
             }
 
-            // Resolve target List DV vocabulary — inline parsed here, range-ref/named-range resolved by
+            // Resolve target List DV vocabulary — inline parsed, range-ref/named-range resolved by
             // reusing the exact validation-path routine (DvRangeRefResolver) against the target workbook.
-            IReadOnlyList<KeyedTargetDv<string>> targetDvInfos = targetA1Ranges
-                .Select(addr =>
-                {
-                    targetCells.TryGetValue(addr, out var cell);
-                    return new KeyedTargetDv<string>(addr, new TargetDvInfo(
-                        cell?.DataValidationType,
-                        cell?.DataValidationOperator,
-                        cell?.DataValidationFormula,
-                        cell?.DataValidationFormula2,
-                        cell is null ? null : InlineListValues(cell)));
-                })
-                .ToList();
-
-            targetDvInfos = DvRangeRefResolver.Resolve(
-                _reader, targetTemplatePath, targetSheetName, targetDvInfos,
-                dvTypeSelector:            h => h.Info.Type,
-                dvFormulaSelector:         h => h.Info.Formula,
-                currentListValuesSelector: h => h.Info.ListValues,
-                stampListValues:           (h, vals) => h with { Info = h.Info with { ListValues = vals } });
-
-            var targetDvByAddress = targetDvInfos
-                .ToDictionary(h => h.Key, h => h.Info, StringComparer.OrdinalIgnoreCase);
+            var targetDvByAddress = TargetCellDvResolver.Resolve(
+                _reader, targetTemplatePath, targetSheetName, targetA1Ranges, targetCells);
 
             // 7. Build write entries — native value carries via TypedValue so the target number format is
             //    preserved. Each non-blank source value is gated through InjectionValueGuard against the
@@ -295,12 +274,4 @@ public sealed class CellRangeInjectTask : IWorkflowTask
         value = string.Empty;
         return false;
     }
-
-    // Mirrors the inline-List idiom frozen in RlqV01Profile / GdDvPatcher: a List-typed cell whose source
-    // classifies as Inline → its parsed members; otherwise null (range-ref / named-range resolved next).
-    private static IReadOnlyList<string>? InlineListValues(ExcelCellStructure cell)
-        => string.Equals(cell.DataValidationType, "List", StringComparison.OrdinalIgnoreCase)
-           && DvListParser.ClassifySource(cell.DataValidationFormula ?? "") == DvListSourceKind.Inline
-            ? DvListParser.ParseInline(cell.DataValidationFormula ?? "")
-            : null;
 }

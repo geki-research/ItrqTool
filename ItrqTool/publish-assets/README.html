@@ -850,6 +850,49 @@ file of that day.</p>
       { "key": "mappings", "required": true, "description": "source->target pairs separated by semicolons. Each side is a cell (D2) or a range (B2:B4); a range must have the same shape on both sides, e.g. B2:B4->G2:G4; D2->I2.", "example": "<mappings, e.g. B2:B4->G2:G4; D2->I2>" }
     ],
     "configs": []
+  },
+  {
+    "type": "StaticValueInject",
+    "family": "Inject",
+    "title": "Write fixed values from a JSON file into a template",
+    "summary": "Writes the values listed in a JSON file into the listed cells of one or more sheets of a copy of the target template, keeping the template's formatting. Each value is checked against its cell's data validation; a value that does not fit is left out and reported. No questionnaire logic and no layout check.",
+    "suggestedId": "inject",
+    "inputs": [
+      { "key": "targetTemplate", "description": "Workbook to write the values into (it is not changed; a copy is written).", "example": "load-target.output" }
+    ],
+    "outputs": [
+      { "key": "output", "description": "The filled copy of the target (Excel). Use a StaticFileSink to place it.", "example": "injected.xlsx" }
+    ],
+    "parameters": [
+      { "key": "valuesFullFilename", "required": true, "description": "JSON file with the sheets, cells and values to write. Show JSON has the format.", "example": "<path to your values .json file>" }
+    ],
+    "configs": [],
+    "files": [
+      {
+        "parameters": ["valuesFullFilename"],
+        "title": "Values to write",
+        "notes": "One group per sheet; each entry is one cell (G2, no ranges) with a type and a value. type number takes a JSON number, text a non-empty string, boolean true or false, date a string yyyy-MM-dd, and empty takes null and clears the cell. In a text value [[↵]] (or \\n) is a line break; it shows only if the template cell has Wrap Text on. comment is optional and ignored. Any mistake in the file fails the task before the workbook is opened, and every mistake is listed. A value that does not fit the cell's data validation (for example text in a number cell) is left out with an error, and the other cells are still written.",
+        "json": {
+          "sheets": [
+            {
+              "sheetName": "<sheet name>",
+              "entries": [
+                { "address": "G2", "type": "number", "value": 42 },
+                { "address": "G3", "type": "text", "value": "Strengths: segregation of duties[[↵]]Weaknesses: none noted", "comment": "<optional note>" },
+                { "address": "G4", "type": "boolean", "value": true }
+              ]
+            },
+            {
+              "sheetName": "<another sheet name>",
+              "entries": [
+                { "address": "H5", "type": "date", "value": "2025-12-31" },
+                { "address": "J2", "type": "empty", "value": null }
+              ]
+            }
+          ]
+        }
+      }
+    ]
   }
 ]
 </script>

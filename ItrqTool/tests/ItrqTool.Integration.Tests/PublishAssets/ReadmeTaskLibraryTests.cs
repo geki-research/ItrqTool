@@ -14,6 +14,7 @@ using ItrqTool.Tasks.ControlLevelQuestionDiff;
 using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.GeneralDataDiff;
 using ItrqTool.Tasks.RiskLevelQuestionDiff;
+using ItrqTool.Tasks.StaticValueInject;
 using ItrqTool.Tasks.WorksheetStructure;
 
 namespace ItrqTool.Integration.Tests.PublishAssets;
@@ -334,6 +335,11 @@ public sealed class ReadmeTaskLibraryTests
                 case "GeneralDataValidation_v02_prev_v01":
                     GdAllowedEmptyAnswers.Load(json, new WorksheetSchemaRef("gd", "v02"))
                         .Keys.Should().NotBeEmpty(because);
+                    break;
+                case "StaticValueInject":
+                    var parsed = StaticValueFileParser.Parse(json);
+                    parsed.Errors.Should().BeEmpty(because);
+                    parsed.Sheets.Should().NotBeEmpty(because);
                     break;
                 default:
                     Assert.Fail($"No check for the '{file.Title}' example of '{e.Type}'; add one here.");

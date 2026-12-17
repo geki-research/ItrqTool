@@ -20,7 +20,7 @@ the file. Index of type family → location:
 | Workflow loading: `IWorkflowLoader` (+ `Check(text, path)`), `WorkflowLoadResult`, `WorkflowLoadFailure` | `IWorkflowLoader.cs`, `WorkflowLoadResult.cs`, `WorkflowLoadFailure.cs` |
 | Excel I/O (legacy; `ClosedXmlExcelReader` is a throwing stub — see "Excel reading" in `.claude/rules/tasks.md`): `IExcelReader`, `ExcelSheet`, `ExcelCellValue`, `IExcelWriter`, `ExcelWorkbookData`, `ExcelSheetData` | `IExcelReader.cs`, `ExcelSheet.cs`, `ExcelCellValue.cs`, `IExcelWriter.cs` |
 | Excel structure metadata (the reader every task uses): `IExcelStructureReader`, `ExcelRowStructure`, `ExcelCellStructure` (text, DV type/formula/operator/formula2, CF operator/type/value/value2, `NativeValue`); `ResolveDefinedNameValues` resolves a named-range List DV source to its backing-cell values | `IExcelStructureReader.cs` |
-| Template writing (inject tasks): `IExcelTemplateWriter`, `CellWriteEntry` | `IExcelTemplateWriter.cs` |
+| Template writing (inject tasks): `IExcelTemplateWriter` (`Populate`, multi-sheet `PopulateSheets`), `CellWriteEntry`, `SheetWriteBatch` | `IExcelTemplateWriter.cs` |
 | JSON editor file port: `IEditableTextFileStore` (+ `EditableTextFile`, `FileStamp`, …) | `IEditableTextFileStore.cs` |
 | Validation output: `ValidationReport`, `ValidationFinding`, `ValidationCheck`, `FindingEvaluation`; checklist: `IFeedbackChecklistWriter`, `FeedbackChecklistRow`, `FeedbackChecklistWriterOptions`, `ChecklistColumn` | `Validation/*.cs` |
 | CLQ/RLQ reporting: `HtmlDiffReportData`, `HtmlDiffQuestion`, `HtmlDiffChangedQuestion`, `HtmlDiffUnchangedQuestion`, `IHtmlReportWriter` | `Reporting/HtmlDiffReportData.cs`, `Reporting/IHtmlReportWriter.cs` |

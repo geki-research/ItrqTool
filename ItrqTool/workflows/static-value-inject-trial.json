@@ -1,0 +1,38 @@
+{
+  "hierarchicalPath": "static-value-inject-trial",
+  "name": "StaticValueInject Trial (two sheets, typed values)",
+  "tasks": [
+    {
+      "id": "load-target",
+      "type": "StaticFileSource",
+      "inputs": {},
+      "outputs": { "output": "svi_target_template.xlsx" },
+      "parameters": {
+        "sourcePath": "trial-workbooks/static-value-inject/target_template.xlsx"
+      }
+    },
+    {
+      "id": "inject",
+      "type": "StaticValueInject",
+      "inputs": {
+        "targetTemplate": "load-target.output"
+      },
+      "outputs": { "output": "svi_injected.xlsx" },
+      "parameters": {
+        "valuesFullFilename": "trial-workbooks/static-value-inject/values.json"
+      }
+    },
+    {
+      "id": "sink",
+      "type": "StaticFileSink",
+      "inputs": {
+        "input": "inject.output"
+      },
+      "outputs": {},
+      "parameters": {
+        "destinationFolder": "inject-output/static-value-inject",
+        "destinationFileName": "static_value_injected.xlsx"
+      }
+    }
+  ]
+}

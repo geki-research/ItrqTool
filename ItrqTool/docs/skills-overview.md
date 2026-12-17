@@ -20,7 +20,7 @@ Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-v
 | rlq-validation | `rlq-validation/` | RLQ validation tasks (v01/v02) — multi-row bespoke parser via RunFromParsedGated; 14/17 findings |
 | gd-validation | `gd-validation/` | GD validation tasks: v01, and v02 with a v01 previous year (lift, XrefId-only matching, column M rules); 16 / 18 findings |
 | rle-validation | `rle-validation/` | IT Risk Level Assessment (RLE) v01 validation: two-row domains matched by name, structure file per reference year; 7 findings |
-| inject-tasks | `inject-tasks/` | The five inject tasks (CLQ v02→v01, RLQ v01→v02, RLQ-ED v01→v02, GD v01→v02, CellRangeInject) |
+| inject-tasks | `inject-tasks/` | The six inject tasks (CLQ v02→v01, RLQ v01→v02, RLQ-ED v01→v02, GD v01→v02, CellRangeInject, StaticValueInject) |
 | identity-check | `identity-check/` | Identity checks: this year's empty template vs last year's by XrefId (CLQ, RLQ incl. ED, GD with answer ids); the CLQ/RLQ structure files |
 | auditor-change-runbook | `auditor-change-runbook/` | Runbook for an auditor-mandated questionnaire change (add/remove/move a within-year input column) on a core validator |
 | presentation-conventions | `presentation-conventions/` | WPF/MVVM Presentation-layer reference (view models, UI-model records, shell/navigation, composition root) |
@@ -317,7 +317,7 @@ checked. Covers the structure file, pipeline, catalogue, trial workflow and the 
 ## inject-tasks
 
 **Scope:** Every inject task — `ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
-`RiskLevelQuestionInjectED_v01_to_v02`, `GeneralDataInject_v01_to_v02`, and the parameter-driven `CellRangeInject`.
+`RiskLevelQuestionInjectED_v01_to_v02`, `GeneralDataInject_v01_to_v02`, the parameter-driven `CellRangeInject`, and `StaticValueInject` (values from a JSON file).
 
 **Summary:** An inject task copies previous-year values into a copy of the current-year template (via
 `IExcelTemplateWriter`; placement by a downstream `StaticFileSink`). The four questionnaire injects share one
@@ -328,7 +328,7 @@ task). Alignment is `CrossFormatAligner` (CLQ/RLQ/RLQ-ED) or the qid-join `GdInj
 raises one BLG-0079 Warning. Answer writes are gated by `InjectionValueGuard` against a full DV rule — for RLQ/GD/ED the
 template's current-answer column, not the written previous-answer cell (Error/Warning skips, widen Info). Covers the per-task write maps (RLQ H→G/K→J/O→P; ED's three answer arms
 total/Holding/EBOe with collision checks; GD per-answer pairing; CLQ reference F/G/M + carry-forward H/I/J
-on the stability token) and `CellRangeInject`'s `mappings` grammar. Each version pair is VCP-frozen.
+on the stability token), `CellRangeInject`'s `mappings` grammar and `StaticValueInject`'s values-file format. Each version pair is VCP-frozen.
 
 ---
 

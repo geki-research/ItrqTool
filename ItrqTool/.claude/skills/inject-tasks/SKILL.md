@@ -1,6 +1,6 @@
 ---
 name: inject-tasks
-description: Inject (carry previous-year values into the current-year template) tasks — ControlLevelQuestionInject_v02_to_v01, RiskLevelQuestionInject_v01_to_v02, RiskLevelQuestionInjectED_v01_to_v02 (entity ED, three answer arms total/Holding/EBOe), GeneralDataInject_v01_to_v02, and the parameter-driven CellRangeInject. The shared shape (StaticFileSource ×2 → inject → StaticFileSink, IExcelTemplateWriter, no File.*/SaveAs in the task), the worksheet-structure gate, CrossFormatAligner vs GdInjectAligner (qid-join + QidJoinSimilarityThreshold), the CrossYearOutcome → cells/messages table, InjectionValueGuard (DV-conformance gate for answer writes, widen Info note, skip severities), the BLG-0079 text-drift Warning via DriftMessageFormatter, inject config files (rlq-inject-config, rlq-ed-inject-config + rlq-ed-v0x-columns-config, gd-inject-config, clq-inject-config carry-forward), and CellRangeInject mappings grammar. Load when working on any inject task, mapper, inject config, or inject trial workflow.
+description: Inject (carry previous-year values into the current-year template) tasks — ControlLevelQuestionInject_v02_to_v01, RiskLevelQuestionInject_v01_to_v02, RiskLevelQuestionInjectED_v01_to_v02 (entity ED, three answer arms total/Holding/EBOe), GeneralDataInject_v01_to_v02, the parameter-driven CellRangeInject, and StaticValueInject (fixed values from a JSON values file, valuesFullFilename, into several sheets; StaticValueFileParser, typed entries number/text/boolean/date/empty, [[↵]] line-break placeholder, PopulateSheets/SheetWriteBatch). The shared shape (StaticFileSource ×2 → inject → StaticFileSink, IExcelTemplateWriter, no File.*/SaveAs in the task), the worksheet-structure gate, CrossFormatAligner vs GdInjectAligner (qid-join + QidJoinSimilarityThreshold), the CrossYearOutcome → cells/messages table, InjectionValueGuard (DV-conformance gate for answer writes, widen Info note, skip severities), the BLG-0079 text-drift Warning via DriftMessageFormatter, inject config files (rlq-inject-config, rlq-ed-inject-config + rlq-ed-v0x-columns-config, gd-inject-config, clq-inject-config carry-forward), CellRangeInject mappings grammar, and the StaticValueInject values-file format. Load when working on any inject task, mapper, inject config, or inject trial workflow.
 ---
 
 # Inject tasks — previous-year values → current-year template
@@ -8,7 +8,8 @@ description: Inject (carry previous-year values into the current-year template) 
 An inject task reads the **previous-year response** and the **current-year (empty) template**,
 decides which previous values belong to which current cells, and writes a populated copy of the
 template to its working-dir `output`. It never writes in place and performs **no `File.*` /
-`SaveAs`** itself: writes go through `IExcelTemplateWriter.Populate` (preserves the template cell's
+`SaveAs`** itself: writes go through `IExcelTemplateWriter.Populate` (or `PopulateSheets` for several
+sheets in one save; preserves the template cell's
 alignment and number format; a `CellWriteEntry.TypedValue` is written natively), and final
 placement is the downstream `StaticFileSink`'s job.
 
@@ -24,6 +25,7 @@ frozen read/write contract: refactor freely, but the pair's cells and messages m
 | `RiskLevelQuestionInjectED_v01_to_v02` | `RiskLevelQuestionInjectEDV01ToV02Task` (`RiskLevelQuestionInjectED/`) | RLQ-ED v01 → RLQ-ED v02 | `configs/rlq-ed-inject-config.json` | `rlq-ed-v01`, `rlq-ed-v02` |
 | `GeneralDataInject_v01_to_v02` | `GeneralDataInjectV01ToV02Task` (`GeneralDataInject/`) | GD v01 → GD v02 | `configs/gd-inject-config.json` | `gd-v01`, `gd-v02` |
 | `CellRangeInject` | `CellRangeInjectTask` (`Tasks/`) | any → any, address-mapped | none (inline parameters) | none |
+| `StaticValueInject` | `StaticValueInjectTask` (`Tasks/`, parser in `StaticValueInject/`) | JSON values file → any, one or more sheets | none (`valuesFullFilename` is user data, not shipped) | none |
 
 The four questionnaire injects share one contract: parameter `configurationFullFilename` (absolute,
 or relative to `AppContext.BaseDirectory`); inputs `previousResponse`, `currentTemplate`; output
@@ -43,7 +45,9 @@ a report finding), a parse Error, or an unexpected exception (e.g. a missing wor
 and ambiguity are **messages**, never failures — a partial deliverable still ships.
 
 Trial workflows (all `StaticFileSource ×2 → inject → StaticFileSink`): `workflows/clq-inject-trial.json`,
-`rlq-inject-trial.json`, `rlq-ed-inject-trial.json`, `gd-inject-trial.json`, `cell-range-inject-trial.json`.
+`rlq-inject-trial.json`, `rlq-ed-inject-trial.json`, `gd-inject-trial.json`, `cell-range-inject-trial.json`;
+`static-value-inject-trial.json` has one source (`StaticFileSource → StaticValueInject → StaticFileSink`; its
+template and `values.json` under `trial-workbooks/static-value-inject/` are written by the integration test).
 The sink's `destinationFileName` accepts `[[fileNameInclExt]]` / `[[fileNameExclExt]]` (the input's name) and
 `[[lastModifiedTimestamp]]` (case-insensitive) → the input file's local **last-write** time as `yyyyMMdd-HHmmss`
 (not creation time: NTFS tunneling); the former `[[timestamp]]` fails with a "was renamed" message. Unknown or
@@ -85,11 +89,12 @@ VCP contract — do not "correct" it:
 | RLQ-ED | G / H / I (per arm) | the current-answer columns J / K / L (see the arm table below) |
 | CLQ carry-forward | answer column H | H itself |
 | CellRangeInject | each mapped target cell | that same cell |
+| StaticValueInject | each listed target cell (per sheet) | that same cell |
 
 Gate steps:
 
 1. **Blank source → omit**, no message (checked before the guard). *CellRangeInject differs: a
-   blank source is written, clearing the target.*
+   blank source is written, clearing the target. So does StaticValueInject's `empty` entry.*
 2. Category pre-gate: numeric source → Date/Time target, or Date/Time source → numeric target →
    Skip, **Error**.
 3. `DvConformanceEvaluator` on the source **TextValue** (never a re-stringified native), with the
@@ -155,8 +160,64 @@ No config file, no alignment, no structure gate. Parameters: `sourceSheetName`, 
 guarded against its target cell's DV and written natively (`TypedValue`); a skip is reported as
 `<A1>: <reason>`. Missing sheets fail the task, with the available sheet names logged.
 
+## StaticValueInject (values from a JSON file)
+
+Sibling of CellRangeInject: same target side (DV gate per cell, native typed write, formats kept, no
+structure gate), but the values come from a user-supplied JSON file, not a source sheet, and may target
+**several sheets**. Parameter `valuesFullFilename` (absolute or relative to `AppContext.BaseDirectory`;
+not shipped in `configs/`); input `targetTemplate`; output `output`. There is no sheet parameter:
+every sheet name is in the file.
+
+```json
+{ "sheets": [
+    { "sheetName": "RLE", "comment": "optional", "entries": [
+        { "address": "G2", "type": "number",  "value": 42 },
+        { "address": "I2", "type": "text",    "value": "Line 1[[↵]]Line 2", "comment": "optional" },
+        { "address": "K2", "type": "boolean", "value": true } ] },
+    { "sheetName": "General Data", "entries": [
+        { "address": "H5", "type": "date",  "value": "2025-12-31" },
+        { "address": "J2", "type": "empty", "value": null } ] } ] }
+```
+
+**Parsing (`StaticValueInject/StaticValueFileParser`)** is strict and collects every error before any
+workbook IO; any error fails the task. Property names match case-insensitively; unknown and repeated
+properties are errors. `type` is exactly one of `number`, `text`, `boolean`, `date`, `empty` and `value`
+(always required) must be its JSON kind: number / non-empty string / `true`·`false` / `yyyy-MM-dd`
+string / `null`. A single A1 cell per entry (A1..XFD1048576, no ranges); a sheet named twice
+(case-insensitive) or an address twice on one sheet is an error. Messages are addressed
+`sheets[i] '<sheet>' entries[j] (<A1>): …` (0-based).
+
+**Text values:** the placeholder `[[↵]]` (U+21B5) and `\n` become a single LF (Excel's Alt+Enter);
+`\r` is dropped (`\r\n`, lone `\r` → LF); `\t` is kept; other control characters, any other `[[…]]`
+and a leftover `[[` / `]]` are errors (the `file-tasks` placeholder grammar). A bare `↵` is plain text.
+The break shows only if the template cell has Wrap Text on (the writer keeps the template's alignment).
+
+**Task flow (`Tasks/StaticValueInjectTask`):** parameter/input/file checks → parse → `GetWorksheetNames`
+once; **every missing sheet** (case-insensitive) is listed in one Error with the available names and
+nothing is read or written → per sheet `ReadCells` + `Shared/TargetCellDvResolver` (shared with
+CellRangeInject) → gate each entry → one `IExcelTemplateWriter.PopulateSheets` (template opened and
+saved once; a fully skipped sheet still gets an empty `SheetWriteBatch`) → Info
+`Injected N cell(s) into M sheet(s) ('…') from '<file>'.`
+
+| `type` | written `Value` / `TypedValue` | guard `sourceText` / `sourceDvType` / `sourceNative` |
+|---|---|---|
+| `empty` | `""` / null | guard bypassed — always clears (CellRangeInject's blank rule) |
+| `number` | raw JSON literal / `double` | literal / `"Decimal"` / `double` |
+| `boolean` | `TRUE`·`FALSE` / `bool` | same text / null / `bool` |
+| `text` | normalised string / string | string / null / null |
+| `date` | ISO string / `DateTime` | ISO string / `"Date"` / `DateTime` |
+
+The `sourceDvType` engages the guard's category pre-gate (a `number` into a Date/Time cell, a `date`
+into a WholeNumber/Decimal cell → Skip, Error). Task-local addition (strict posture): a `text` value
+into a WholeNumber/Decimal/Date/Time cell → Skip, Error `text value not injected into a numeric/date
+cell; use type "number" or "date"` — the guard alone would accept `"42"` and leave text in a number
+cell. A target with no DV / AnyValue takes any value. Skips are `'<sheet>'!<A1>: <reason>` and never
+fail the task.
+
 ## Tests
 
-Unit: `tests/ItrqTool.Tasks.Tests/{ControlLevelQuestionInject,RiskLevelQuestionInject,RiskLevelQuestionInjectED,GeneralDataInject,CellRangeInject}/`
-(mappers, configs, asset tests). End-to-end: `tests/ItrqTool.Integration.Tests/{ClqInject,RlqInject,RlqEDInject,GeneralDataInject,CellRangeInject}/`
+Unit: `tests/ItrqTool.Tasks.Tests/{ControlLevelQuestionInject,RiskLevelQuestionInject,RiskLevelQuestionInjectED,GeneralDataInject,CellRangeInject,StaticValueInject}/`
+(mappers, configs, asset tests, the values-file parser) plus `CellRangeInjectTaskTests.cs` / `StaticValueInjectTaskTests.cs`;
+the writer's `PopulateSheets` in `tests/ItrqTool.Infrastructure.Tests/ClosedXmlTemplateWriterTests.cs`. End-to-end:
+`tests/ItrqTool.Integration.Tests/{ClqInject,RlqInject,RlqEDInject,GeneralDataInject,CellRangeInject,StaticValueInject}/`
 — the permanent VCP guardrails for each pair (incl. ED wrong-version halts and policy arms).
