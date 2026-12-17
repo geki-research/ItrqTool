@@ -149,8 +149,8 @@ config-overridable via `SeverityOverrides`.
 | 4 | `structure.question-removed` | Structure | Error | `WithinYearStructureCheck` |
 | 5 | `structure.question-added` | Structure | Error | `WithinYearStructureCheck` |
 | 6 | `structure.question-row-shifted` | Structure | Error | `WithinYearStructureCheck` |
-| 7 | `constraint.answer-dv.validation-rule-changed` | FrozenConstraint | Error | `FrozenConstraintCell` (answer-dv) |
-| 8 | `constraint.material-change-dv.validation-rule-changed` | FrozenConstraint | Error | `FrozenConstraintCell` (material-change-dv) |
+| 7 | `constraint.answer-dv.validation-rule-changed` | FrozenConstraint | Error | `FrozenConstraintCell` (answer-dv); message names both rules (`Expected (template): …. Actual (response): ….`, `DvRuleMessages.RuleChanged`, since 2026-12-17) |
+| 8 | `constraint.material-change-dv.validation-rule-changed` | FrozenConstraint | Error | `FrozenConstraintCell` (material-change-dv); message as #7 |
 | 9 | `input-cell.answer.not-conformant` | InputConformance | Error | `DvConformanceCell` (answer) |
 | 10 | `input-cell.answer.dv-vocabulary-unresolvable` | InputConformance | Error | `DvConformanceCell` (answer) |
 | 11 | `input-cell.material-change.not-conformant` | InputConformance | Error | `DvConformanceCell` (material-change) |

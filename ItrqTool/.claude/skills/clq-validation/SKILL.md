@@ -104,6 +104,8 @@ check.
 |---|---|---|---|
 | `constraint.answer-validation-rule-changed` | Error | FrozenConstraint | Answer-cell DV rule differs from template (compared via `DvComparer.IsDvChangedFull`) |
 
+Message (since 2026-12-17, both CLQ versions): `Answer-cell data-validation rule at H68 differs from the template. Expected (template): …. Actual (response): ….` (`DvRuleMessages.RuleChanged`, `subject` = `Answer-cell data-validation rule`).
+
 ### Input validity (current answer)
 
 All three of these are **gated on the question being structurally joined** (`JoinedByXrefId` or

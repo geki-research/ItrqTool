@@ -136,7 +136,8 @@ deviation gated on a usable answer; deviation also on previous int-parseable ∈
 
 The string ids are internal routing keys (from `role:"answer-stability"`); they are NOT fields on the
 emitted finding — assert on `Check` + `Evaluation` + `CellAddresses` + a `CheckResult` substring. All three
-are config-overridable via `SeverityOverrides`.
+are config-overridable via `SeverityOverrides`. `validation-rule-changed` names both rules (since 2026-12-17): `Data-validation rule at K9 differs from the template.
+Expected (template): …. Actual (response): ….` (`DvRuleMessages.RuleChanged`).
 
 ## Workflow topology
 

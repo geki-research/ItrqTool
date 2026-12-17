@@ -323,6 +323,9 @@ on a second line; everything else (CLQ, RLE, findings not about one question) ca
 `cross-year.answer-deviation` is Information by default. GD/RLQ (relative) quote both values plus the material-change
 answer (L) (`DeviationMessages`); CLQ (absolute) keeps its message. Details: `rlq-validation`, `gd-validation`, `clq-validation`.
 
+**Standard rule — changed DV rule** (2026-12-17, all validators, shipped versions included): `…validation-rule-changed`
+names both rules (`DvRuleMessages.RuleChanged`).
+
 All validation stacks run on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core: a per-version
 record, a config, a `…Profile.Build` that composes declarative extension primitives, and a thin task that
 calls into `ValidationPipeline`. The core and its entry points (`Run`, `RunFromParsed`, `RunFromParsedGated`,

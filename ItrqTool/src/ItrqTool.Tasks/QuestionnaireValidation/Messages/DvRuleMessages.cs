@@ -16,8 +16,10 @@ public enum DvRuleBasis
 }
 
 /// <summary>
-/// Finding messages that name the data-validation rule(s) involved. Used by GD (its own per-answer
-/// checks) and by validators that opt in on the core checks (<c>describeRules: true</c>, e.g. RLE).
+/// Finding messages that name the data-validation rule(s) involved. <see cref="RuleChanged"/> is used by
+/// every frozen-constraint check (core <c>FrozenConstraintCell</c>, GD's own per-answer checks and the CLQ
+/// baseline); <see cref="NotConformant"/> by GD and by validators that opt in on the core conformance check
+/// (<c>describeRules: true</c>, e.g. RLE).
 /// </summary>
 public static class DvRuleMessages
 {
@@ -40,12 +42,17 @@ public static class DvRuleMessages
         return $"Value '{value}' at {cell} is not allowed by the data-validation rule. {ExpectedActual(template, response)}";
     }
 
-    /// <summary><c>constraint.{role}.validation-rule-changed</c>: the template's and the response's rule.</summary>
-    public static string RuleChanged(string cell, DvRule response, DvRule template)
+    /// <summary>
+    /// <c>constraint.{role}.validation-rule-changed</c>: the template's and the response's rule.
+    /// <paramref name="subject"/> opens the sentence (the CLQ baseline says <c>Answer-cell data-validation rule</c>).
+    /// </summary>
+    public static string RuleChanged(
+        string cell, DvRule response, DvRule template, string subject = "Data-validation rule")
     {
         ArgumentNullException.ThrowIfNull(response);
         ArgumentNullException.ThrowIfNull(template);
-        return $"Data-validation rule at {cell} differs from the template. {ExpectedActual(template, response)}";
+        ArgumentException.ThrowIfNullOrWhiteSpace(subject);
+        return $"{subject} at {cell} differs from the template. {ExpectedActual(template, response)}";
     }
 
     /// <summary>

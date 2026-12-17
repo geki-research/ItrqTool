@@ -69,8 +69,7 @@ public static class RleV01Profile
                     dvFormula2Selector: q => q.AnswerDvFormula2,
                     providedBySelector: q => q.ProvidedBy,
                     role:               "answer",
-                    column:             answer,
-                    describeRules:      true),
+                    column:             answer),
                 new RequiredInputCellAnyValue<RleQuestion>(
                     valueSelector:      q => q.Explanation,
                     providedBySelector: q => q.ProvidedBy,

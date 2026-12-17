@@ -30,7 +30,6 @@ public sealed class FrozenConstraintCell<T> : IExtensionCheck<T> where T : class
     private readonly Func<T, string?> _dvFormula2;
     private readonly Func<T, string?> _providedBy;
     private readonly Func<T, string?>? _requestedData;
-    private readonly bool _describeRules;
     private readonly string _column;
     private readonly string _ruleChangedId;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
@@ -44,7 +43,6 @@ public sealed class FrozenConstraintCell<T> : IExtensionCheck<T> where T : class
         string role,
         string column,
         FindingEvaluation ruleChangedDefault = FindingEvaluation.Error,
-        bool describeRules = false,
         Func<T, string?>? requestedDataSelector = null)
     {
         _dvType = dvTypeSelector ?? throw new ArgumentNullException(nameof(dvTypeSelector));
@@ -53,9 +51,6 @@ public sealed class FrozenConstraintCell<T> : IExtensionCheck<T> where T : class
         _dvFormula2 = dvFormula2Selector ?? throw new ArgumentNullException(nameof(dvFormula2Selector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
         _requestedData = requestedDataSelector;   // null → not applicable
-        // Optional: the message shows the expected (template) and actual (response) rule via
-        // DvRuleMessages. false keeps the default text (CLQ/RLQ).
-        _describeRules = describeRules;
         if (string.IsNullOrWhiteSpace(role)) throw new ArgumentException("role must be non-empty.", nameof(role));
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column = column;
@@ -93,9 +88,8 @@ public sealed class FrozenConstraintCell<T> : IExtensionCheck<T> where T : class
                 findings.Add(emitter.Emit(_ruleChangedId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
                     requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
-                    _describeRules
-                        ? DvRuleMessages.RuleChanged($"{_column}{row}", Rule(cur), Rule(tmpl))
-                        : $"Data-validation rule at {_column}{row} differs from the template."));
+                    // The message names the expected (template) and actual (response) rule.
+                    DvRuleMessages.RuleChanged($"{_column}{row}", Rule(cur), Rule(tmpl))));
             }
         }
         return findings;

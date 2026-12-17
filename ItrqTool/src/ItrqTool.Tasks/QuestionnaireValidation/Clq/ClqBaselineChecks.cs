@@ -1,6 +1,7 @@
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
+using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 using ItrqTool.Tasks.Shared;
 
 namespace ItrqTool.Tasks.QuestionnaireValidation.Clq;
@@ -122,7 +123,10 @@ public static class ClqBaselineChecks
                     findings.Add(emitter.Emit(ClqBaselineFinding.AnswerValidationRuleChanged,
                         $"{config.AnswerColumn}{row}", cur.QuestionNumber, cur.QuestionText,
                         requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
-                        $"Answer-cell data-validation rule at {config.AnswerColumn}{row} differs from the template."));
+                        DvRuleMessages.RuleChanged($"{config.AnswerColumn}{row}",
+                            new DvRule(roles.AnswerDvType(cur),  roles.AnswerDvOperator(cur),  roles.AnswerDvFormula(cur),  roles.AnswerDvFormula2(cur)),
+                            new DvRule(roles.AnswerDvType(tmpl), roles.AnswerDvOperator(tmpl), roles.AnswerDvFormula(tmpl), roles.AnswerDvFormula2(tmpl)),
+                            subject: "Answer-cell data-validation rule")));
                 }
             }
 

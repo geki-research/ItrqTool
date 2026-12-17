@@ -233,6 +233,23 @@ public sealed class ClqBaselineChecksTests
             && x.CellAddresses == "N10");   // NoPreviousBaseline companion
     }
 
+    [Fact]
+    public void AnswerValidationRuleChanged_MessageShowsExpectedAndActual()
+    {
+        var tmpl = Q(rowNumber: 10, xrefId: "X1",
+            dvType: "Decimal", dvOperator: "Between", dvFormula: "0", dvFormula2: "100");
+        var cur = Q(rowNumber: 10, xrefId: "X1",
+            dvType: "Decimal", dvOperator: "Between", dvFormula: "0", dvFormula2: "50",
+            answer: "1", strengths: "s");
+        var aligned = Aligned(cur, withinYear: WithinYearJoin.JoinedByXrefId, templateMatch: tmpl);
+
+        Run(Result(aligned: new[] { aligned }))
+            .Single(x => x.Check == ValidationCheck.FrozenConstraint).CheckResult
+            .Should().Be("Answer-cell data-validation rule at H10 differs from the template. " +
+                         "Expected (template): Decimal, between, 0 and 100. " +
+                         "Actual (response): Decimal, between, 0 and 50.");
+    }
+
     // ── Phase 3b: number-format ───────────────────────────────────────────────────
 
     [Fact]

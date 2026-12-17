@@ -50,6 +50,18 @@ public sealed class DvRuleMessagesTests
     }
 
     [Fact]
+    public void RuleChanged_Subject_OpensTheSentence()
+    {
+        DvRuleMessages.RuleChanged("H68",
+                response: new DvRule("Decimal", "Between", "0", "50", null),
+                template: new DvRule("Decimal", "Between", "0", "100", null),
+                subject: "Answer-cell data-validation rule")
+            .Should().Be("Answer-cell data-validation rule at H68 differs from the template. " +
+                         "Expected (template): Decimal, between, 0 and 100. " +
+                         "Actual (response): Decimal, between, 0 and 50.");
+    }
+
+    [Fact]
     public void RuleChanged_SameReadableForm_FallsBackToRawFields()
     {
         // Only the list spacing differs: both read "List: Yes | No".
