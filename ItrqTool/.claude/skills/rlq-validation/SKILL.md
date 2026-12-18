@@ -83,7 +83,7 @@ profile, patcher and checks are unchanged); `ToWorksheetSchema()` feeds the stru
 ## Allowed-empty answers (optional)
 
 The same list as GD's (see `gd-validation`): the optional parameter `allowedEmptyAnswersFullFilename` names an
-`AllowedEmptyAnswerList` file (`QuestionnaireValidation/Config/`, shared with GD; resolved like the structure
+`AllowedEmptyAnswerList` file (`QuestionnaireValidation/Config/`, shared with GD and CLQ; resolved like the structure
 files), mirroring the CURRENT structure file:
 
 ```json

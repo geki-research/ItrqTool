@@ -209,4 +209,35 @@ public sealed class RequiredInputCellTests
         findings[1].CellAddresses.Should().Be("K12");
         findings[1].Evaluation.Should().Be(FindingEvaluation.Fatal);
     }
+
+    // ── allowedBlank (the allowed-empty answers list) ───────────────────────────
+
+    private static RequiredInputCell<CheckTestQuestion> AllowingBlank(params string[] xrefIds) =>
+        new(q => q.Value, q => q.ProvidedBy, Role, Column, Allowed,
+            allowedBlank: q => xrefIds.Contains(q.XrefId));
+
+    [Fact]
+    public void AllowedBlank_OnlyListedBlankCellsAreExempt()
+    {
+        var primitive = AllowingBlank("X1");
+
+        var findings = primitive.Run(Align(
+            new CheckTestQuestion(10, null, XrefId: "X1"),    // listed, blank → exempt
+            new CheckTestQuestion(11, "  ", XrefId: "X2")),   // not listed, blank → missing
+            Emitter(primitive));
+
+        findings.Should().ContainSingle().Which.CellAddresses.Should().Be("K11");
+    }
+
+    [Fact]
+    public void AllowedBlank_ListedValueOutsideAllowedSet_StillReported()
+    {
+        var primitive = AllowingBlank("X1");
+
+        var f = primitive.Run(Align(new CheckTestQuestion(10, "Maybe", XrefId: "X1")), Emitter(primitive))
+            .Should().ContainSingle().Subject;
+
+        f.CellAddresses.Should().Be("K10");
+        f.Evaluation.Should().Be(FindingEvaluation.Fatal);
+    }
 }

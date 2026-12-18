@@ -19,12 +19,19 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Clq;
 /// </summary>
 public static class ClqBaselineChecks
 {
+    /// <param name="answerAllowedBlank">
+    /// Optional: true for a question whose answer may stay blank (listed in an
+    /// <see cref="Config.AllowedEmptyAnswerList"/>); its blank answer is not reported. A blank answer is never
+    /// usable, so the answer-dependent checks are skipped as for any blank answer. Null = every blank answer
+    /// is reported (the shipped behaviour).
+    /// </param>
     public static IReadOnlyList<ValidationFinding> Run<T>(
         AlignmentResult<T> alignment,
         ClqBaselineRoleMap<T> roles,
         IClqBaselineConfig config,
         FindingEmitter emitter,
-        string? previousXrefIdColumn = null)
+        string? previousXrefIdColumn = null,
+        Func<T, bool>? answerAllowedBlank = null)
         where T : class, IAlignmentIdentity
     {
         ArgumentNullException.ThrowIfNull(alignment);
@@ -142,10 +149,11 @@ public static class ClqBaselineChecks
 
             if (string.IsNullOrWhiteSpace(answer))
             {
-                findings.Add(emitter.Emit(ClqBaselineFinding.AnswerMissing,
-                    $"{config.AnswerColumn}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
-                    $"Answer cell {config.AnswerColumn}{row} is empty; the question was not answered."));
+                if (answerAllowedBlank?.Invoke(cur) != true)
+                    findings.Add(emitter.Emit(ClqBaselineFinding.AnswerMissing,
+                        $"{config.AnswerColumn}{row}", cur.QuestionNumber, cur.QuestionText,
+                        requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
+                        $"Answer cell {config.AnswerColumn}{row} is empty; the question was not answered."));
             }
             else if (!config.AllowedAnswers.Contains(answer, StringComparer.Ordinal))
             {

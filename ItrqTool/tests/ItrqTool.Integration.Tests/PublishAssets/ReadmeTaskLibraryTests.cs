@@ -337,6 +337,14 @@ public sealed class ReadmeTaskLibraryTests
                     AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("gd", "v02"))
                         .Keys.Should().NotBeEmpty(because);
                     break;
+                case "ControlLevelQuestionValidation_v01":
+                    AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("clq", "v01"))
+                        .Keys.Should().NotBeEmpty(because);
+                    break;
+                case "ControlLevelQuestionValidation_v02":
+                    AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("clq", "v02"))
+                        .Keys.Should().NotBeEmpty(because);
+                    break;
                 case "RiskLevelQuestionValidation_v01":
                     AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("rlq", "v01"))
                         .Keys.Should().NotBeEmpty(because);

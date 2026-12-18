@@ -8,6 +8,7 @@ using ItrqTool.Tasks.ControlLevelQuestionValidationV01;
 using ItrqTool.Tasks.QuestionnaireStructure;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
+using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 using ItrqTool.Tasks.Validation;
 using ItrqTool.Tasks.WorksheetStructure;
 
@@ -28,6 +29,10 @@ namespace ItrqTool.Tasks;
 /// (AppContext.BaseDirectory). Task settings: <c>allowedAnswers</c> and
 /// <c>deviationThreshold</c> (required) and <c>severityOverrides</c> (optional; <c>allowedStabilityAnswers</c>
 /// is v02's and rejected here) — see <see cref="ClqValidationTaskSettings"/>.
+/// Optional <c>allowedEmptyAnswersFullFilename</c>: an <see cref="AllowedEmptyAnswerList"/> file
+/// (questionnaire <c>clq</c>, version <c>v01</c> — the CURRENT structure file's) listing the questions, by
+/// XrefId, whose answer cells may be blank; every listed question must exist in the empty template,
+/// or the task fails.
 /// Optional <c>requestedDataNotApplicable</c>: the <c>RequestedData</c> text of findings the requested data
 /// does not apply to (default <c>N/A</c>; see <see cref="RequestedDataParameter"/>).
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>.
@@ -86,6 +91,11 @@ public sealed class ControlLevelQuestionValidationV01Task : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
+            // Optional: questions the current response may leave empty (AllowedEmptyAnswerList).
+            var allowedEmptyPath = TryGetParam(ctx, "allowedEmptyAnswersFullFilename", out var allowedEmptyRaw)
+                ? ConfigPathResolver.Resolve(allowedEmptyRaw)
+                : null;
+
             if (!TryGetInput(ctx, "currentResponse", out var currentPath, messages) ||
                 !TryGetInput(ctx, "emptyTemplate", out var templatePath, messages) ||
                 !TryGetInput(ctx, "previousResponse", out var previousPath, messages))
@@ -98,6 +108,8 @@ public sealed class ControlLevelQuestionValidationV01Task : IWorkflowTask
             var missing = new List<string>();
             if (!File.Exists(currentStructurePath))  missing.Add($"currentStructureFullFilename: {currentStructurePath}");
             if (!File.Exists(previousStructurePath)) missing.Add($"previousStructureFullFilename: {previousStructurePath}");
+            if (allowedEmptyPath is not null && !File.Exists(allowedEmptyPath))
+                missing.Add($"allowedEmptyAnswersFullFilename: {allowedEmptyPath}");
             if (!File.Exists(currentPath))  missing.Add($"currentResponse: {currentPath}");
             if (!File.Exists(templatePath)) missing.Add($"emptyTemplate: {templatePath}");
             if (!File.Exists(previousPath)) missing.Add($"previousResponse: {previousPath}");
@@ -125,11 +137,27 @@ public sealed class ControlLevelQuestionValidationV01Task : IWorkflowTask
             var config = structure.ToV01Config(settings!);
             var previousConfig = previousStructure.ToV01Config(settings!);
 
+            AllowedEmptyAnswerList? allowedEmpty = null;
+            if (allowedEmptyPath is not null)
+            {
+                try
+                {
+                    var allowedEmptyJson = await File.ReadAllTextAsync(allowedEmptyPath, ct);
+                    allowedEmpty = AllowedEmptyAnswerList.Load(allowedEmptyJson, structure.SchemaRef);
+                }
+                catch (ConfigException ex)
+                {
+                    messages.Add(new(MessageSeverity.Error,
+                        $"Allowed-empty answers file error ({allowedEmptyPath}): {ex.Message}", DateTimeOffset.Now));
+                    return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+                }
+            }
+
             ct.ThrowIfCancellationRequested();
 
             // RequestedData of findings it does not apply to (node parameter; default "N/A").
             var requestedDataNotApplicable = RequestedDataParameter.Read(ctx.Parameters);
-            var profile = ClqV01Profile.Build(config, previousConfig.XrefIdColumn)
+            var profile = ClqV01Profile.Build(config, previousConfig.XrefIdColumn, allowedEmpty?.Keys)
                 with { RequestedDataNotApplicable = requestedDataNotApplicable };
             var previousProfile = ClqV01Profile.Build(previousConfig);
 
@@ -142,6 +170,29 @@ public sealed class ControlLevelQuestionValidationV01Task : IWorkflowTask
                 messages.Add(new(MessageSeverity.Error,
                     $"Worksheet-structure schema asset error: {gate.AssetErrorReason}", DateTimeOffset.Now));
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+            }
+
+            // Every listed allowed-empty question must exist in the empty template, so a typo cannot
+            // silently stop protecting a question. ValidationPipeline.Run parses the template itself, so it is
+            // parsed once more here for its keys only (its parse messages are discarded: Run reports them).
+            // Skipped when the template cannot be trusted (it failed the structure gate or has a blank or
+            // duplicated XrefId): that run already reports it.
+            if (allowedEmpty is not null && gate.StructureFindings.Count == 0)
+            {
+                var templateQuestions = QuestionParser.Parse(
+                    _structureReader.ReadRows(templatePath, profile.SheetName),
+                    profile.Layout, profile.RecordFactory, new List<TaskMessage>());
+                if (HasCleanKeys(templateQuestions))
+                {
+                    var unknown = allowedEmpty.NotIn(templateQuestions.Select(q => q.XrefId!));
+                    if (unknown.Count > 0)
+                    {
+                        messages.Add(new(MessageSeverity.Error,
+                            $"Allowed-empty answers file error ({allowedEmptyPath}): not in the empty template: " +
+                            $"{string.Join(", ", unknown)}.", DateTimeOffset.Now));
+                        return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+                    }
+                }
             }
 
             IReadOnlyList<ValidationFinding> findings;
@@ -248,6 +299,11 @@ public sealed class ControlLevelQuestionValidationV01Task : IWorkflowTask
             {
                 [structure.SchemaRef] = structure.ToWorksheetSchema(),
             });
+
+    // True when every question of the workbook has a non-blank XrefId that no other question shares.
+    private static bool HasCleanKeys(IReadOnlyList<ClqV01Question> questions) =>
+        questions.All(q => !string.IsNullOrWhiteSpace(q.XrefId))
+        && questions.Select(q => q.XrefId).Distinct(StringComparer.Ordinal).Count() == questions.Count;
 
     private static bool TryGetParam(TaskExecutionContext ctx, string key, out string value)
     {

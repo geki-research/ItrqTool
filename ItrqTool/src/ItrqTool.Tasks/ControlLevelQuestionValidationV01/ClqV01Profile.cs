@@ -17,8 +17,18 @@ namespace ItrqTool.Tasks.ControlLevelQuestionValidationV01;
 // the JSON config — the profile CODE is v02's minus stability.
 public static class ClqV01Profile
 {
-    public static ValidationPipelineProfile<ClqV01Question> Build(ClqV01Config config, string? previousXrefIdColumn = null)
+    /// <param name="allowedEmptyAnswers">
+    /// Keys of the questions the current response may leave empty (<see cref="AllowedEmptyAnswerList.Keys"/>:
+    /// the bare XrefId, as a CLQ question has one answer); null = none (the shipped behaviour). A listed
+    /// question's blank answer is not reported.
+    /// </param>
+    public static ValidationPipelineProfile<ClqV01Question> Build(
+        ClqV01Config config, string? previousXrefIdColumn = null, IReadOnlySet<string>? allowedEmptyAnswers = null)
     {
+        // A question the allowed-empty list names (key = bare XrefId).
+        bool Listed(ClqV01Question q) =>
+            allowedEmptyAnswers?.Contains(AllowedEmptyAnswerList.AnswerKey(q.XrefId, null)) ?? false;
+
         var roleMap = new ClqBaselineRoleMap<ClqV01Question>(
             Guidance:                 q => q.Guidance,
             ChapterName:              q => q.ChapterName,
@@ -76,7 +86,8 @@ public static class ClqV01Profile
                  }),
             ],
             BaselineDescriptors: ClqBaselineFindings.All,
-            RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(alignment, roleMap, config, emitter, previousXrefIdColumn),
+            RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(
+                alignment, roleMap, config, emitter, previousXrefIdColumn, answerAllowedBlank: Listed),
             Extensions: []);
     }
 

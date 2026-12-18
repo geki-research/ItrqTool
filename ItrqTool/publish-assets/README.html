@@ -561,9 +561,24 @@ file of that day.</p>
       { "key": "allowedAnswers", "required": true, "description": "Answers allowed in the answer column (H), separated by semicolons, in the order the finding lists them.", "example": "1;2;3;4" },
       { "key": "deviationThreshold", "required": true, "description": "Absolute cross-year deviation that raises a finding, as a whole number (2: an answer that moved from 1 to 3 is reported, 1 to 2 is not).", "example": "2" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing questions that may stay blank; while such a question's answer is blank, it is not reported as missing. An answer that is filled in must still be an allowed answer. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["clq-v01.json"]
+    "configs": ["clq-v01.json"],
+    "files": [
+      {
+        "parameters": ["allowedEmptyAnswersFullFilename"],
+        "title": "Allowed-empty answers",
+        "notes": "Lists the questions that may stay blank, e.g. because they are answered elsewhere. version is the version of the current response (v01). Each question is written as its cross-reference id in the empty template. The task fails if a question is not in the empty template. reason is optional.",
+        "json": {
+          "questionnaire": "clq",
+          "version": "v01",
+          "allowedEmptyAnswers": [
+            { "answer": "<questionId>", "reason": "<why it may stay blank>" }
+          ]
+        }
+      }
+    ]
   },
   {
     "type": "ControlLevelQuestionValidation_v02",
@@ -586,9 +601,24 @@ file of that day.</p>
       { "key": "allowedStabilityAnswers", "required": true, "description": "Answers allowed in the answer-stability column (K), separated by semicolons.", "example": "Yes;No" },
       { "key": "deviationThreshold", "required": true, "description": "Absolute cross-year deviation that raises a finding, as a whole number (2: an answer that moved from 1 to 3 is reported, 1 to 2 is not).", "example": "2" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing questions that may stay blank; while such a question's answer is blank, it is not reported as missing, and neither is a blank answer-stability rating. An answer that is filled in must still be an allowed answer. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["clq-v02.json"]
+    "configs": ["clq-v02.json"],
+    "files": [
+      {
+        "parameters": ["allowedEmptyAnswersFullFilename"],
+        "title": "Allowed-empty answers",
+        "notes": "Lists the questions that may stay blank, e.g. because they are answered elsewhere. version is the version of the current response (v02). Each question is written as its cross-reference id in the empty template. The task fails if a question is not in the empty template. reason is optional.",
+        "json": {
+          "questionnaire": "clq",
+          "version": "v02",
+          "allowedEmptyAnswers": [
+            { "answer": "<questionId>", "reason": "<why it may stay blank>" }
+          ]
+        }
+      }
+    ]
   },
   {
     "type": "RiskLevelQuestionValidation_v01",

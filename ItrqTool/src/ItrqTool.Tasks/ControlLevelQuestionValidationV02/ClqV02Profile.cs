@@ -9,9 +9,19 @@ namespace ItrqTool.Tasks.ControlLevelQuestionValidationV02;
 
 public static class ClqV02Profile
 {
+    /// <param name="allowedEmptyAnswers">
+    /// Keys of the questions the current response may leave empty (<see cref="AllowedEmptyAnswerList.Keys"/>:
+    /// the bare XrefId, as a CLQ question has one answer); null = none (the shipped behaviour). A listed
+    /// question's blank answer (and its blank answer-stability rating) is not reported.
+    /// </param>
     public static ValidationPipelineProfile<ClqV02Question> Build(
-        ControlLevelQuestionValidationV02Config config, string? previousXrefIdColumn = null)
+        ControlLevelQuestionValidationV02Config config, string? previousXrefIdColumn = null,
+        IReadOnlySet<string>? allowedEmptyAnswers = null)
     {
+        // A question the allowed-empty list names (key = bare XrefId).
+        bool Listed(ClqV02Question q) =>
+            allowedEmptyAnswers?.Contains(AllowedEmptyAnswerList.AnswerKey(q.XrefId, null)) ?? false;
+
         var roleMap = new ClqBaselineRoleMap<ClqV02Question>(
             Guidance:                 q => q.Guidance,
             ChapterName:              q => q.ChapterName,
@@ -82,7 +92,8 @@ public static class ClqV02Profile
                  }),
             ],
             BaselineDescriptors: ClqBaselineFindings.All,
-            RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(alignment, roleMap, config, emitter, previousXrefIdColumn),
+            RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(
+                alignment, roleMap, config, emitter, previousXrefIdColumn, answerAllowedBlank: Listed),
             Extensions:
             [
                 new RequiredInputCell<ClqV02Question>(
@@ -90,7 +101,8 @@ public static class ClqV02Profile
                     providedBySelector: q => q.ProvidedBy,
                     role:               "answer-stability",
                     column:             config.AnswerStabilityColumn,
-                    allowed:            config.AllowedStabilityAnswers),
+                    allowed:            config.AllowedStabilityAnswers,
+                    allowedBlank:       Listed),
                 new FrozenConstraintCell<ClqV02Question>(
                     dvTypeSelector:     q => q.AnswerStabilityDvType,
                     dvOperatorSelector: q => q.AnswerStabilityDvOperator,

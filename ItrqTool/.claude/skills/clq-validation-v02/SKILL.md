@@ -68,7 +68,7 @@ to help the reader understand a finding:
 | | |
 |---|---|
 | **TaskType** | `ControlLevelQuestionValidation_v02` |
-| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): CLQ v02 structure files (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `allowedAnswers`, `allowedStabilityAnswers` and `deviationThreshold` (required), `severityOverrides` (optional); optional `requestedDataNotApplicable`. Same model and rules as v01 — see `clq-validation` "Structure files and task settings" (`ClqValidationTaskSettings.TryParse(parameters, withStability: true)`) |
+| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): CLQ v02 structure files (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `allowedAnswers`, `allowedStabilityAnswers` and `deviationThreshold` (required), `severityOverrides` (optional); optional `requestedDataNotApplicable`, `allowedEmptyAnswersFullFilename` (see `clq-validation`, "Allowed-empty answers"). Same model and rules as v01 — see `clq-validation` "Structure files and task settings" (`ClqValidationTaskSettings.TryParse(parameters, withStability: true)`) |
 | **Input** `currentResponse` | Current-year response workbook |
 | **Input** `emptyTemplate` | Empty auditor template workbook |
 | **Input** `previousResponse` | Previous-year response workbook |
@@ -112,7 +112,7 @@ legacy file; strict via `ConfigLoader.Load`). Override-key validation happens la
 `configs/clq-v02-validation-config.json` field for field (`StructureFileLegacyParityTests`); the legacy file itself
 (inject-only) stays pinned by `ClqV02ProductionConfigAssetTests`.
 
-## Profile (`ClqV02Profile.Build(config, previousXrefIdColumn = null) → ValidationPipelineProfile<ClqV02Question>`)
+## Profile (`ClqV02Profile.Build(config, previousXrefIdColumn = null, allowedEmptyAnswers = null) → ValidationPipelineProfile<ClqV02Question>`)
 
 - **Record** `ClqV02Question : IAlignmentIdentity` — 23 fields = v01's 18 + `AnswerStability` +
   `AnswerStabilityDvType/Formula/Operator/Formula2`.
@@ -124,6 +124,9 @@ legacy file; strict via `ConfigLoader.Load`). Override-key validation happens la
   file's XrefId letter) addresses a malformed previous-response key; null = this year's column.
 - **Extensions** (2): `RequiredInputCell` + `FrozenConstraintCell`, both `role:"answer-stability"`,
   `allowed` from `config.AllowedStabilityAnswers`, DV from the answer-stability DV fields.
+- **Allowed-empty list** (`allowedEmptyAnswers`, the `AllowedEmptyAnswerList.Keys`; bare XrefIds): a listed
+  question's blank answer is exempt in the baseline (`answerAllowedBlank`) and its blank answer-stability rating in
+  `RequiredInputCell` (`allowedBlank`, missing branch only; a value outside the allowed set is still reported).
 
 ## Findings
 

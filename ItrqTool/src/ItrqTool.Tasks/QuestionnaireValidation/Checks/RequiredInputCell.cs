@@ -31,8 +31,14 @@ public sealed class RequiredInputCell<T> : IExtensionCheck<T> where T : class, I
     private readonly IReadOnlyList<string> _allowed;
     private readonly string _missingId;
     private readonly string _notInSetId;
+    private readonly Func<T, bool>? _allowedBlank;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
 
+    /// <param name="allowedBlank">
+    /// Optional: true for a question whose cell may stay blank (e.g. listed in an
+    /// <see cref="Config.AllowedEmptyAnswerList"/>); a blank cell of such a question is not reported. A filled
+    /// value outside the allowed set is still reported. Null = every blank cell is reported (the shipped behaviour).
+    /// </param>
     public RequiredInputCell(
         Func<T, string?> valueSelector,
         Func<T, string?> providedBySelector,
@@ -41,8 +47,10 @@ public sealed class RequiredInputCell<T> : IExtensionCheck<T> where T : class, I
         IReadOnlyList<string> allowed,
         FindingEvaluation missingDefault = FindingEvaluation.Error,
         FindingEvaluation notInSetDefault = FindingEvaluation.Fatal,
-        Func<T, string?>? requestedDataSelector = null)
+        Func<T, string?>? requestedDataSelector = null,
+        Func<T, bool>? allowedBlank = null)
     {
+        _allowedBlank = allowedBlank;
         _value = valueSelector ?? throw new ArgumentNullException(nameof(valueSelector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
         _requestedData = requestedDataSelector;   // null → not applicable
@@ -83,10 +91,11 @@ public sealed class RequiredInputCell<T> : IExtensionCheck<T> where T : class, I
 
             if (string.IsNullOrWhiteSpace(value))
             {
-                findings.Add(emitter.Emit(_missingId,
-                    $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
-                    requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
-                    $"Required input cell {_column}{row} is empty; the value was not provided."));
+                if (_allowedBlank?.Invoke(cur) != true)
+                    findings.Add(emitter.Emit(_missingId,
+                        $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,
+                        requestedData: RequestedDataText.Resolve(_requestedData, cur, emitter), providedBy: _providedBy(cur),
+                        $"Required input cell {_column}{row} is empty; the value was not provided."));
             }
             else if (!_allowed.Contains(value, StringComparer.Ordinal))
             {

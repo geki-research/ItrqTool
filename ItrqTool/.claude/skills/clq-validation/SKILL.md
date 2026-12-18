@@ -1,6 +1,6 @@
 ---
 name: clq-validation
-description: CLQ_v01 validation task (ControlLevelQuestionValidationV01Task, TaskType "ControlLevelQuestionValidation_v01"). Within-year checks (structure, frozen values/constraints, input validity) and cross-year identity checks against the previous-year response. The 18 CLQ findings from ClqBaselineFindings.All (ids, default severities, ValidationCheck mapping, gating rules), structure file configs/clq-v01.json (ClqStructure, currentStructureFullFilename + previousStructureFullFilename, previous read with its own geometry, in-memory structure gate) and the task-setting node parameters (allowedAnswers, deviationThreshold — absolute whole number, severityOverrides; ClqValidationTaskSettings), the runtime config ClqV01Config (columns D/E/F/H/I/J/M/N — no K stability column, that is v02's extension; the legacy clq-v01-validation-config.json is read by CLQ inject only), DvPatcher mechanics (one DvRole: answer H), the file-source convention (StaticFileSource now / DynamicFileSource later), the five-node trial workflow topology, and the integration trial (193 real-question trio, 23 seeded findings). Load when working on the CLQ_v01 validation task, its config, the alignment engine, the check catalogue, or the trial scenario.
+description: CLQ_v01 validation task (ControlLevelQuestionValidationV01Task, TaskType "ControlLevelQuestionValidation_v01"). Within-year checks (structure, frozen values/constraints, input validity) and cross-year identity checks against the previous-year response. The 18 CLQ findings from ClqBaselineFindings.All (ids, default severities, ValidationCheck mapping, gating rules), structure file configs/clq-v01.json (ClqStructure, currentStructureFullFilename + previousStructureFullFilename, previous read with its own geometry, in-memory structure gate) and the task-setting node parameters (allowedAnswers, deviationThreshold — absolute whole number, severityOverrides; ClqValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose answer may be blank), the runtime config ClqV01Config (columns D/E/F/H/I/J/M/N — no K stability column, that is v02's extension; the legacy clq-v01-validation-config.json is read by CLQ inject only), DvPatcher mechanics (one DvRole: answer H), the file-source convention (StaticFileSource now / DynamicFileSource later), the five-node trial workflow topology, and the integration trial (193 real-question trio, 23 seeded findings). Load when working on the CLQ_v01 validation task, its config, the alignment engine, the check catalogue, or the trial scenario.
 ---
 
 # CLQ_v01 — Control-Level-Question validation
@@ -18,7 +18,7 @@ response is read in its own geometry) wires read → parse → DV-patch → alig
 | | |
 |---|---|
 | **TaskType** | `ControlLevelQuestionValidation_v01` |
-| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): CLQ v01 structure files (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `allowedAnswers` (required, `;`-separated, e.g. `1;2;3;4`), `deviationThreshold` (required, absolute whole number > 0, e.g. `2`), `severityOverrides` (optional) — see "Structure files and task settings"; optional `requestedDataNotApplicable` — `RequestedData` of every finding (CLQ has no requested-type column; default `N/A`; see the `RequestedData` convention in `clq-validation-v02`) |
+| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): CLQ v01 structure files (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `allowedAnswers` (required, `;`-separated, e.g. `1;2;3;4`), `deviationThreshold` (required, absolute whole number > 0, e.g. `2`), `severityOverrides` (optional) — see "Structure files and task settings"; optional `requestedDataNotApplicable` — `RequestedData` of every finding (CLQ has no requested-type column; default `N/A`; see the `RequestedData` convention in `clq-validation-v02`); optional `allowedEmptyAnswersFullFilename` (see "Allowed-empty answers") |
 | **Input** `currentResponse` | Current-year response workbook path (wired from the file-source task) |
 | **Input** `emptyTemplate` | Empty auditor template workbook path (wired from file-source) |
 | **Input** `previousResponse` | Previous-year response workbook path (wired from file-source) |
@@ -66,6 +66,30 @@ read by CLQ validation; CLQ inject still reads them (see `inject-tasks`) — do 
 `StructureFileLegacyParityTests` pin that the structure file plus the legacy settings equal the legacy config field
 for field (and that the trial workflow's settings are the legacy ones); `ClqV01ProductionConfigAssetTests` still pin
 the legacy config.
+
+## Allowed-empty answers (optional)
+
+The same list as GD's and RLQ's (`AllowedEmptyAnswerList`, `QuestionnaireValidation/Config/`; see `gd-validation`):
+the optional parameter `allowedEmptyAnswersFullFilename` names a file mirroring the CURRENT structure file
+(`{ "questionnaire": "clq", "version": "v01", "allowedEmptyAnswers": [ { "answer": "<XrefId>", "reason": "…" } ] }`).
+
+- A CLQ question has one answer, so its key is the bare **XrefId**; `qid:answerId` loads but never matches, so it
+  fails the template check.
+- Effect: a listed question's blank answer (H) gives no `input-cell.answer-missing` (`ClqBaselineChecks.Run`
+  optional `answerAllowedBlank`, passed by `ClqV0xProfile.Build(config, previousXrefIdColumn, allowedEmptyAnswers)`).
+  A blank answer is never usable, so strengths/weaknesses, deviation and previous-answer-unusable are skipped as for
+  any blank answer; previous-answer-altered (F) still runs. A filled answer outside `allowedAnswers` is still
+  reported. v02 also exempts the blank answer-stability rating (see `clq-validation-v02`). No new finding id.
+- Every listed key must be an XrefId of the empty template, else `Succeeded:false` ("Allowed-empty answers file
+  error (…): not in the empty template: …"). `ValidationPipeline.Run` parses the template itself, so the task parses
+  it once more for its keys (only when the list is given; those parse messages are discarded). The check is skipped
+  on a structure-gate mismatch or a blank/duplicated template XrefId.
+- Parameter absent → identical to the shipped behaviour.
+- Tests: `ClqBaselineChecksTests` (answerAllowedBlank), `ClqValidationTaskTests` (both tasks: blank listed answer,
+  missing file, wrong questionnaire/version, key not in template, malformed template key),
+  `ClqV02/ClqAllowedEmptyAnswersPerturbationTests` (both tasks, production trio, exact set: listed blank answer
+  (+ v02 stability) silent, unlisted blank answer reported, listed answer outside the allowed set reported; unknown key
+  fails the task).
 
 ## Runtime config (`ClqV01Config`)
 

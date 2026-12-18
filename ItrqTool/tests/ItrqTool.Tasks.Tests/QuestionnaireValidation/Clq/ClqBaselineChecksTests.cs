@@ -651,4 +651,55 @@ public sealed class ClqBaselineChecksTests
 
         findings.Should().NotContain(x => x.Check == ValidationCheck.Deviation);
     }
+
+    // ── answerAllowedBlank (the allowed-empty answers list) ─────────────────────
+
+    private static IReadOnlyList<ValidationFinding> RunAllowingBlank(
+        AlignmentResult<TestBaselineQuestion> alignment, params string[] listed)
+        => ClqBaselineChecks.Run(alignment, DefaultRoles, ClqBaselineTestHarness.Config(), Emitter(),
+            answerAllowedBlank: q => listed.Contains(q.XrefId));
+
+    [Fact]
+    public void AnswerAllowedBlank_ListedBlankAnswer_NoAnswerMissing()
+    {
+        var findings = RunAllowingBlank(Result(aligned: new[] { Aligned(Q(rowNumber: 10, xrefId: "X1", answer: null)) }), "X1");
+
+        // Only the NoPreviousBaseline companion of the default Neither row remains.
+        findings.Should().ContainSingle().Which.CellAddresses.Should().Be("N10");
+    }
+
+    [Fact]
+    public void AnswerAllowedBlank_UnlistedBlankAnswer_StillReported()
+    {
+        var findings = RunAllowingBlank(Result(aligned: new[]
+        {
+            Aligned(Q(rowNumber: 10, xrefId: "X1", answer: null)),
+            Aligned(Q(rowNumber: 11, xrefId: "X2", answer: null)),
+        }), "X1");
+
+        findings.Where(f => f.Check == ValidationCheck.MissingResponse)
+            .Should().ContainSingle().Which.CellAddresses.Should().Be("H11");
+    }
+
+    [Fact]
+    public void AnswerAllowedBlank_ListedAnswerOutsideAllowedSet_StillReported()
+    {
+        var findings = RunAllowingBlank(Result(aligned: new[] { Aligned(Q(rowNumber: 10, xrefId: "X1", answer: "X")) }), "X1");
+
+        findings.Should().ContainSingle(f => f.Check == ValidationCheck.MissingResponse
+            && f.Evaluation == FindingEvaluation.Fatal && f.CellAddresses == "H10");
+    }
+
+    // A blank answer is never usable, so no strengths/weaknesses and no deviation checks run for it.
+    [Fact]
+    public void AnswerAllowedBlank_ListedBlankAnswer_NoDependentFindings()
+    {
+        var cur  = Q(rowNumber: 10, xrefId: "X1", answer: null, strengths: null, weaknesses: null);
+        var prev = Q(rowNumber: 10, xrefId: "X1", answer: "4");
+        var findings = RunAllowingBlank(Result(aligned: new[]
+            { Aligned(cur, crossYear: CrossYearOutcome.Agree, previousMatch: prev) }), "X1");
+
+        // previousAnswer (null) vs the previous answer "4": the frozen injected-value check still runs.
+        findings.Should().ContainSingle().Which.CellAddresses.Should().Be("F10");
+    }
 }

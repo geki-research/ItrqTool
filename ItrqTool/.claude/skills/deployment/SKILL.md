@@ -56,7 +56,7 @@ All copyable JSON sits in ONE slide-in side panel (`#json-panel`), opened by a c
 - **Task JSON**: the workflow node from `skeletonOf` (id, type, inputs, outputs, required parameters; the
   optional ones are added by the panel's "Include optional parameters" checkbox).
 - **Files you supply**: `files[]`, an example of every JSON file the task reads that does not ship in
-  `configs/` (the GD/RLQ `allowedEmptyAnswersFullFilename` list, the CLQ/RLQ/GD diff layouts).
+  `configs/` (the GD/RLQ/CLQ `allowedEmptyAnswersFullFilename` list, the CLQ/RLQ/GD diff layouts).
 
 Wide windows (>= 1160 px) move the page content left for the panel; narrower ones are overlaid.
 
