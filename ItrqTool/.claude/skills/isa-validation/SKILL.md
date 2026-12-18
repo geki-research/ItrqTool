@@ -95,9 +95,16 @@ is not listed in this year's table (B4:B535).`
 
 Not checked (user decision): the scope text's content, cross-year date changes, the DV past row 535.
 
-**Known core behaviour (shared with GCL):** the Date DV conformance falls back to an invariant date parse
-of the text, so a TEXT cell such as `March 2019` conforms (a text like `early 2019` does not). The date-order
-check uses native dates only and skips such a text.
+**Text in a date cell — an edge case, left as is (user decision 2026-12-18):** for a cell that holds TEXT, the
+shared Date DV conformance check (`DvConformanceEvaluator`, every validator) reads the text as a number, else as an
+invariant (US/English) date. So text such as `March 2019`, `12/31/2025` or `2024` conforms, while `early 2019` or
+`31.12.2025` does not. This is largely academic: every date the validators expect carries a template Date DV (2025
+template: GD, RLQ, RLE, RLCS, GCL, ISA), and with the DV in place Excel rejects typed non-dates and stores a typed
+`March 2019` as a real date. A typed `2024` becomes the number 2024, which Excel's own rule also accepts. Text gets
+in only through paste-values (which bypasses the DV but keeps it) or a file written by another tool; a normal
+paste replaces the DV and is reported as `validation-rule-changed`. The date-order check uses native dates only
+and skips a text cell. Do not change the shared check for this without a decision: it would change shipped
+versions' findings (VCP).
 
 ## Tests and trials
 
