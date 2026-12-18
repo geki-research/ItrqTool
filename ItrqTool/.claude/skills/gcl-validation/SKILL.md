@@ -9,7 +9,8 @@ description: GCL validation task — GrossCostsLossesValidation_v01 (GrossCostsL
 `GrossCostsLossesValidation/`) validates the current-year "Gross costs and losses" sheet against the empty
 auditor template, emitting a `ValidationReport` for the `FeedbackChecklistAssembler`. Second small-sheet
 validator after RLE; built in RLE's shape but self-contained (duplicate-and-defer, user decision 2026-12-18:
-the sheets share little beyond the gate wiring). Decisions below are the user's, 2026-12-18.
+the sheets share little beyond the gate wiring). `isa-validation` copies GCL's table pieces; extract them
+when Entities in scope (the third table sheet) arrives. Decisions below are the user's, 2026-12-18.
 
 Inputs `currentResponse` / `emptyTemplate` (**no previous response**: the incidents belong to one reference
 year, so there is no cross-year check); output `report`. `Succeeded:false` only for missing/invalid

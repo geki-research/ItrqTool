@@ -823,6 +823,28 @@ file of that day.</p>
     "configs": ["gcl-v01.json"]
   },
   {
+    "type": "InformationSharingAgreementsValidation_v01",
+    "family": "Validation",
+    "title": "Validate an Information sharing agreements (ISA) v01 response",
+    "summary": "Checks the current year's Information sharing agreements sheet: every agreement row in use needs a unique name (spaces and capitals ignored), a date of validation and a scope; the dates must match the template's date rule, and a date of cessation (optional) must not be before the date of validation. An agreement that last year's response lists without a date of cessation must be listed again (with or without one); if it is missing, that is a warning. Gaps between agreement rows and content below the table are warnings.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's ISA v01 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty ISA v01 auditor template.", "example": "load-empty-template.output" },
+      { "key": "previousResponse", "description": "Previous year's ISA v01 response.", "example": "load-previous-response.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "isa-v01-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "currentStructureFullFilename", "required": true, "description": "ISA v01 structure file for this year's response and template: sheet, title, agreement table rows and columns.", "example": "configs/isa-v01.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "ISA v01 structure file for last year's response (name the same file again when the layout did not change).", "example": "configs/isa-v01.json" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.agreement-not-listed=Error. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.agreement-not-listed=Error" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
+    ],
+    "configs": ["isa-v01.json"]
+  },
+  {
     "type": "FeedbackChecklistAssembler",
     "family": "Reporting",
     "title": "Turn validation findings into a feedback checklist",

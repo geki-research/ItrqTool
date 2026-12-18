@@ -1,0 +1,18 @@
+{
+  "questionnaire": "isa",
+  "version": "v01",
+  "formatVersion": 1,
+  "sheetName": "Information sharing agreements",
+  "title": { "column": "B", "row": 2, "text": "Information-sharing arrangements in line with Article 45 of Regulation (EU) 2022/2554" },
+  "table": {
+    "headerRow": 3,
+    "firstRow": 4,
+    "lastRow": 535,
+    "columns": {
+      "name":           { "column": "B", "header": "Name" },
+      "validationDate": { "column": "C", "header": "Date of validation of membership" },
+      "cessationDate":  { "column": "D", "header": "Date of cessation of membership" },
+      "scope":          { "column": "E", "header": "Scope of information exchange" }
+    }
+  }
+}

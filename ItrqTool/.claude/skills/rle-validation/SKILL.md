@@ -10,9 +10,9 @@ description: RLE validation task — RiskLevelExposureValidation_v01 (RiskLevelE
 empty auditor template and the previous-year response, emitting a `ValidationReport` for the
 `FeedbackChecklistAssembler`. It decided BLG-0065 for RLE: a special-purpose, versioned stack on the
 QuestionnaireValidation core, configured like GD (structure file + node parameters). More small-sheet
-validators follow: Gross costs and losses is built (`gcl-validation`, self-contained — the table-shaped sheet
-shared too little to extract, user decision 2026-12-18); Information sharing agreements and Entities in scope
-are still to come. Extract the shared shape (structure DTO, cell reader, aligner) when a later sheet shows what
+validators follow: Gross costs and losses (`gcl-validation`) and Information sharing agreements
+(`isa-validation`) are built, both self-contained (user decisions 2026-12-18); Entities in scope is still to
+come. Extract the shared shape (structure DTO, cell reader, aligner) when a later sheet shows what
 is common — RLE is duplicate-and-defer.
 
 Inputs `currentResponse` / `emptyTemplate` / `previousResponse`; output `report`. `Succeeded:false` only for

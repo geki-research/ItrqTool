@@ -240,7 +240,7 @@ This codebase uses Claude Code's layered documentation model:
   names the skill explicitly to force-load it. Sheet-specific specs and infrequent task guides (publishing) live
   here. Current skills: `diff-task-conventions`, `clq-diff`, `rlq-diff`, `gd-diff`,
   `cell-range-diff`, `clq-validation`, `clq-validation-v02`, `rlq-validation`, `gd-validation`,
-  `rle-validation`, `gcl-validation`, `inject-tasks`, `identity-check`, `auditor-change-runbook`, `presentation-conventions`, `json-editor`,
+  `rle-validation`, `gcl-validation`, `isa-validation`, `inject-tasks`, `identity-check`, `auditor-change-runbook`, `presentation-conventions`, `json-editor`,
   `deployment`, `file-tasks`.
 
 **Hard constraints never move out of CLAUDE.md.** Every non-negotiable rule, the conservative-input posture,

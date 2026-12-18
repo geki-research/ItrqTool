@@ -31,7 +31,8 @@ publish/
   appsettings.json
   schemas/              8 structure schemas (*.structure.json, one per supported sheet version:
                         clq/rlq/gd/rlq-ed × v01/v02)
-  configs/              22 configs (*.json): 9 structure files (clq/rlq/rlq-ed/gd × v01/v02, rle-v01),
+  configs/              24 configs (*.json): 11 structure files (clq/rlq/rlq-ed/gd × v01/v02, rle-v01,
+                        gcl-v01, isa-v01),
                         6 legacy validation configs (read by CLQ/RLQ/GD inject only),
                         4 inject (clq/gd/rlq/rlq-ed), 2 ED column maps, 1 feedback-checklist assembler
   workflows/            empty — workflows are supplied manually post-deploy (wiped by publish.ps1)

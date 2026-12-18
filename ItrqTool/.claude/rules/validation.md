@@ -15,6 +15,7 @@ paths:
   - "tests/ItrqTool.Integration.Tests/GdV0*/**"
   - "tests/ItrqTool.Integration.Tests/RleV0*/**"
   - "tests/ItrqTool.Integration.Tests/GclV0*/**"
+  - "tests/ItrqTool.Integration.Tests/IsaV0*/**"
   - "configs/**"
 ---
 
@@ -28,7 +29,7 @@ Questionnaire **validation** tasks check a current-year response against the emp
 (within-year: structure, frozen values, frozen constraints, input validity) and the previous-year
 response (cross-year: question identity), emitting a `ValidationReport` consumed by
 `FeedbackChecklistAssembler`. They are documented in skills, loaded on demand:
-`.claude/skills/{clq-validation,clq-validation-v02,rlq-validation,gd-validation,rle-validation,gcl-validation}/SKILL.md`.
+`.claude/skills/{clq-validation,clq-validation-v02,rlq-validation,gd-validation,rle-validation,gcl-validation,isa-validation}/SKILL.md`.
 
 **Standard rule — auditor rewording** (PO decision 2026-12-14, all response validators, shipped versions included):
 when the response's question text is identical to the empty template's, a wording change since last year is the
@@ -60,6 +61,7 @@ version's skill:
 | `GeneralDataValidation_v01`; `GeneralDataValidation_v02_prev_v01` (v02 current/template, v01 previous) | `gd-validation` |
 | `RiskLevelExposureValidation_v01` (sheet "IT Risk Level Assessment") | `rle-validation` |
 | `GrossCostsLossesValidation_v01` (sheet "Gross costs and losses"; template only, no previous response) | `gcl-validation` |
+| `InformationSharingAgreementsValidation_v01` (sheet "Information sharing agreements") | `isa-validation` |
 
 ### Implementing an auditor-mandated column change
 
