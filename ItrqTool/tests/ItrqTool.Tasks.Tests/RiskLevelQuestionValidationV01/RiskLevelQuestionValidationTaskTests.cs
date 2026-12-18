@@ -56,7 +56,7 @@ public sealed class RiskLevelQuestionValidationTaskTests
     // One section header row and one question row right below it.
     private static IReadOnlyList<ExcelRowStructure> Rows(
         string version, string answer = "5", string? providedBy = null, string? xrefId = null,
-        int sectionHeaderRow = 3, string xref = "R-SEC-01")
+        int sectionHeaderRow = 3, string xref = "R-SEC-01", string materialChange = "No")
     {
         var (p, x) = Letters(version);
         return
@@ -68,7 +68,7 @@ public sealed class RiskLevelQuestionValidationTaskTests
                 ["D"] = new("Number of incidents?", null, null, null),
                 ["F"] = new("Count", null, null, null),   // requested type → findings' RequestedData
                 ["H"] = new(answer, null, null, null),
-                ["L"] = new("No", null, null, null),
+                ["L"] = new(materialChange, null, null, null),
                 [providedBy ?? p] = new("Unit-A", null, null, null),
                 [xrefId ?? x] = new(xref, null, null, null),
             }),
@@ -590,5 +590,120 @@ public sealed class RiskLevelQuestionValidationTaskTests
         var act = async () => await MakeTask(version, Reader(version)).ExecuteAsync(Ctx(dir, version, i, out _), cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
+    });
+
+    // ── allowedEmptyAnswersFullFilename (AllowedEmptyAnswerList) ────────────────
+
+    private static string AllowedEmptyJson(string version, string questionnaire, params string[] answers)
+    {
+        var entries = string.Join(", ", answers.Select(a => "{ \"answer\": \"" + a + "\" }"));
+        return $$"""
+            { "questionnaire": "{{questionnaire}}", "version": "{{version}}", "allowedEmptyAnswers": [ {{entries}} ] }
+            """;
+    }
+
+    private static Dictionary<string, string> WithAllowedEmpty(string version, string path)
+    {
+        var settings = DefaultSettings(version);
+        settings["allowedEmptyAnswersFullFilename"] = path;
+        return settings;
+    }
+
+    // The current response leaves H and L of R-SEC-01 blank: reported without the list, silent with it.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_AllowedEmpty_ListedQuestion_BlankAnswerAndMaterialChange_AreNotReported(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var listPath = Path.Combine(dir, "allowed-empty.json");
+        File.WriteAllText(listPath, AllowedEmptyJson(version, "rlq", "R-SEC-01"));
+        var reader = Reader(version);
+        reader.ReadRows(i.Current, Sheet).Returns(Rows(version, answer: "", materialChange: ""));
+
+        var without = await MakeTask(version, reader).ExecuteAsync(Ctx(dir, version, i, out var reportPath1), CancellationToken.None);
+        without.Succeeded.Should().BeTrue(string.Join("; ", without.Messages.Select(m => m.Text)));
+        (await Report(reportPath1)).Findings.Where(f => f.Check == ValidationCheck.MissingResponse)
+            .Select(f => f.CellAddresses).Should().BeEquivalentTo("H4", "L4");
+
+        var with = await MakeTask(version, reader)
+            .ExecuteAsync(Ctx(dir, version, i, out var reportPath2, settings: WithAllowedEmpty(version, listPath)), CancellationToken.None);
+        with.Succeeded.Should().BeTrue(string.Join("; ", with.Messages.Select(m => m.Text)));
+        (await Report(reportPath2)).Findings.Should().NotContain(f => f.Check == ValidationCheck.MissingResponse);
+    });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_AllowedEmpty_FileMissing_Fails(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var listPath = Path.Combine(dir, "missing.json");
+
+        var result = await MakeTask(version, Reader(version))
+            .ExecuteAsync(Ctx(dir, version, i, out _, settings: WithAllowedEmpty(version, listPath)), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .Be($"File(s) not found: allowedEmptyAnswersFullFilename: {listPath}");
+    });
+
+    // The list mirrors the current structure file: a GD list (or another version) is refused.
+    [Theory]
+    [InlineData("v01", "gd", "v01", "questionnaire must be 'rlq'")]
+    [InlineData("v02", "rlq", "v01", "version must be 'v02'")]
+    public Task ExecuteAsync_AllowedEmpty_WrongQuestionnaireOrVersion_Fails(
+        string version, string listQuestionnaire, string listVersion, string expected) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var listPath = Path.Combine(dir, "allowed-empty.json");
+        File.WriteAllText(listPath, AllowedEmptyJson(listVersion, listQuestionnaire, "R-SEC-01"));
+
+        var result = await MakeTask(version, Reader(version))
+            .ExecuteAsync(Ctx(dir, version, i, out _, settings: WithAllowedEmpty(version, listPath)), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .StartWith($"Allowed-empty answers file error ({listPath}): ").And.Contain(expected);
+    });
+
+    // A key the template does not have fails the task; RLQ keys are bare XrefIds, so qid:answerId never matches.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_AllowedEmpty_KeyNotInTemplate_FailsNamingIt(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var listPath = Path.Combine(dir, "allowed-empty.json");
+        File.WriteAllText(listPath, AllowedEmptyJson(version, "rlq", "R-SEC-01", "R-SEC-99", "R-SEC-01:A-01"));
+
+        var result = await MakeTask(version, Reader(version))
+            .ExecuteAsync(Ctx(dir, version, i, out var reportPath, settings: WithAllowedEmpty(version, listPath)), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().Contain(m => m.Severity == MessageSeverity.Error &&
+            m.Text == $"Allowed-empty answers file error ({listPath}): not in the empty template: R-SEC-99, R-SEC-01:A-01.");
+        File.Exists(reportPath).Should().BeFalse();
+    });
+
+    // A template with a blank key can't be trusted: the template check is skipped and the gate reports the key.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_AllowedEmpty_MalformedTemplateKey_SkipsTheTemplateCheck(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var listPath = Path.Combine(dir, "allowed-empty.json");
+        File.WriteAllText(listPath, AllowedEmptyJson(version, "rlq", "R-SEC-99"));
+        var reader = Reader(version);
+        reader.ReadRows(i.Template, Sheet).Returns(Rows(version, xref: ""));
+
+        var result = await MakeTask(version, reader)
+            .ExecuteAsync(Ctx(dir, version, i, out var reportPath, settings: WithAllowedEmpty(version, listPath)), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(string.Join("; ", result.Messages.Select(m => m.Text)));
+        var report = await Report(reportPath);
+        report.Halted.Should().BeTrue();
+        report.Findings.Should().OnlyContain(f => f.Check == ValidationCheck.Structure && f.Evaluation == FindingEvaluation.Fatal);
     });
 }

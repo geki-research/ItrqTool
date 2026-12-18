@@ -1,13 +1,12 @@
 using System.Text.Json.Nodes;
 using FluentAssertions;
-using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.WorksheetStructure;
 using Xunit;
 
-namespace ItrqTool.Tasks.Tests.GeneralData;
+namespace ItrqTool.Tasks.Tests.QuestionnaireValidation;
 
-public sealed class GdAllowedEmptyAnswersTests
+public sealed class AllowedEmptyAnswerListTests
 {
     private static readonly WorksheetSchemaRef GdV02 = new("gd", "v02");
 
@@ -22,14 +21,14 @@ public sealed class GdAllowedEmptyAnswersTests
     };
 
     private static Action Loading(JsonObject json, WorksheetSchemaRef structure) =>
-        () => GdAllowedEmptyAnswers.Load(json.ToJsonString(), structure);
+        () => AllowedEmptyAnswerList.Load(json.ToJsonString(), structure);
 
     [Theory]
     [InlineData("v01")]
     [InlineData("v02")]
     public void ValidList_Loads_WithTrimmedKeys(string version)
     {
-        var list = GdAllowedEmptyAnswers.Load(Valid(version).ToJsonString(), new WorksheetSchemaRef("gd", version));
+        var list = AllowedEmptyAnswerList.Load(Valid(version).ToJsonString(), new WorksheetSchemaRef("gd", version));
 
         list.Keys.Should().BeEquivalentTo(["G-ST-05:A-02", "G-OV-03"]);
         list.AllowedEmptyAnswers![0]!.Reason.Should().Be("sum of A-01 and A-03");
@@ -42,7 +41,7 @@ public sealed class GdAllowedEmptyAnswersTests
         var json = Valid();
         json["allowedEmptyAnswers"] = new JsonArray();
 
-        GdAllowedEmptyAnswers.Load(json.ToJsonString(), GdV02).Keys.Should().BeEmpty();
+        AllowedEmptyAnswerList.Load(json.ToJsonString(), GdV02).Keys.Should().BeEmpty();
     }
 
     [Theory]
@@ -94,7 +93,7 @@ public sealed class GdAllowedEmptyAnswersTests
     [Fact]
     public void NotIn_ReturnsListedAnswersMissingFromTheTemplate_InFileOrder()
     {
-        var list = GdAllowedEmptyAnswers.Load(Valid().ToJsonString(), GdV02);
+        var list = AllowedEmptyAnswerList.Load(Valid().ToJsonString(), GdV02);
 
         list.NotIn(["G-OV-03", "G-ST-05:A-01"]).Should().Equal("G-ST-05:A-02");
         list.NotIn(["G-OV-03", "G-ST-05:A-02"]).Should().BeEmpty();
@@ -105,7 +104,7 @@ public sealed class GdAllowedEmptyAnswersTests
     [InlineData("Q1", "A-01", "Q1:A-01")]
     public void AnswerKey_IsQidOrQidColonAnswerId(string qid, string? answerId, string expected)
     {
-        GdAllowedEmptyAnswers.AnswerKey(qid, answerId).Should().Be(expected);
+        AllowedEmptyAnswerList.AnswerKey(qid, answerId).Should().Be(expected);
     }
 
     [Theory]
@@ -119,7 +118,7 @@ public sealed class GdAllowedEmptyAnswersTests
     {
         var listed = new HashSet<string>(StringComparer.Ordinal) { "Q1", "Q2:A-02" };
 
-        GdAllowedEmptyAnswers.IsAllowedBlank(listed, qid, answerId, value).Should().Be(expected);
-        GdAllowedEmptyAnswers.IsAllowedBlank(null, qid, answerId, value).Should().BeFalse("there is no list");
+        AllowedEmptyAnswerList.IsAllowedBlank(listed, qid, answerId, value).Should().Be(expected);
+        AllowedEmptyAnswerList.IsAllowedBlank(null, qid, answerId, value).Should().BeFalse("there is no list");
     }
 }

@@ -610,9 +610,24 @@ file of that day.</p>
       { "key": "deviationThreshold", "required": true, "description": "Relative cross-year deviation that raises a finding, as a fraction with a decimal point (0.25 = 25 %).", "example": "0.25" },
       { "key": "deviationMinimumValue", "required": false, "description": "Smallest value at which the cross-year deviation is checked: the larger of the current and the previous value (ignoring the sign) must be at least this, so small numbers such as 2 to 4 are not reported. Default 0 (every value is checked).", "example": "10" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing questions that may stay blank; while such a question's answer is blank, neither it, its material-change answer nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["rlq-v01.json"]
+    "configs": ["rlq-v01.json"],
+    "files": [
+      {
+        "parameters": ["allowedEmptyAnswersFullFilename"],
+        "title": "Allowed-empty answers",
+        "notes": "Lists the questions that may stay blank, e.g. because they are calculated elsewhere. version is the version of the current response (v01). Each question is written as its cross-reference id in the empty template. The task fails if a question is not in the empty template. reason is optional.",
+        "json": {
+          "questionnaire": "rlq",
+          "version": "v01",
+          "allowedEmptyAnswers": [
+            { "answer": "<questionId>", "reason": "<why it may stay blank>" }
+          ]
+        }
+      }
+    ]
   },
   {
     "type": "RiskLevelQuestionValidation_v02",
@@ -635,9 +650,24 @@ file of that day.</p>
       { "key": "deviationMinimumValue", "required": false, "description": "Smallest value at which the cross-year deviation is checked: the larger of the current and the previous value (ignoring the sign) must be at least this, so small numbers such as 2 to 4 are not reported. Default 0 (every value is checked).", "example": "10" },
       { "key": "materialChangeExplanationTriggers", "required": true, "description": "Values of column L that make column M required, separated by semicolons, e.g. Yes or Yes;Partly. Each must be in L's dropdown list.", "example": "Yes" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing questions that may stay blank; while such a question's answer is blank, neither it, its material-change answer nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["rlq-v02.json"]
+    "configs": ["rlq-v02.json"],
+    "files": [
+      {
+        "parameters": ["allowedEmptyAnswersFullFilename"],
+        "title": "Allowed-empty answers",
+        "notes": "Lists the questions that may stay blank, e.g. because they are calculated elsewhere. version is the version of the current response (v02). Each question is written as its cross-reference id in the empty template. The task fails if a question is not in the empty template. reason is optional.",
+        "json": {
+          "questionnaire": "rlq",
+          "version": "v02",
+          "allowedEmptyAnswers": [
+            { "answer": "<questionId>", "reason": "<why it may stay blank>" }
+          ]
+        }
+      }
+    ]
   },
   {
     "type": "GeneralDataValidation_v01",

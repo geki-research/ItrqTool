@@ -1,4 +1,5 @@
 using ItrqTool.Tasks.GeneralData;
+using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Messages;
@@ -133,7 +134,7 @@ public static class GdV01Profile
                 // An allowed-empty answer that IS blank needs no explanation; once filled, it does.
                 new ExplanationCompletenessCell<GdV01Question>(
                     q => q.Answers
-                          .Where(a => !GdAllowedEmptyAnswers.IsAllowedBlank(allowedEmptyAnswers, q.XrefId, a.AnswerId, a.Answer))
+                          .Where(a => !AllowedEmptyAnswerList.IsAllowedBlank(allowedEmptyAnswers, q.XrefId, a.AnswerId, a.Answer))
                           .SelectMany(a => a.Explanations.Select(r =>
                              new ExplanationRowView(r.Requested, r.Current, r.RowNumber, a.ProvidedBy, RequestedType: a.RequestedType))),
                     config.CurrentExplanationColumn),

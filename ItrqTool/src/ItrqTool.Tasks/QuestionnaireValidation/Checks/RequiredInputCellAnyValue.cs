@@ -28,8 +28,14 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
     private readonly string _column;
     private readonly string _missingId;
     private readonly string? _missingMessage;
+    private readonly Func<T, bool>? _allowedBlank;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
 
+    /// <param name="allowedBlank">
+    /// Optional: true for a question whose cell may stay blank (e.g. listed in an
+    /// <see cref="Config.AllowedEmptyAnswerList"/>); a blank cell of such a question is not reported.
+    /// Null = every blank cell is reported (the shipped behaviour).
+    /// </param>
     public RequiredInputCellAnyValue(
         Func<T, string?> valueSelector,
         Func<T, string?> providedBySelector,
@@ -37,8 +43,10 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
         string column,
         FindingEvaluation missingDefault = FindingEvaluation.Error,
         string? missingMessage = null,
-        Func<T, string?>? requestedDataSelector = null)
+        Func<T, string?>? requestedDataSelector = null,
+        Func<T, bool>? allowedBlank = null)
     {
+        _allowedBlank = allowedBlank;
         _value = valueSelector ?? throw new ArgumentNullException(nameof(valueSelector));
         _providedBy = providedBySelector ?? throw new ArgumentNullException(nameof(providedBySelector));
         _requestedData = requestedDataSelector;   // null → not applicable
@@ -76,7 +84,7 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
             int row = cur.RowNumber;
             var value = _value(cur);
 
-            if (string.IsNullOrWhiteSpace(value))
+            if (string.IsNullOrWhiteSpace(value) && _allowedBlank?.Invoke(cur) != true)
             {
                 findings.Add(emitter.Emit(_missingId,
                     $"{_column}{row}", cur.QuestionNumber, cur.QuestionText,

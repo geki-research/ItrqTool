@@ -196,4 +196,46 @@ public sealed class RequiredInputCellAnyValueTests
         f.CheckResult.Should().Be("Missing data.");
         f.CellAddresses.Should().Be("L7");
     }
+
+    // ── allowedBlank (the allowed-empty answers list) ───────────────────────────
+
+    private static RequiredInputCellAnyValue<CheckTestQuestion> AllowingBlank(params string[] xrefIds) =>
+        new(q => q.Value, q => q.ProvidedBy, Role, Column,
+            allowedBlank: q => xrefIds.Contains(q.XrefId));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AllowedBlank_BlankListedQuestion_NoFinding(string? value)
+    {
+        var primitive = AllowingBlank("X1");
+
+        primitive.Run(Align(new CheckTestQuestion(7, value, XrefId: "X1")), Emitter(primitive))
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AllowedBlank_OnlyListedQuestionsAreExempt()
+    {
+        var primitive = AllowingBlank("X1");
+
+        var findings = primitive.Run(Align(
+            new CheckTestQuestion(7, null, XrefId: "X1"),     // listed, blank → exempt
+            new CheckTestQuestion(8, null, XrefId: "X2"),     // not listed, blank → missing
+            new CheckTestQuestion(9, "Yes", XrefId: "X1")),   // listed, filled → no finding
+            Emitter(primitive));
+
+        findings.Should().ContainSingle().Which.CellAddresses.Should().Be("L8");
+    }
+
+    [Fact]
+    public void AllowedBlank_PredicateFalse_KeepsTheFinding()
+    {
+        var primitive = new RequiredInputCellAnyValue<CheckTestQuestion>(
+            q => q.Value, q => q.ProvidedBy, Role, Column, allowedBlank: _ => false);
+
+        primitive.Run(Align(new CheckTestQuestion(7, null)), Emitter(primitive))
+            .Should().ContainSingle().Which.CellAddresses.Should().Be("L7");
+    }
 }

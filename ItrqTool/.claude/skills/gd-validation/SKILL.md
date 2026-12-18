@@ -1,6 +1,6 @@
 ---
 name: gd-validation
-description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01, previous read with its own v01 structure file) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — v02 matches across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — ValidationTaskSettings), file parameters (currentStructureFullFilename + previousStructureFullFilename in both tasks; same column roles, geometry may differ per year; GdMalformedKeyCheck addresses previous keys at the previous file's xref column), the in-memory structure gate (InMemoryWorksheetStructureMediator), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, GdAllowedEmptyAnswers — answers whose H/L may be blank), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
+description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01, previous read with its own v01 structure file) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — v02 matches across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — ValidationTaskSettings), file parameters (currentStructureFullFilename + previousStructureFullFilename in both tasks; same column roles, geometry may differ per year; GdMalformedKeyCheck addresses previous keys at the previous file's xref column), the in-memory structure gate (InMemoryWorksheetStructureMediator), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — answers whose H/L may be blank; shared with RLQ validation), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
 ---
 
 # GD — General Data validation (v01, and v02 with a v01 previous year)
@@ -90,7 +90,8 @@ explanation-incomplete findings carry F and the row's requested explanation (I) 
 ## Allowed-empty answers (optional)
 
 Some answers may legitimately stay blank (e.g. computed from other responses). The optional parameter
-`allowedEmptyAnswersFullFilename` names a `GdAllowedEmptyAnswers` file (`GeneralData/`; resolved like the
+`allowedEmptyAnswersFullFilename` names an `AllowedEmptyAnswerList` file (`QuestionnaireValidation/Config/`,
+shared with the RLQ validators — see `rlq-validation`; resolved like the
 structure files):
 
 ```json
@@ -107,7 +108,7 @@ structure files):
   (`input-cell.material-change.missing`) report nothing when the cell is blank (`GdAnswerRequiredInputCell` /
   `GdV02AnswerRequiredInputCell`, `allowedEmptyAnswers` set passed by `GdV0xProfile.Build`). While **H** is
   blank, the answer's requested explanations (**K**, `input-cell.explanation.incomplete`) are not required
-  either (`GdAllowedEmptyAnswers.IsAllowedBlank`, applied in the profiles; the core check is unchanged). Once H
+  either (`AllowedEmptyAnswerList.IsAllowedBlank`, applied in the profiles; the core check is unchanged). Once H
   is filled, they are. v02's M-required-by-L check is not exempted. No new finding id; a filled listed answer is
   validated as usual.
 - Every listed answer must be an answer of the parsed empty template, else `Succeeded:false`
@@ -206,8 +207,9 @@ tampering as such (in v01 it shows as the diverged-text warning, unless the edit
   (forks, lift, aligner, M rule, malformed-key check, profile catalogue = exact 18 ids, task tests for both
   tasks, allowed-empty required-input tests; v01 task: previous read with its own structure file — other
   letters/rows/headers, malformed previous key at the previous xref column, missing role rejected) and
-  `…/GeneralData/` (structure loader + mapping, task settings, legacy parity, allowed-empty list,
-  `GdMalformedKeyCheckTests` incl. parity with the core check for v01 and v02).
+  `…/GeneralData/` (structure loader + mapping, task settings, legacy parity,
+  `GdMalformedKeyCheckTests` incl. parity with the core check for v01 and v02); the allowed-empty list itself in
+  `…/QuestionnaireValidation/AllowedEmptyAnswerListTests`.
 - Previous structure exact-set (integration): `GdV01/GdV01PreviousStructurePerturbationTests` — previous
   with G-ST one row lower and a changed xrefId header: own file → exactly the H11 deviation; current file
   for both → one Fatal gate finding and no deviation.

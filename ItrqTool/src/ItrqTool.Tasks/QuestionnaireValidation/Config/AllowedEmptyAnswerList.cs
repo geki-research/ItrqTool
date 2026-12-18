@@ -1,16 +1,17 @@
-using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.WorksheetStructure;
 
-namespace ItrqTool.Tasks.GeneralData;
+namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 
-// ── GdAllowedEmptyAnswers — answers a GD response may legitimately leave empty ──
+// ── AllowedEmptyAnswerList — answers a response may legitimately leave empty ──
 //
-// Some GD answers are allowed to stay blank (e.g. they are computed from other responses). An
+// Some answers are allowed to stay blank (e.g. they are computed from other responses). An
 // OPTIONAL file, named by the validation node's parameter allowedEmptyAnswersFullFilename, lists
 // them; for a listed answer the two required-input checks — answer (H) and material change (L) —
 // report nothing when the cell is blank. While the answer (H) itself is blank, its requested
 // explanations (K) are not required either. Every other check is unaffected, and a listed answer
 // that IS filled is validated as usual, including its requested explanations.
+//
+// Shared by the validators that offer the list (GD v01/v02, RLQ v01/v02); the profiles apply it.
 //
 //   { "questionnaire": "gd", "version": "v02",
 //     "allowedEmptyAnswers": [ { "answer": "G-ST-05:A-02", "reason": "sum of A-01 and A-03" },
@@ -18,13 +19,14 @@ namespace ItrqTool.Tasks.GeneralData;
 //
 // questionnaire/version mirror the structure file the CURRENT response is checked against (the
 // list only affects current-response checks). An answer is "qid:answerId", or the bare "qid" of a
-// single-answer question. The task additionally requires every listed answer to exist in the
-// empty template, so a typo cannot silently stop protecting an answer.
-public sealed class GdAllowedEmptyAnswers
+// single-answer question (GD); an RLQ question has one answer, so its key is the bare qid (XrefId).
+// The task additionally requires every listed answer to exist in the empty template, so a typo
+// cannot silently stop protecting an answer.
+public sealed class AllowedEmptyAnswerList
 {
     public string? Questionnaire { get; init; }
     public string? Version { get; init; }
-    public IReadOnlyList<GdAllowedEmptyAnswer?>? AllowedEmptyAnswers { get; init; }
+    public IReadOnlyList<AllowedEmptyAnswer?>? AllowedEmptyAnswers { get; init; }
 
     /// <summary>The listed answer keys (Ordinal). Valid only after <see cref="Validate"/> passed.</summary>
     public IReadOnlySet<string> Keys =>
@@ -63,8 +65,8 @@ public sealed class GdAllowedEmptyAnswers
     /// response is checked against (<paramref name="structure"/>: questionnaire + version).
     /// </summary>
     /// <exception cref="ConfigException">The file is unparseable, null, or invalid.</exception>
-    public static GdAllowedEmptyAnswers Load(string json, WorksheetSchemaRef structure) =>
-        ConfigLoader.Load<GdAllowedEmptyAnswers>(json, a => a.Validate(structure));
+    public static AllowedEmptyAnswerList Load(string json, WorksheetSchemaRef structure) =>
+        ConfigLoader.Load<AllowedEmptyAnswerList>(json, a => a.Validate(structure));
 
     public IReadOnlyList<string> Validate(WorksheetSchemaRef structure)
     {
@@ -107,7 +109,7 @@ public sealed class GdAllowedEmptyAnswers
 }
 
 /// <summary>One allowed-empty answer: its key and an optional free-text reason (audit trail).</summary>
-public sealed class GdAllowedEmptyAnswer
+public sealed class AllowedEmptyAnswer
 {
     public string? Answer { get; init; }
     public string? Reason { get; init; }

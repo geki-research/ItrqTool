@@ -1,6 +1,6 @@
 ---
 name: rlq-validation
-description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02"), both on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 14 (v01) / 17 (v02); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters. Configured like GD: structure files configs/rlq-v01.json / rlq-v02.json (RlqStructure, currentStructureFullFilename + previousStructureFullFilename, in-memory structure gate, previous read with its own geometry, malformed previous keys at the previous xref column) plus node parameters deviationThreshold (relative fraction), materialChangeExplanationTriggers (v02), severityOverrides (ValidationTaskSettings); the legacy rlq-v0x-validation-config.json files are read by RLQ inject only. Load when working on the RLQ validation tasks, their structure files or parameters, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
+description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02"), both on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 14 (v01) / 17 (v02); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters. Configured like GD: structure files configs/rlq-v01.json / rlq-v02.json (RlqStructure, currentStructureFullFilename + previousStructureFullFilename, in-memory structure gate, previous read with its own geometry, malformed previous keys at the previous xref column) plus node parameters deviationThreshold (relative fraction), materialChangeExplanationTriggers (v02), severityOverrides (ValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose H/L may be blank); the legacy rlq-v0x-validation-config.json files are read by RLQ inject only. Load when working on the RLQ validation tasks, their structure files or parameters, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
 ---
 
 # RLQ — Risk-Level-Question validation (v01 + v02)
@@ -29,7 +29,7 @@ primitives; there is no `ClqBaselineChecks` call (the profile's `RunBaseline` re
 | | |
 |---|---|
 | **TaskType** | `RiskLevelQuestionValidation_v01` / `RiskLevelQuestionValidation_v02` |
-| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): RLQ structure files of the task's version (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `deviationThreshold` (required), `deviationMinimumValue` (optional, default 0), `materialChangeExplanationTriggers` (v02 only, required there), `severityOverrides` (optional) |
+| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): RLQ structure files of the task's version (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `deviationThreshold` (required), `deviationMinimumValue` (optional, default 0), `materialChangeExplanationTriggers` (v02 only, required there), `severityOverrides` (optional); optional `allowedEmptyAnswersFullFilename` (see "Allowed-empty answers") |
 | **Input** `currentResponse` | Current-year response workbook |
 | **Input** `emptyTemplate` | Empty auditor template workbook |
 | **Input** `previousResponse` | Previous-year response workbook |
@@ -79,6 +79,32 @@ profile, patcher and checks are unchanged); `ToWorksheetSchema()` feeds the stru
   `RlqV01PreviousStructurePerturbationTests` pins both.
 - The v02 task's previous year is **v02** (its shipped contract); a v02 task with a v01 previous year would be
   a new task (cf. GD's `_v02_prev_v01`).
+
+## Allowed-empty answers (optional)
+
+The same list as GD's (see `gd-validation`): the optional parameter `allowedEmptyAnswersFullFilename` names an
+`AllowedEmptyAnswerList` file (`QuestionnaireValidation/Config/`, shared with GD; resolved like the structure
+files), mirroring the CURRENT structure file:
+
+```json
+{ "questionnaire": "rlq", "version": "v02",
+  "allowedEmptyAnswers": [ { "answer": "R-SEC-05", "reason": "calculated from other answers" } ] }
+```
+
+- An RLQ question has one answer, so its key is the bare **XrefId**. The GD grammar is kept (`qid:answerId`
+  loads) but never matches an RLQ template key, so such an entry fails the template check. Strict load
+  (questionnaire `rlq`, the task's version, `allowedEmptyAnswers` required, no duplicates), all errors collected.
+- Effect: for a listed question, a blank **H** (`input-cell.answer.missing`) and a blank **L**
+  (`input-cell.material-change.missing`) are not reported (core `RequiredInputCellAnyValue`, optional
+  `allowedBlank` predicate, passed by `RlqV0xProfile.Build(config, previousXrefIdColumn, allowedEmptyAnswers)`).
+  While **H** is blank, the question's requested explanations (**K**, `input-cell.explanation.incomplete`) are not
+  required either (`AllowedEmptyAnswerList.IsAllowedBlank` in the profile's explanation selector). Once H is
+  filled, they are. v02's M-required-by-L rule is not exempted. No new finding id; catalogues stay 14 / 17.
+- Every listed key must be an XrefId of the parsed empty template, else `Succeeded:false`
+  ("Allowed-empty answers file error (…): not in the empty template: …"). The check is skipped when the run
+  can't trust the template (structure-gate mismatch, or a blank or duplicated template XrefId — the gate then
+  reports the Fatal).
+- Parameter absent → identical to the shipped behaviour.
 
 **Legacy, inject-only:** `configs/rlq-v0x-validation-config.json` and `schemas/rlq-v0x.structure.json` are no
 longer read by RLQ validation; RLQ and RLQ-ED inject still read them (see `inject-tasks`) — do not delete or
@@ -238,7 +264,12 @@ Integration trials live under `tests/ItrqTool.Integration.Tests/RlqV01/` and `�
   a changed xrefId header: own file → exactly the H13 deviation; current file for both → one Fatal gate finding).
 - **Task unit tests:** `tests/ItrqTool.Tasks.Tests/RiskLevelQuestionValidationV01/RiskLevelQuestionValidationTaskTests`
   (both tasks, mocked reader): parameters, files, structure-file version/role/ED rejections, settings, overrides,
-  gate per file, previous with its own geometry, malformed previous key at the previous xref column, cancellation.
+  gate per file, previous with its own geometry, malformed previous key at the previous xref column, cancellation;
+  allowed-empty list (blank H/L of a listed question, missing file, wrong questionnaire/version, key not in the
+  template, template check skipped on a malformed template key).
+- **Allowed-empty exact-set (integration):** `RlqV01/RlqAllowedEmptyAnswersPerturbationTests` — both tasks, x3
+  listed: blank H8/L8/K8–K10 + H6 → only H6 (without the list: all six); filled H8 with K8 blank → K8; blank L8 →
+  nothing; v02 L8 "Yes" with M8 blank → the M8 ConditionalRequirement finding; `x9` / `x3:A-01` → task fails.
 
 ## RLQ inject (v01 → v02) — pointer
 

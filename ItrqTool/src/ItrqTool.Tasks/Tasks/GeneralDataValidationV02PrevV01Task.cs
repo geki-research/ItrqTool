@@ -33,7 +33,7 @@ namespace ItrqTool.Tasks;
 /// (AppContext.BaseDirectory). Task settings: <c>deviationThreshold</c> and
 /// <c>materialChangeExplanationTriggers</c> (required) and <c>severityOverrides</c> (optional) — see
 /// <see cref="ValidationTaskSettings"/>. Optional <c>allowedEmptyAnswersFullFilename</c>: a
-/// <see cref="GdAllowedEmptyAnswers"/> file mirroring the CURRENT structure file's questionnaire/version
+/// <see cref="AllowedEmptyAnswerList"/> file mirroring the CURRENT structure file's questionnaire/version
 /// (it affects current-response checks only), listing answers whose H and L cells may be blank (while H
 /// is blank, its requested explanations in K are not required either); every
 /// listed answer must exist in the empty template, or the task fails.
@@ -92,7 +92,7 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
-            // Optional: answers the current response may leave empty (GdAllowedEmptyAnswers).
+            // Optional: answers the current response may leave empty (AllowedEmptyAnswerList).
             var allowedEmptyPath = TryGetParam(ctx, "allowedEmptyAnswersFullFilename", out var allowedEmptyRaw)
                 ? ConfigPathResolver.Resolve(allowedEmptyRaw)
                 : null;
@@ -159,13 +159,13 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
                 0, new Dictionary<string, FindingEvaluation>());
 
             // The list affects the current response only, so it must mirror the CURRENT structure file.
-            GdAllowedEmptyAnswers? allowedEmpty = null;
+            AllowedEmptyAnswerList? allowedEmpty = null;
             if (allowedEmptyPath is not null)
             {
                 try
                 {
                     var allowedEmptyJson = await File.ReadAllTextAsync(allowedEmptyPath, ct);
-                    allowedEmpty = GdAllowedEmptyAnswers.Load(allowedEmptyJson, structure.SchemaRef);
+                    allowedEmpty = AllowedEmptyAnswerList.Load(allowedEmptyJson, structure.SchemaRef);
                 }
                 catch (ConfigException ex)
                 {
@@ -236,7 +236,7 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
                 if (allowedEmpty is not null && gate.StructureFindings.Count == 0 && tmp.Malformed.Count == 0)
                 {
                     var unknown = allowedEmpty.NotIn(tmp.Questions.SelectMany(q =>
-                        q.Answers.Select(a => GdAllowedEmptyAnswers.AnswerKey(q.XrefId, a.AnswerId))));
+                        q.Answers.Select(a => AllowedEmptyAnswerList.AnswerKey(q.XrefId, a.AnswerId))));
                     if (unknown.Count > 0)
                     {
                         messages.Add(new(MessageSeverity.Error,

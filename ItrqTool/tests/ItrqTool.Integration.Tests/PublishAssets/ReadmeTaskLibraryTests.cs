@@ -12,6 +12,7 @@ using ItrqTool.Infrastructure;
 using ItrqTool.Presentation;
 using ItrqTool.Tasks.ControlLevelQuestionDiff;
 using ItrqTool.Tasks.GeneralData;
+using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.GeneralDataDiff;
 using ItrqTool.Tasks.RiskLevelQuestionDiff;
 using ItrqTool.Tasks.StaticValueInject;
@@ -329,11 +330,19 @@ public sealed class ReadmeTaskLibraryTests
                         .ParsedSections.Should().NotBeEmpty(because);
                     break;
                 case "GeneralDataValidation_v01":
-                    GdAllowedEmptyAnswers.Load(json, new WorksheetSchemaRef("gd", "v01"))
+                    AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("gd", "v01"))
                         .Keys.Should().NotBeEmpty(because);
                     break;
                 case "GeneralDataValidation_v02_prev_v01":
-                    GdAllowedEmptyAnswers.Load(json, new WorksheetSchemaRef("gd", "v02"))
+                    AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("gd", "v02"))
+                        .Keys.Should().NotBeEmpty(because);
+                    break;
+                case "RiskLevelQuestionValidation_v01":
+                    AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("rlq", "v01"))
+                        .Keys.Should().NotBeEmpty(because);
+                    break;
+                case "RiskLevelQuestionValidation_v02":
+                    AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("rlq", "v02"))
                         .Keys.Should().NotBeEmpty(because);
                     break;
                 case "StaticValueInject":

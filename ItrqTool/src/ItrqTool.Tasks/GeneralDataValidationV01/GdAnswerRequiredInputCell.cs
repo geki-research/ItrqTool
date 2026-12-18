@@ -1,5 +1,6 @@
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.GeneralData;
+using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
@@ -52,7 +53,7 @@ public sealed class GdAnswerRequiredInputCell : IExtensionCheck<GdV01Question>
         _column      = column;
         _sectionGate = sectionGate ?? throw new ArgumentNullException(nameof(sectionGate));
         _missingId   = $"input-cell.{role}.missing";
-        // Answers the allowed-empty list names (GdAllowedEmptyAnswers keys) may leave this cell blank;
+        // Answers the allowed-empty list names (AllowedEmptyAnswerList keys) may leave this cell blank;
         // null = none (the shipped behaviour).
         _allowedEmptyAnswers = allowedEmptyAnswers;
         // Fixed finding message; null keeps "Missing data." (the material-change role passes
@@ -85,7 +86,7 @@ public sealed class GdAnswerRequiredInputCell : IExtensionCheck<GdV01Question>
             foreach (var answer in cur.Answers)
             {
                 if (string.IsNullOrWhiteSpace(_value(answer))
-                    && !(_allowedEmptyAnswers?.Contains(GdAllowedEmptyAnswers.AnswerKey(cur.XrefId, answer.AnswerId)) ?? false))
+                    && !(_allowedEmptyAnswers?.Contains(AllowedEmptyAnswerList.AnswerKey(cur.XrefId, answer.AnswerId)) ?? false))
                 {
                     var cell = GdPerAnswerEmit.CellAddress(_column, answer);
                     findings.Add(emitter.Emit(_missingId,

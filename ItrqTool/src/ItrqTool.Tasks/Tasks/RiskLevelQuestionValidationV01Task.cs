@@ -34,6 +34,10 @@ namespace ItrqTool.Tasks;
 /// gate checks (see <see cref="RlqStructure"/>; questionnaire <c>rlq</c> only); both are absolute, or
 /// relative to the application directory (AppContext.BaseDirectory). Task settings:
 /// <c>deviationThreshold</c> (required) and <c>severityOverrides</c> (optional) — see <see cref="ValidationTaskSettings"/>.
+/// Optional <c>allowedEmptyAnswersFullFilename</c>: an <see cref="AllowedEmptyAnswerList"/> file
+/// (questionnaire <c>rlq</c>, version <c>v01</c> — the CURRENT structure file's) listing the questions, by
+/// XrefId, whose H and L cells may be blank (while H is blank, its requested explanations in K are not
+/// required either); every listed question must exist in the empty template, or the task fails.
 /// Optional <c>requestedDataNotApplicable</c>: the <c>RequestedData</c> text of findings the requested data
 /// does not apply to (default <c>N/A</c>; see <see cref="RequestedDataParameter"/>).
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>.
@@ -93,6 +97,11 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
+            // Optional: questions the current response may leave empty (AllowedEmptyAnswerList).
+            var allowedEmptyPath = TryGetParam(ctx, "allowedEmptyAnswersFullFilename", out var allowedEmptyRaw)
+                ? ConfigPathResolver.Resolve(allowedEmptyRaw)
+                : null;
+
             if (!TryGetInput(ctx, "currentResponse", out var currentPath, messages) ||
                 !TryGetInput(ctx, "emptyTemplate", out var templatePath, messages) ||
                 !TryGetInput(ctx, "previousResponse", out var previousPath, messages))
@@ -105,6 +114,8 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
             var missing = new List<string>();
             if (!File.Exists(currentStructurePath))  missing.Add($"currentStructureFullFilename: {currentStructurePath}");
             if (!File.Exists(previousStructurePath)) missing.Add($"previousStructureFullFilename: {previousStructurePath}");
+            if (allowedEmptyPath is not null && !File.Exists(allowedEmptyPath))
+                missing.Add($"allowedEmptyAnswersFullFilename: {allowedEmptyPath}");
             if (!File.Exists(currentPath))  missing.Add($"currentResponse: {currentPath}");
             if (!File.Exists(templatePath)) missing.Add($"emptyTemplate: {templatePath}");
             if (!File.Exists(previousPath)) missing.Add($"previousResponse: {previousPath}");
@@ -132,11 +143,27 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
             var config = structure.ToV01Config(settings!.DeviationThreshold, settings.SeverityOverrides, settings.DeviationMinimumValue);
             var previousConfig = previousStructure.ToV01Config(0, new Dictionary<string, FindingEvaluation>());
 
+            AllowedEmptyAnswerList? allowedEmpty = null;
+            if (allowedEmptyPath is not null)
+            {
+                try
+                {
+                    var allowedEmptyJson = await File.ReadAllTextAsync(allowedEmptyPath, ct);
+                    allowedEmpty = AllowedEmptyAnswerList.Load(allowedEmptyJson, structure.SchemaRef);
+                }
+                catch (ConfigException ex)
+                {
+                    messages.Add(new(MessageSeverity.Error,
+                        $"Allowed-empty answers file error ({allowedEmptyPath}): {ex.Message}", DateTimeOffset.Now));
+                    return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+                }
+            }
+
             ct.ThrowIfCancellationRequested();
 
             // RequestedData of findings it does not apply to (node parameter; default "N/A").
             var requestedDataNotApplicable = RequestedDataParameter.Read(ctx.Parameters);
-            var profile = RlqV01Profile.Build(config, previousConfig.XrefIdColumn)
+            var profile = RlqV01Profile.Build(config, previousConfig.XrefIdColumn, allowedEmpty?.Keys)
                 with { RequestedDataNotApplicable = requestedDataNotApplicable };
             // Built from the previous config only for its sheet, Layout and DV-role columns.
             var previousProfile = RlqV01Profile.Build(previousConfig);
@@ -155,6 +182,21 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
             var current  = ReadParsePatch(currentPath,  profile,         config,         messages);
             var template = ReadParsePatch(templatePath, profile,         config,         messages);
             var previous = ReadParsePatch(previousPath, previousProfile, previousConfig, messages);
+
+            // Every listed allowed-empty question must exist in the empty template, so a typo cannot
+            // silently stop protecting a question. Skipped when the template cannot be trusted (it failed
+            // the structure gate or has a blank or duplicated XrefId): that run already reports a Fatal.
+            if (allowedEmpty is not null && gate.StructureFindings.Count == 0 && HasCleanKeys(template))
+            {
+                var unknown = allowedEmpty.NotIn(template.Select(q => q.XrefId!));
+                if (unknown.Count > 0)
+                {
+                    messages.Add(new(MessageSeverity.Error,
+                        $"Allowed-empty answers file error ({allowedEmptyPath}): not in the empty template: " +
+                        $"{string.Join(", ", unknown)}.", DateTimeOffset.Now));
+                    return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+                }
+            }
 
             ValidationRunResult runResult;
             try
@@ -291,6 +333,12 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
 
         return parsed;
     }
+
+    // True when every question of the workbook has a non-blank XrefId that no other question shares
+    // (the parser emits a row with a blank XrefId as a record with XrefId = null).
+    private static bool HasCleanKeys(IReadOnlyList<RlqV01Question> questions) =>
+        questions.All(q => !string.IsNullOrWhiteSpace(q.XrefId))
+        && questions.Select(q => q.XrefId).Distinct(StringComparer.Ordinal).Count() == questions.Count;
 
     private static bool TryGetParam(TaskExecutionContext ctx, string key, out string value)
     {

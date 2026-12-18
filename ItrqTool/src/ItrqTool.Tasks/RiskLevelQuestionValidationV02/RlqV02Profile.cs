@@ -25,8 +25,19 @@ public static class RlqV02Profile
     /// XrefId column of the previous response when it is read with its own structure file; a malformed
     /// previous key is reported there. Null = <c>config.XrefIdColumn</c> (inject and single-file callers).
     /// </param>
-    public static ValidationPipelineProfile<RlqV02Question> Build(RlqV02Config config, string? previousXrefIdColumn = null)
+    /// <param name="allowedEmptyAnswers">
+    /// Keys of the questions the current response may leave empty (<see cref="AllowedEmptyAnswerList.Keys"/>:
+    /// the bare XrefId, as RLQ has one answer per question); null = none (the shipped behaviour). A listed
+    /// question's blank H and L are not reported, and while H is blank its requested explanations (K) are
+    /// not required either.
+    /// </param>
+    public static ValidationPipelineProfile<RlqV02Question> Build(
+        RlqV02Config config, string? previousXrefIdColumn = null, IReadOnlySet<string>? allowedEmptyAnswers = null)
     {
+        // A question the allowed-empty list names (key = bare XrefId).
+        bool Listed(RlqV02Question q) =>
+            allowedEmptyAnswers?.Contains(AllowedEmptyAnswerList.AnswerKey(q.XrefId, null)) ?? false;
+
         var gateCheck = new MalformedKeyCheck<RlqV02Question>(
             config.XrefIdColumn, previousColumn: previousXrefIdColumn ?? config.XrefIdColumn);
 
@@ -84,13 +95,15 @@ public static class RlqV02Profile
                     requestedDataSelector: q => q.RequestedType,
                     role:               "material-change",
                     column:             config.MaterialChangeColumn,
-                    missingMessage:     InputCellMessages.MaterialChangeMissing),
+                    missingMessage:     InputCellMessages.MaterialChangeMissing,
+                    allowedBlank:       Listed),
                 new RequiredInputCellAnyValue<RlqV02Question>(
                     valueSelector:      q => q.Answer,
                     providedBySelector: q => q.ProvidedBy,
                     requestedDataSelector: q => q.RequestedType,
                     role:               "answer",
-                    column:             config.AnswerColumn),
+                    column:             config.AnswerColumn,
+                    allowedBlank:       Listed),
                 new WithinYearStructureCheck<RlqV02Question>(
                     providedBySelector: q => q.ProvidedBy,
                     requestedDataSelector: q => q.RequestedType,
@@ -155,8 +168,11 @@ public static class RlqV02Profile
                     materialChangeSelector: q => q.MaterialChange,
                     // Skip small numbers: max(|cur|, |prev|) below deviationMinimumValue is not checked.
                     minimumValue: config.DeviationMinimumValue),
+                // A listed question whose answer (H) is blank needs no explanation; once filled, it does.
                 new ExplanationCompletenessCell<RlqV02Question>(
-                    q => q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy, RequestedType: q.RequestedType)),
+                    q => AllowedEmptyAnswerList.IsAllowedBlank(allowedEmptyAnswers, q.XrefId, null, q.Answer)
+                        ? []
+                        : q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy, RequestedType: q.RequestedType)),
                     config.CurrentExplanationColumn),
                 // Rule 1 — M is conditionally required when L is in the configured trigger set.
                 new ConditionalRequirement<RlqV02Question>(
