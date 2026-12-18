@@ -743,6 +743,26 @@ file of that day.</p>
     "configs": ["rle-v01.json"]
   },
   {
+    "type": "GrossCostsLossesValidation_v01",
+    "family": "Validation",
+    "title": "Validate a Gross costs and losses (GCL) v01 response",
+    "summary": "Checks the current year's Gross costs and losses sheet: reference year, accounting/calendar year and reference period must be filled (a placeholder such as < Reference year > counts as empty) and match the template's lists; every incident row in use needs a date, a unique reference, gross costs and recoveries (numbers, 0 or more); the totals must equal the sum of the incident rows. Gaps between incident rows and content below the table are warnings. There is no comparison with the previous year.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's GCL v01 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty GCL v01 auditor template.", "example": "load-empty-template.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "gcl-v01-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "structureFullFilename", "required": true, "description": "GCL v01 structure file (response and template): sheet, title, field and totals labels, incident table rows and columns.", "example": "configs/gcl-v01.json" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. structure.incident-row-gap=Information. Severity is Information, Warning, Error or Fatal.", "example": "structure.incident-row-gap=Information" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
+    ],
+    "configs": ["gcl-v01.json"]
+  },
+  {
     "type": "FeedbackChecklistAssembler",
     "family": "Reporting",
     "title": "Turn validation findings into a feedback checklist",

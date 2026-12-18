@@ -1,0 +1,28 @@
+{
+  "questionnaire": "gcl",
+  "version": "v01",
+  "formatVersion": 1,
+  "sheetName": "Gross costs and losses",
+  "title": { "column": "B", "row": 2, "text": "Gross costs and losses and financial recoveries in line with Regulation (EU) 2022/2554 (DORA) Article 11(10) and the EBA Joint Guidelines on estimation of aggregated annual costs and losses caused by major ICT-related incidents" },
+  "fields": {
+    "labelColumn": "B",
+    "valueColumn": "C",
+    "referenceYear":   { "row": 3, "label": "Reference year (e.g. 2025)" },
+    "yearType":        { "row": 4, "label": "Accounting vs Calendar year" },
+    "referencePeriod": { "row": 5, "label": "Reference period (e.g Jan-Dec meaning 01/01-31/12)" },
+    "comments":        { "row": 6, "label": "Comments" }
+  },
+  "totals": { "row": 7, "labelColumn": "D", "label": "Total for the reference year" },
+  "table": {
+    "headerRow": 9,
+    "firstRow": 10,
+    "lastRow": 1090,
+    "columns": {
+      "number":            { "column": "B", "header": "Number of incident" },
+      "submissionDate":    { "column": "C", "header": "Date of the submission of the final incident report" },
+      "incidentReference": { "column": "D", "header": "Incident reference number" },
+      "grossCosts":        { "column": "E", "header": "Gross costs and losses of the incident in the reference year (1000s of units)" },
+      "recoveries":        { "column": "F", "header": "Recoveries of the incident in the reference year (1000s of units)" }
+    }
+  }
+}
