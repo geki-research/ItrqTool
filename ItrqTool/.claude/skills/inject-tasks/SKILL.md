@@ -1,6 +1,6 @@
 ---
 name: inject-tasks
-description: Inject (carry previous-year values into the current-year template) tasks — ControlLevelQuestionInject_v02_to_v01, RiskLevelQuestionInject_v01_to_v02, RiskLevelQuestionInjectED_v01_to_v02 (entity ED, three answer arms total/Holding/EBOe), GeneralDataInject_v01_to_v02, the parameter-driven CellRangeInject, and StaticValueInject (fixed values from a JSON values file, valuesFullFilename, into several sheets; StaticValueFileParser, typed entries number/text/boolean/date/empty, [[↵]] line-break placeholder, PopulateSheets/SheetWriteBatch). The shared shape (StaticFileSource ×2 → inject → StaticFileSink, IExcelTemplateWriter, no File.*/SaveAs in the task), the worksheet-structure gate, CrossFormatAligner vs GdInjectAligner (qid-join + QidJoinSimilarityThreshold), the CrossYearOutcome → cells/messages table, InjectionValueGuard (DV-conformance gate for answer writes, widen Info note, skip severities), the BLG-0079 text-drift Warning via DriftMessageFormatter, inject config files (rlq-inject-config, rlq-ed-inject-config + rlq-ed-v0x-columns-config, gd-inject-config, clq-inject-config carry-forward), CellRangeInject mappings grammar, and the StaticValueInject values-file format. Load when working on any inject task, mapper, inject config, or inject trial workflow.
+description: Inject (carry previous-year values into the current-year template) tasks — ControlLevelQuestionInject_v02_to_v01, RiskLevelQuestionInject_v01_to_v02, RiskLevelQuestionInjectED_v01_to_v02 (entity ED, three answer arms total/Holding/EBOe), GeneralDataInject_v01_to_v02, the parameter-driven CellRangeInject, and StaticValueInject (fixed values from a JSON values file, valuesFullFilename, into several sheets; StaticValueFileParser, typed entries number/text/boolean/date/empty, [[↵]] line-break placeholder, PopulateSheets/SheetWriteBatch), and StaticValidationRuleInject (sets/clears data-validation rules from a JSON rules file, validationRulesFullFilename; StaticValidationRuleFileParser, typed lowercase rules wholeNumber/decimal/textLength/date/time/list/custom, "rule": null clears, no anyValue; ApplyValidationRules/SheetRuleBatch/DvWriteEntry/DvRuleSpec; existing-value Warnings; chained before StaticValueInject). The shared shape (StaticFileSource ×2 → inject → StaticFileSink, IExcelTemplateWriter, no File.*/SaveAs in the task), the worksheet-structure gate, CrossFormatAligner vs GdInjectAligner (qid-join + QidJoinSimilarityThreshold), the CrossYearOutcome → cells/messages table, InjectionValueGuard (DV-conformance gate for answer writes, widen Info note, skip severities), the BLG-0079 text-drift Warning via DriftMessageFormatter, inject config files (rlq-inject-config, rlq-ed-inject-config + rlq-ed-v0x-columns-config, gd-inject-config, clq-inject-config carry-forward), CellRangeInject mappings grammar, the StaticValueInject values-file format and the StaticValidationRuleInject rules-file format. Load when working on any inject task, mapper, inject config, or inject trial workflow.
 ---
 
 # Inject tasks — previous-year values → current-year template
@@ -26,6 +26,7 @@ frozen read/write contract: refactor freely, but the pair's cells and messages m
 | `GeneralDataInject_v01_to_v02` | `GeneralDataInjectV01ToV02Task` (`GeneralDataInject/`) | GD v01 → GD v02 | `configs/gd-inject-config.json` | `gd-v01`, `gd-v02` |
 | `CellRangeInject` | `CellRangeInjectTask` (`Tasks/`) | any → any, address-mapped | none (inline parameters) | none |
 | `StaticValueInject` | `StaticValueInjectTask` (`Tasks/`, parser in `StaticValueInject/`) | JSON values file → any, one or more sheets | none (`valuesFullFilename` is user data, not shipped) | none |
+| `StaticValidationRuleInject` | `StaticValidationRuleInjectTask` (`Tasks/`, parser in `StaticValidationRuleInject/`) | JSON rules file → DV rules of any template, one or more sheets (values untouched) | none (`validationRulesFullFilename` is user data, not shipped) | none |
 
 The four questionnaire injects share one contract: parameter `configurationFullFilename` (absolute,
 or relative to `AppContext.BaseDirectory`); inputs `previousResponse`, `currentTemplate`; output
@@ -47,7 +48,10 @@ and ambiguity are **messages**, never failures — a partial deliverable still s
 Trial workflows (all `StaticFileSource ×2 → inject → StaticFileSink`): `workflows/clq-inject-trial.json`,
 `rlq-inject-trial.json`, `rlq-ed-inject-trial.json`, `gd-inject-trial.json`, `cell-range-inject-trial.json`;
 `static-value-inject-trial.json` has one source (`StaticFileSource → StaticValueInject → StaticFileSink`; its
-template and `values.json` under `trial-workbooks/static-value-inject/` are written by the integration test).
+template and `values.json` under `trial-workbooks/static-value-inject/` are written by the integration test);
+`static-validation-rule-inject-trial.json` chains `StaticFileSource → StaticValidationRuleInject → StaticValueInject →
+StaticFileSink` (fixtures `target_template.xlsx`, `rules.json`, `values.json` under
+`trial-workbooks/static-validation-rule-inject/`, written by the integration test).
 The sink's `destinationFileName` accepts `[[fileNameInclExt]]` / `[[fileNameExclExt]]` (the input's name) and
 `[[lastModifiedTimestamp]]` (case-insensitive) → the input file's local **last-write** time as `yyyyMMdd-HHmmss`
 (not creation time: NTFS tunneling); the former `[[timestamp]]` fails with a "was renamed" message. Unknown or
@@ -89,7 +93,7 @@ VCP contract — do not "correct" it:
 | RLQ-ED | G / H / I (per arm) | the current-answer columns J / K / L (see the arm table below) |
 | CLQ carry-forward | answer column H | H itself |
 | CellRangeInject | each mapped target cell | that same cell |
-| StaticValueInject | each listed target cell (per sheet) | that same cell |
+| StaticValueInject | each listed target cell (per sheet) | that same cell — as the template has it; to gate against new rules, run StaticValidationRuleInject first |
 
 Gate steps:
 
@@ -214,10 +218,66 @@ cell; use type "number" or "date"` — the guard alone would accept `"42"` and l
 cell. A target with no DV / AnyValue takes any value. Skips are `'<sheet>'!<A1>: <reason>` and never
 fail the task.
 
+## StaticValidationRuleInject (data-validation rules from a JSON file)
+
+Sibling of StaticValueInject that writes **rules, not values**: sets or clears the DV rule of cells/ranges in one or
+more sheets of a copy of the template; cell values and formats are untouched. Kept separate on purpose so it is
+always clear which rules a value is gated against: chain `StaticValidationRuleInject → StaticValueInject` and the
+values are gated against the new rules. Parameter `validationRulesFullFilename` (absolute or relative to
+`AppContext.BaseDirectory`; not shipped); input `targetTemplate`; output `output`. No structure gate.
+
+```json
+{ "sheets": [ { "sheetName": "RLE", "comment": "optional", "rules": [
+    { "address": "G2:G40", "rule": { "type": "list", "values": ["Yes", "No", "N/A"] } },
+    { "address": "H2:H40", "rule": { "type": "wholeNumber", "operator": "between", "min": 1, "max": 10 } },
+    { "address": "I2",     "rule": { "type": "list", "source": "Lists!$A$1:$A$5" }, "comment": "optional" },
+    { "address": "K7",     "rule": null } ] } ] }
+```
+
+**Parsing (`StaticValidationRuleInject/StaticValidationRuleFileParser`)** — strict, all errors collected before any
+workbook IO, addressed `sheets[i] '<sheet>' rules[k] (<range>): …`. Property names case-insensitive; `type` and
+`operator` exact lowerCamel, mapped 1:1 to the ClosedXML names the reader reports. Shared helpers with the values
+parser: `Shared/StrictJson` (property lookup, comment check, "got …" descriptions) and `Shared/A1Address`
+(`TryParseCell`, `TryParseRange` → `A1Range`).
+
+| `type` | properties | written (`DvRuleSpec`) |
+|---|---|---|
+| `wholeNumber` / `textLength` | `operator`, `min` (+`max`): JSON integers (`textLength` ≥ 0) | WholeNumber / TextLength, integer text |
+| `decimal` | `operator`, `min` (+`max`): JSON numbers | Decimal, invariant `"R"` text |
+| `date` | `operator`, `min` (+`max`): `yyyy-MM-dd` | Date, OADate serial |
+| `time` | `operator`, `min` (+`max`): `HH:mm` / `HH:mm:ss` | Time, day fraction |
+| `list` | exactly one of `values` (strings; no `,` `"` or control chars, no duplicates, ≤ 255 chars joined) or `source` (range ref / defined name; a leading `=` is dropped) | List, `"\"a,b\""` or the source |
+| `custom` | `formula` (a leading `=` is dropped) | Custom |
+
+Operators: `between`, `notBetween` (need `min` and `max`, `min` ≤ `max`), `equalTo`, `notEqualTo`, `greaterThan`,
+`lessThan`, `equalOrGreaterThan`, `equalOrLessThan` (`max` forbidden). Properties that do not fit the type are
+errors. **`"rule": null` clears**; there is deliberately **no `anyValue`** (its error points to `null`), so no
+AnyValue records are ever written (they would show as `AnyValue` vs `—` in later diffs and rule comparisons).
+Addresses: a cell or range within A1..XFD1048576, normalised top-left first; at most 100,000 cells per item;
+items on one sheet must not overlap. No rule extras: every written rule gets ignore blank, in-cell dropdown, a
+Stop alert and no messages, and replaces the old rule completely (messages included).
+
+**Task flow (`Tasks/StaticValidationRuleInjectTask`):** parameter/input/file checks → parse → `GetWorksheetNames`
+once; every named sheet **and every sheet a list `source` range ref names** must exist (all listed in one Error,
+nothing read or written) → per sheet one `ReadCells` over the rule ranges →
+- clear item: Warning `'<sheet>'!<range>: no data-validation rule to clear` when no cell had a rule;
+- set item: log old → new (`DvDisplayFormatter.FormatFull`); the new rule's vocabulary is resolved through
+  `TargetCellDvResolver` (a synthesised cell — inline parsed, range-ref/named resolved **from the template as it
+  is**); a list that resolves to no values → one Warning, rule still written; every non-blank existing value is
+  checked with `DvConformanceEvaluator` (text + `NativeValue`) — NotConformant → Warning `existing value '…' does
+  not conform to the new data-validation rule (…); value kept` (at most 20 per item, then `… and N more`, all logged)
+→ one `IExcelTemplateWriter.ApplyValidationRules` (`SheetRuleBatch` of `DvWriteEntry(range, DvRuleSpec?)`) → Info
+`Set X data-validation rule(s) and cleared Y in M sheet(s) ('…') from '<file>'.`
+
+**Writer:** `ClosedXmlTemplateWriter.ApplyValidationRules` resolves every sheet first (missing → one
+`ArgumentException`, no output), then per entry `range.Clear(XLClearOptions.DataValidation)` and, for a rule,
+`range.CreateDataValidation()`. ClosedXML splits a larger existing rule correctly: only the named range changes
+(pinned by `ClosedXmlTemplateWriterValidationRuleTests`).
 ## Tests
 
-Unit: `tests/ItrqTool.Tasks.Tests/{ControlLevelQuestionInject,RiskLevelQuestionInject,RiskLevelQuestionInjectED,GeneralDataInject,CellRangeInject,StaticValueInject}/`
-(mappers, configs, asset tests, the values-file parser) plus `CellRangeInjectTaskTests.cs` / `StaticValueInjectTaskTests.cs`;
-the writer's `PopulateSheets` in `tests/ItrqTool.Infrastructure.Tests/ClosedXmlTemplateWriterTests.cs`. End-to-end:
-`tests/ItrqTool.Integration.Tests/{ClqInject,RlqInject,RlqEDInject,GeneralDataInject,CellRangeInject,StaticValueInject}/`
+Unit: `tests/ItrqTool.Tasks.Tests/{ControlLevelQuestionInject,RiskLevelQuestionInject,RiskLevelQuestionInjectED,GeneralDataInject,CellRangeInject,StaticValueInject,StaticValidationRuleInject}/`
+(mappers, configs, asset tests, the values- and rules-file parsers) plus `CellRangeInjectTaskTests.cs` /
+`StaticValueInjectTaskTests.cs` / `StaticValidationRuleInjectTaskTests.cs`; the writer's `PopulateSheets` and
+`ApplyValidationRules` in `tests/ItrqTool.Infrastructure.Tests/ClosedXmlTemplateWriter{,ValidationRule}Tests.cs`. End-to-end:
+`tests/ItrqTool.Integration.Tests/{ClqInject,RlqInject,RlqEDInject,GeneralDataInject,CellRangeInject,StaticValueInject,StaticValidationRuleInject}/`
 — the permanent VCP guardrails for each pair (incl. ED wrong-version halts and policy arms).

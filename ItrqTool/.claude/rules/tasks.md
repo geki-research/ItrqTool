@@ -97,7 +97,8 @@ inject still read their legacy pairs). See the `identity-check` skill.
 **Inject tasks** (previous-year response → current-year template; each version pair VCP-frozen):
 `ControlLevelQuestionInject_v02_to_v01`, `RiskLevelQuestionInject_v01_to_v02`,
 `RiskLevelQuestionInjectED_v01_to_v02`, `GeneralDataInject_v01_to_v02`, the parameter-driven
-`CellRangeInject`, and `StaticValueInject` (fixed values from a JSON values file into one or more sheets). See the
+`CellRangeInject`, `StaticValueInject` (fixed values from a JSON values file into one or more sheets), and
+`StaticValidationRuleInject` (sets and clears data-validation rules from a JSON rules file; run it before StaticValueInject). See the
 `inject-tasks` skill.
 
 ### Worksheet-structure gate
@@ -108,7 +109,7 @@ shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD, RLQ, RLE, GC
 `structure.unexpected-worksheet-structure` finding per workbook (validation: prepended to the report,
 task still succeeds; inject: emitted as Errors, task fails, nothing written; identity check: listed in the report, comparison continues); **AssetError** (schema
 missing/unparseable/unsupported `schemaFormatVersion`) → `Succeeded:false`. A new shipped version
-needs its own schema file. `CellRangeInject`, `StaticValueInject` and the diff tasks have no gate.
+needs its own schema file. `CellRangeInject`, `StaticValueInject`, `StaticValidationRuleInject` and the diff tasks have no gate.
 
 ## Task authoring checklist
 

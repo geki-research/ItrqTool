@@ -17,8 +17,27 @@ public interface IExcelTemplateWriter
         string templatePath,
         IReadOnlyList<SheetWriteBatch> sheets,
         string outputPath);
+
+    // Opens `templatePath`, sets or clears the data-validation rule of each range, and saves the result to
+    // `outputPath`; cell values and formats are untouched. A rule replaces whatever rule the range had; a null
+    // rule removes it. Only the named range changes — other cells of a larger existing rule keep that rule.
+    // Every sheet is resolved first; if any is missing, one ArgumentException names all and nothing is saved.
+    void ApplyValidationRules(
+        string templatePath,
+        IReadOnlyList<SheetRuleBatch> sheets,
+        string outputPath);
 }
 
 public record CellWriteEntry(int Row, string Column, string Value, object? TypedValue = null);
 
 public record SheetWriteBatch(string SheetName, IReadOnlyList<CellWriteEntry> Cells);
+
+// A data-validation rule in the vocabulary of ExcelCellStructure: Type is the ClosedXML XLAllowedValues name
+// (WholeNumber, Decimal, Date, Time, TextLength, List, Custom), Operator the XLOperator name (null for List and
+// Custom), Formula Excel's formula1 (an inline list is quoted, e.g. "\"Yes,No\""), Formula2 the upper bound.
+public record DvRuleSpec(string Type, string? Operator, string? Formula, string? Formula2);
+
+// Range is an A1 cell or range on the batch's sheet; a null Rule clears the range's rule.
+public record DvWriteEntry(string Range, DvRuleSpec? Rule);
+
+public record SheetRuleBatch(string SheetName, IReadOnlyList<DvWriteEntry> Rules);

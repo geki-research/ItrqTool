@@ -932,6 +932,44 @@ file of that day.</p>
     "configs": []
   },
   {
+    "type": "StaticValidationRuleInject",
+    "family": "Inject",
+    "title": "Set or remove data-validation rules from a JSON file",
+    "summary": "Sets or removes the data-validation rules (dropdown lists, number, date, time and text-length limits, custom formulas) of the listed cells or ranges in one or more sheets of a copy of the target template. Cell values and formatting are not changed. Run it before StaticValueInject, so the values are checked against the new rules. No questionnaire logic and no layout check.",
+    "suggestedId": "set-rules",
+    "inputs": [
+      { "key": "targetTemplate", "description": "Workbook whose rules are changed (it is not changed itself; a copy is written).", "example": "load-target.output" }
+    ],
+    "outputs": [
+      { "key": "output", "description": "The copy with the new rules (Excel). Feed it to StaticValueInject, or place it with a StaticFileSink.", "example": "with-rules.xlsx" }
+    ],
+    "parameters": [
+      { "key": "validationRulesFullFilename", "required": true, "description": "JSON file with the sheets, cell ranges and rules to set or remove. Show JSON has the format.", "example": "<path to your rules .json file>" }
+    ],
+    "configs": [],
+    "files": [
+      {
+        "parameters": ["validationRulesFullFilename"],
+        "title": "Rules to set or remove",
+        "notes": "One group per sheet; each rule names a cell (G2) or a range (G2:G40). Ranges may not overlap. type wholeNumber, decimal and textLength take operator and min (and max for between / notBetween) as JSON numbers; date takes yyyy-MM-dd and time HH:mm or HH:mm:ss. Operators: between, notBetween, equalTo, notEqualTo, greaterThan, lessThan, equalOrGreaterThan, equalOrLessThan. list takes values (no commas or quotes, at most 255 characters in all) or source (a range such as Lists!$A$1:$A$5, or a defined name). custom takes formula. \"rule\": null removes the rule from those cells only. A new rule replaces the old one completely, including any input or error message; new rules show Excel's standard Stop alert and no messages. Values already in the cells are kept; one that does not fit its new rule is reported as a warning. comment is optional and ignored. Any mistake in the file fails the task before the workbook is opened, and every mistake is listed.",
+        "json": {
+          "sheets": [
+            {
+              "sheetName": "<sheet name>",
+              "rules": [
+                { "address": "G2:G40", "rule": { "type": "list", "values": ["Yes", "No", "N/A"] } },
+                { "address": "H2:H40", "rule": { "type": "wholeNumber", "operator": "between", "min": 1, "max": 10 } },
+                { "address": "I2", "rule": { "type": "list", "source": "Lists!$A$1:$A$5" }, "comment": "<optional note>" },
+                { "address": "J2", "rule": { "type": "date", "operator": "greaterThan", "min": "2025-01-01" } },
+                { "address": "K7", "rule": null }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
     "type": "StaticValueInject",
     "family": "Inject",
     "title": "Write fixed values from a JSON file into a template",

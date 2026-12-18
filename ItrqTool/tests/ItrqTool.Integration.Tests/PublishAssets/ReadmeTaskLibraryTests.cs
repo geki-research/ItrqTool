@@ -15,6 +15,7 @@ using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.GeneralDataDiff;
 using ItrqTool.Tasks.RiskLevelQuestionDiff;
+using ItrqTool.Tasks.StaticValidationRuleInject;
 using ItrqTool.Tasks.StaticValueInject;
 using ItrqTool.Tasks.WorksheetStructure;
 
@@ -357,6 +358,11 @@ public sealed class ReadmeTaskLibraryTests
                     var parsed = StaticValueFileParser.Parse(json);
                     parsed.Errors.Should().BeEmpty(because);
                     parsed.Sheets.Should().NotBeEmpty(because);
+                    break;
+                case "StaticValidationRuleInject":
+                    var rules = StaticValidationRuleFileParser.Parse(json);
+                    rules.Errors.Should().BeEmpty(because);
+                    rules.Sheets.Should().NotBeEmpty(because);
                     break;
                 default:
                     Assert.Fail($"No check for the '{file.Title}' example of '{e.Type}'; add one here.");

@@ -1,0 +1,49 @@
+{
+  "hierarchicalPath": "static-validation-rule-inject-trial",
+  "name": "StaticValidationRuleInject Trial (rules, then values gated by them)",
+  "tasks": [
+    {
+      "id": "load-target",
+      "type": "StaticFileSource",
+      "inputs": {},
+      "outputs": { "output": "svri_target_template.xlsx" },
+      "parameters": {
+        "sourcePath": "trial-workbooks/static-validation-rule-inject/target_template.xlsx"
+      }
+    },
+    {
+      "id": "set-rules",
+      "type": "StaticValidationRuleInject",
+      "inputs": {
+        "targetTemplate": "load-target.output"
+      },
+      "outputs": { "output": "svri_with_rules.xlsx" },
+      "parameters": {
+        "validationRulesFullFilename": "trial-workbooks/static-validation-rule-inject/rules.json"
+      }
+    },
+    {
+      "id": "inject-values",
+      "type": "StaticValueInject",
+      "inputs": {
+        "targetTemplate": "set-rules.output"
+      },
+      "outputs": { "output": "svri_injected.xlsx" },
+      "parameters": {
+        "valuesFullFilename": "trial-workbooks/static-validation-rule-inject/values.json"
+      }
+    },
+    {
+      "id": "sink",
+      "type": "StaticFileSink",
+      "inputs": {
+        "input": "inject-values.output"
+      },
+      "outputs": {},
+      "parameters": {
+        "destinationFolder": "inject-output/static-validation-rule-inject",
+        "destinationFileName": "static_validation_rule_injected.xlsx"
+      }
+    }
+  ]
+}

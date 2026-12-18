@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
+using ItrqTool.Tasks.Shared;
+using static ItrqTool.Tasks.Shared.StrictJson;
 
 namespace ItrqTool.Tasks.StaticValueInject;
 
@@ -35,10 +36,8 @@ public static class StaticValueFileParser
     /// <summary>The one placeholder in a <c>text</c> value: a line break (written as a single LF).</summary>
     public const string LineBreakPlaceholder = "[[↵]]";
 
-    public const int MaxRow = 1_048_576;
-    public const int MaxColumnIndex = 16_384;   // XFD
-
-    private static readonly Regex CellRegex = new(@"^([A-Za-z]{1,3})([0-9]+)$", RegexOptions.Compiled);
+    public const int MaxRow = A1Address.MaxRow;
+    public const int MaxColumnIndex = A1Address.MaxColumnIndex;
 
     private static readonly string[] RootProperties  = ["sheets"];
     private static readonly string[] SheetProperties = ["sheetName", "entries", "comment"];
@@ -369,68 +368,8 @@ public static class StaticValueFileParser
 
     /// <summary>A single A1 cell within Excel's limits (A1..XFD1048576), returned upper-case.</summary>
     public static bool TryParseAddress(string address, out string column, out int row, out string error)
-    {
-        column = "";
-        row = 0;
-        error = "";
-        var m = CellRegex.Match(address);
-        if (!m.Success)
-        {
-            error = $"'{address}' is not a single cell address such as \"G2\" (ranges are not allowed).";
-            return false;
-        }
-
-        column = m.Groups[1].Value.ToUpperInvariant();
-        var colIndex = 0;
-        foreach (var ch in column) colIndex = colIndex * 26 + (ch - 'A' + 1);
-        var rowOk = int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out row)
-                    && row is >= 1 and <= MaxRow;
-        if (colIndex > MaxColumnIndex || !rowOk)
-        {
-            error = $"'{address}' is outside the worksheet (A1 to XFD{MaxRow}).";
-            return false;
-        }
-        return true;
-    }
-
-    // Case-insensitive property lookup; reports unknown and duplicate properties (unprefixed: the caller
-    // adds the location once it is known).
-    private static Dictionary<string, JsonElement> ReadProperties(
-        JsonElement obj, string[] allowed, List<string> errors)
-    {
-        var result = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in obj.EnumerateObject())
-        {
-            var known = allowed.FirstOrDefault(a => string.Equals(a, p.Name, StringComparison.OrdinalIgnoreCase));
-            if (known is null)
-                errors.Add($"unknown property '{p.Name}'; allowed: {string.Join(", ", allowed)}.");
-            else if (!result.TryAdd(known, p.Value))
-                errors.Add($"property '{known}' is given more than once.");
-        }
-        return result;
-    }
-
-    private static void CheckComment(Dictionary<string, JsonElement> props, string where, List<string> errors)
-    {
-        if (props.TryGetValue("comment", out var c) && c.ValueKind != JsonValueKind.String)
-            errors.Add($"{where}: 'comment' must be a string, got {Describe(c)}.");
-    }
+        => A1Address.TryParseCell(address, out column, out _, out row, out error);
 
     private static string TypeName(StaticValueType type) => TypeNames.First(kv => kv.Value == type).Key;
 
-    private static string AllowedTypeNames() => string.Join(", ", TypeNames.Keys.Select(k => $"'{k}'"));
-
-    private static string Describe(JsonElement el) => el.ValueKind switch
-    {
-        JsonValueKind.String => $"string {Excerpt(el.GetRawText())}",
-        JsonValueKind.Number => $"number {el.GetRawText()}",
-        JsonValueKind.True   => "true",
-        JsonValueKind.False  => "false",
-        JsonValueKind.Null   => "null",
-        JsonValueKind.Array  => "an array",
-        JsonValueKind.Object => "an object",
-        _                    => el.ValueKind.ToString(),
-    };
-
-    private static string Excerpt(string s) => s.Length <= 42 ? s : s[..40] + "…\"";
-}
+    private static string AllowedTypeNames() => string.Join(", ", TypeNames.Keys.Select(k => $"'{k}'"));}
