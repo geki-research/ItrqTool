@@ -213,8 +213,8 @@ dotnet test ItrqTool.slnx                        # full suite, 20+ minutes: run 
 ```
 
 **Current test counts (baseline — the always-on verification anchor):**
-Architecture 14, Domain 36, Application 67, Tasks 2208, Infrastructure 185, Integration 366
-— **2876 total**.
+Architecture 14, Domain 36, Application 67, Tasks 2223, Infrastructure 185, Integration 379
+— **2904 total**.
 
 ---
 
