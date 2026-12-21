@@ -16,7 +16,7 @@ namespace ItrqTool.Tasks.QuestionnaireStructure;
 //
 // It maps to the existing RLQ config types (ToV01Config / ToV02Config) because the RLQ parsers read
 // their column letters from them. Read by the identity check and by RLQ validation
-// (RiskLevelQuestionValidation_v01/_v02, questionnaire "rlq" only). RLQ and RLQ-ED inject still read
+// (RiskLevelQuestionValidation_v01/_v02/_v02_prev_v01, questionnaire "rlq" only). RLQ and RLQ-ED inject still read
 // their legacy config + schema pairs; the files state the same letters, rows and headers
 // (StructureFileLegacyParityTests).
 public sealed class RlqStructure

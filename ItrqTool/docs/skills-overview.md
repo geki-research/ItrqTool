@@ -237,7 +237,10 @@ changes fall back to duplicate-and-defer. Also the home of the core's **pipeline
 
 **Scope:** RLQ validation tasks — `RiskLevelQuestionValidationV01Task` (TaskType
 `"RiskLevelQuestionValidation_v01"`) and `RiskLevelQuestionValidationV02Task` (TaskType
-`"RiskLevelQuestionValidation_v02"`), namespace `ItrqTool.Tasks`. Both run on the version-neutral
+`"RiskLevelQuestionValidation_v02"`), and `RiskLevelQuestionValidationV02PrevV01Task` (TaskType
+`"RiskLevelQuestionValidation_v02_prev_v01"`: v02 current response + template, v01 previous response lifted by
+`RlqV01ToV02Lift` and matched across years by XrefId only, `RlqV02IdAligner`; otherwise as v02), namespace
+`ItrqTool.Tasks`. All run on the version-neutral
 `QuestionnaireValidation` core but with an RLQ-specific multi-row parser.
 
 **Summary:** Validate a current-year Risk-Level-Question response against the empty template (within-year)
@@ -263,7 +266,7 @@ blank H/L, and while H is blank its K requests, are not reported; keys are bare 
 `…dv-list-unresolvable` (both ConfigConsistency, **Fatal**). Note `input-cell.{role}.dv-vocabulary-unresolvable`
 is an *existing baseline* id (DvConformanceCell, Error), not a new-v02 surface. Five-node trial workflows
 (`workflows/rlq-v0x-validation-trial.json`: StaticFileSource×3 → validate → `FeedbackChecklistAssembler`) and
-exact-set perturbation + end-to-end integration trials under `tests/ItrqTool.Integration.Tests/RlqV01|RlqV02/`.
+exact-set perturbation + end-to-end integration trials under `tests/ItrqTool.Integration.Tests/RlqV01|RlqV02|RlqV02PrevV01/`.
 Includes a pointer to the **VCP-frozen** RLQ injectors `RiskLevelQuestionInject_v01_to_v02` and the ED variant
 `RiskLevelQuestionInjectED_v01_to_v02` (reference-only, no carry-forward; H→G typed and DV-guarded, K→J, O→P;
 M not injected) — fully documented in `inject-tasks`.

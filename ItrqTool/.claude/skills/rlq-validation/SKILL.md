@@ -1,15 +1,17 @@
 ---
 name: rlq-validation
-description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02"), both on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 14 (v01) / 17 (v02); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters. Configured like GD: structure files configs/rlq-v01.json / rlq-v02.json (RlqStructure, currentStructureFullFilename + previousStructureFullFilename, in-memory structure gate, previous read with its own geometry, malformed previous keys at the previous xref column) plus node parameters deviationThreshold (relative fraction), materialChangeExplanationTriggers (v02), severityOverrides (ValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose H/L may be blank); the legacy rlq-v0x-validation-config.json files are read by RLQ inject only. Load when working on the RLQ validation tasks, their structure files or parameters, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
+description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02") and RiskLevelQuestionValidationV02PrevV01Task (TaskType "RiskLevelQuestionValidation_v02_prev_v01": v02 current/template, v01 previous lifted by RlqV01ToV02Lift, cross-year by XrefId only via RlqV02IdAligner), all on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 14 (v01) / 17 (v02); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters. Configured like GD: structure files configs/rlq-v01.json / rlq-v02.json (RlqStructure, currentStructureFullFilename + previousStructureFullFilename, in-memory structure gate, previous read with its own geometry, malformed previous keys at the previous xref column) plus node parameters deviationThreshold (relative fraction), materialChangeExplanationTriggers (v02), severityOverrides (ValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose H/L may be blank); the legacy rlq-v0x-validation-config.json files are read by RLQ inject only. Load when working on the RLQ validation tasks, their structure files or parameters, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
 ---
 
-# RLQ — Risk-Level-Question validation (v01 + v02)
+# RLQ — Risk-Level-Question validation (v01, v02, and v02 with a v01 previous year)
 
 `RiskLevelQuestionValidationV01Task` (TaskType `"RiskLevelQuestionValidation_v01"`) and
 `RiskLevelQuestionValidationV02Task` (TaskType `"RiskLevelQuestionValidation_v02"`, both namespace
 `ItrqTool.Tasks`) validate a current-year Risk-Level-Question response against the empty auditor template
 (within-year) and the previous-year response (cross-year), emitting a `ValidationReport` JSON consumed by
-`FeedbackChecklistAssembler`. Both run on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core
+`FeedbackChecklistAssembler`. A third task, `RiskLevelQuestionValidation_v02_prev_v01`, validates a v02 response
+against a v01 previous year; it is the v02 task except for what "v02 with a v01 previous year" below states.
+All run on the version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core
 (the same core as the CLQ validators — see the `clq-validation` / `clq-validation-v02` skills) but with two
 RLQ-specific divergences:
 
@@ -77,8 +79,29 @@ profile, patcher and checks are unchanged); `ToWorksheetSchema()` feeds the stru
   `MalformedKeyCheck` with `previousColumn`, via `RlqV0xProfile.Build(config, previousXrefIdColumn)`).
   Read with the current file instead, a shifted previous layout loses its cross-year checks —
   `RlqV01PreviousStructurePerturbationTests` pins both.
-- The v02 task's previous year is **v02** (its shipped contract); a v02 task with a v01 previous year would be
-  a new task (cf. GD's `_v02_prev_v01`).
+- The v02 task's previous year is **v02** (its shipped contract); for a v01 previous year use
+  `RiskLevelQuestionValidation_v02_prev_v01` (next section).
+
+## v02 with a v01 previous year — `RiskLevelQuestionValidation_v02_prev_v01`
+
+`RiskLevelQuestionValidationV02PrevV01Task` (cf. GD's `_v02_prev_v01`): current response + empty template v02,
+previous response v01. Same parameters, inputs, output, profile (`RlqV02Profile`), 17 finding ids and messages
+as the v02 task. Differences:
+
+- `previousStructureFullFilename` must be a **v01** file (`configs/rlq-v01.json`); a v02 file is refused. The
+  allowed-empty list mirrors the current file (`rlq` / `v02`). One mediator holds both schemas for the gate.
+- The previous response is parsed and DV-patched with the v01 parser and profile, then lifted into v02 records
+  (`RlqV01ToV02Lift`: lossless, native H value included, HowExplanation = null). A malformed previous key is
+  reported at the v01 XrefId column (Q).
+- **Cross-year matching is by XrefId only** (PO decision 2026-12-21, as GD v02): `RlqV02IdAligner` takes
+  `AlignmentEngine`'s result and replaces only the cross-year outcome: id in the previous year → Agree, else
+  Neither. So the deviation check also runs on a question whose wording resembles another previous question,
+  which the v02 task skips silently (`XrefIdConflict`). It enters at `ValidationPipeline.RunFromAlignedGated`.
+  Whether an id still means the same question is the identity check's concern.
+- Standard RLQ only; `rlq-ed` files are refused, as in the other two tasks.
+- Trial workflow `workflows/rlq-v02-prev-v01-validation-trial.json`; tests: `RlqV01ToV02LiftTests`,
+  `RlqV02IdAlignerTests`, `RiskLevelQuestionValidationV02PrevV01TaskTests` (Tasks) and `RlqV02PrevV01/`
+  (Integration: exact sets on v02 + v01 fixtures, and the committed trial workflow end to end).
 
 ## Allowed-empty answers (optional)
 

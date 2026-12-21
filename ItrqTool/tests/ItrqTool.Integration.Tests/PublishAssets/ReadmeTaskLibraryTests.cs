@@ -351,6 +351,7 @@ public sealed class ReadmeTaskLibraryTests
                         .Keys.Should().NotBeEmpty(because);
                     break;
                 case "RiskLevelQuestionValidation_v02":
+                case "RiskLevelQuestionValidation_v02_prev_v01":
                     AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("rlq", "v02"))
                         .Keys.Should().NotBeEmpty(because);
                     break;
