@@ -140,12 +140,12 @@ public sealed class GdV01CrossYearPerturbationTests
     }
 
     [Fact]
-    public void QuestionTextChangedInTheResponse_MatchedByXrefIdOnly_DeviationStillChecked()
+    public void QuestionTextChangedInTheResponse_MatchedByXrefIdOnly_AlteredTextAndDeviation()
     {
         // Q2 (first row 11): only the response's D11 is rewritten; the template and last year keep "Q2 text".
         // The XrefIds are unchanged, so it is the same question whatever its wording (PO decision 2026-12-21).
         // H11 2 -> 4 = 100% -> the deviation is found.
-        // Expected: exactly 1 Deviation/Information at H11, no finding about the wording at Q11.
+        // Expected: the changed text (Warning at D11, against the template) and 1 Deviation/Information at H11.
 
         var dir = TempDir();
         Directory.CreateDirectory(dir);
@@ -171,6 +171,7 @@ public sealed class GdV01CrossYearPerturbationTests
 
             result.Halted.Should().BeFalse("keys are clean — the gate does not fire");
             GdV01Assert.Exactly(result.Findings,
+                new GdV01ExpectedFinding(ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D11", "question text"),
                 new GdV01ExpectedFinding(
                     ValidationCheck.Deviation, FindingEvaluation.Information,
                     "H11", "The value in cell H11 (4) indicates a significant relative change compared to the previous value (2). " +

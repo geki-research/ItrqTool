@@ -117,17 +117,34 @@ public sealed class RlqCrossYearByXrefIdPerturbationTests
     }
 
     // The responding unit rewrote the question text: it fits neither the template nor last year's wording.
+    // The change is reported against the template, and the answer is still compared with last year's.
     [Theory]
     [InlineData("v01")]
     [InlineData("v02")]
-    public async Task QuestionTextRewrittenInTheResponse_DeviationStillReported(string version)
+    public async Task QuestionTextRewrittenInTheResponse_AlteredTextAndDeviation(string version)
     {
         var findings = await Run(version,
             ws => { ws.Cell(13, "D").Value = Outages; ws.Cell(13, "H").Value = 8; },
             ws => ws.Cell(13, "D").Value = Backups,
             ws => ws.Cell(13, "D").Value = Backups);
 
-        GdV01Assert.Exactly(findings, Deviation("H13"));
+        GdV01Assert.Exactly(findings,
+            new GdV01ExpectedFinding(ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D13", "question text"),
+            Deviation("H13"));
+    }
+
+    // Only the text changes (or is emptied): one warning at the text cell and nothing else.
+    [Theory]
+    [InlineData("v01", "Other text", "Actual (response): Other·text")]
+    [InlineData("v02", "Other text", "Actual (response): Other·text")]
+    [InlineData("v01", "", "Actual (response): (empty)")]
+    [InlineData("v02", "", "Actual (response): (empty)")]
+    public async Task QuestionTextChangedInTheResponse_OneWarning(string version, string text, string expected)
+    {
+        var findings = await Run(version, ws => ws.Cell(13, "D").Value = text, _ => { }, _ => { });
+
+        GdV01Assert.Exactly(findings,
+            new GdV01ExpectedFinding(ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D13", expected));
     }
 
     // The two questions share one wording and stood in the other order last year, so the text cannot tell

@@ -703,7 +703,7 @@ file of that day.</p>
     "type": "RiskLevelQuestionValidation_v01",
     "family": "Validation",
     "title": "Validate an RLQ v01 response",
-    "summary": "Checks the current year's Risk Level Questions response (questions may span several rows) against the empty template and the previous year's response. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. A blank or duplicated cross-reference id stops the checks and is reported on its own. Writes a findings report for the FeedbackChecklistAssembler.",
+    "summary": "Checks the current year's Risk Level Questions response (questions may span several rows) against the empty template and the previous year's response. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. A question text changed in the response is reported as a warning. A blank or duplicated cross-reference id stops the checks and is reported on its own. Writes a findings report for the FeedbackChecklistAssembler.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's RLQ v01 response.", "example": "load-current-response.output" },
@@ -825,7 +825,7 @@ file of that day.</p>
     "type": "GeneralDataValidation_v01",
     "family": "Validation",
     "title": "Validate a General Data v01 response",
-    "summary": "Checks each answer of the current year's General Data response against the empty template and the previous year's response. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. Writes a findings report for the FeedbackChecklistAssembler.",
+    "summary": "Checks each answer of the current year's General Data response against the empty template and the previous year's response. A question text changed in the response is reported as a warning. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. Writes a findings report for the FeedbackChecklistAssembler.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's GD v01 response.", "example": "load-current-response.output" },
@@ -866,7 +866,7 @@ file of that day.</p>
     "type": "GeneralDataValidation_v02_prev_v01",
     "family": "Validation",
     "title": "Validate a General Data v02 response against a v01 previous year",
-    "summary": "Checks a GD v02 response against the v02 empty template and a previous year's response in the v01 layout. Questions are matched across years by cross-reference id only, so reworded questions still match. Column M is required when the material-change answer (L) is a configured trigger value.",
+    "summary": "Checks a GD v02 response against the v02 empty template and a previous year's response in the v01 layout. Questions are matched across years by cross-reference id only, so reworded questions still match. A question text changed in the response is reported as a warning. Column M is required when the material-change answer (L) is a configured trigger value.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's GD v02 response.", "example": "load-current-response.output" },

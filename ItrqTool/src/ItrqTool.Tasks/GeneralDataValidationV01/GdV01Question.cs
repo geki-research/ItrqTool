@@ -32,4 +32,12 @@ public sealed record GdV01Question(
     string? QuestionNumber,   // display-block column C
     // payload
     IReadOnlyList<GdAnswer> Answers
-) : IAlignmentIdentity;
+) : IAlignmentIdentity
+{
+    /// <summary>
+    /// Row of the column-D cell the text was read from; null when no text stands above the question in its section.
+    /// It lies above <see cref="RowNumber"/> when several question ids share one text, or when the question's own text
+    /// cell is empty.
+    /// </summary>
+    public int? TextRow { get; init; } = RowNumber;
+}

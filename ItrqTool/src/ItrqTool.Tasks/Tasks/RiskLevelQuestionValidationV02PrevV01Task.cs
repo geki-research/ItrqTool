@@ -22,7 +22,7 @@ namespace ItrqTool.Tasks;
 /// (cross-year by XrefId only), and writes a <see cref="ValidationReport"/> JSON to the <c>report</c> output.
 /// </summary>
 /// <remarks>
-/// Mirrors <c>RiskLevelQuestionValidationV02Task</c> (same profile, same 17 findings), differing only in the
+/// Mirrors <c>RiskLevelQuestionValidationV02Task</c> (same profile, same 18 findings), differing only in the
 /// previous year's version.
 /// <para>
 /// Parameters: <c>currentStructureFullFilename</c> (RLQ v02 structure file, e.g. <c>configs/rlq-v02.json</c>;

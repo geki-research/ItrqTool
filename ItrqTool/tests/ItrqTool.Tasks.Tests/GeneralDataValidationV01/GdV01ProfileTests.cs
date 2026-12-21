@@ -94,8 +94,8 @@ public sealed class GdV01ProfileTests
         var config = MakeConfig();
         var profile = GdV01Profile.Build(config);
 
-        // Cardinality guard — proof that all 9 extension instances are wired.
-        profile.Extensions.Should().HaveCount(9);
+        // Cardinality guard — proof that all 10 extension instances are wired.
+        profile.Extensions.Should().HaveCount(10);
         profile.HaltOnMalformedKeys.Should().BeTrue();
         profile.IdentityGateCheck.Should().NotBeNull();
         // BaselineDescriptors carries the section-header gate descriptor and the retired text-diverged id
@@ -116,7 +116,7 @@ public sealed class GdV01ProfileTests
     }
 
     [Fact]
-    public void SeverityOverrideForTheRetiredTextDivergedId_StillAccepted_NothingEmitted()
+    public void SeverityOverrideForTheRetiredTextDivergedId_StillAccepted_NothingEmittedUnderIt()
     {
         // The id is no longer emitted, but a workflow that overrides its severity must keep running.
         var alignment = Align(
@@ -132,7 +132,10 @@ public sealed class GdV01ProfileTests
             },
             new List<TaskMessage>(), CancellationToken.None);
 
-        result.Findings.Should().BeEmpty();
+        // Only the comparison with the template reports the text, at its own severity.
+        result.Findings.Should().ContainSingle()
+            .Which.Should().Match<ValidationFinding>(f =>
+                f.Check == ValidationCheck.FrozenValue && f.Evaluation == FindingEvaluation.Warning && f.CellAddresses == "D10");
     }
 
     // ─────────────────────────────────────────────────────────────────────────────

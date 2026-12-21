@@ -101,12 +101,12 @@ public sealed class GdV02PrevV01CrossYearPerturbationTests
     }
 
     [Fact]
-    public void QuestionTextChanged_MatchedByXrefIdOnly_NoFinding()
+    public void QuestionTextChanged_MatchedByXrefIdOnly_OnlyTheAlteredText()
     {
         // PO decision: cross-year matching is by XrefId only (GD v01 the same).
         // Q2 (first row 11): change current D11 text to something completely unlike the previous
         // year's "Q2 text". The XrefIds still match, so the question is the SAME question across
-        // years: no text-diverged warning and nothing else fires.
+        // years: no text-diverged warning. Only the difference from the template (D11) is reported.
 
         var dir = TempDir();
         Directory.CreateDirectory(dir);
@@ -132,9 +132,9 @@ public sealed class GdV02PrevV01CrossYearPerturbationTests
                 currentPath, templatePath, previousPath);
 
             result.Halted.Should().BeFalse("keys are clean — the gate does not fire");
-            // Within-year the template still reads "Q2 text" too, but GD has no within-year
-            // text-tamper check (v01 parity), so the trio stays finding-free.
-            GdV01Assert.Exactly(result.Findings);
+            // The template still reads "Q2 text", so the response's change is reported against it.
+            GdV01Assert.Exactly(result.Findings,
+                new GdV01ExpectedFinding(ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D11", "question text"));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }

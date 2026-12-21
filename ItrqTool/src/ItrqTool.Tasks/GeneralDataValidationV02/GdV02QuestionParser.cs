@@ -40,6 +40,7 @@ public static class GdV02QuestionParser
         string currentSection = "";
         string? lastC = null;
         string? lastD = null;
+        int? lastDRow = null;
 
         foreach (var row in rows)
         {
@@ -58,6 +59,7 @@ public static class GdV02QuestionParser
 
                 lastC = null;
                 lastD = null;
+                lastDRow = null;
                 continue;
             }
 
@@ -68,7 +70,7 @@ public static class GdV02QuestionParser
             var cText = GetCellText(row, config.QuestionNumberColumn);
             var dText = GetCellText(row, config.TextColumn);
             if (!string.IsNullOrWhiteSpace(cText)) lastC = cText;
-            if (!string.IsNullOrWhiteSpace(dText)) lastD = dText;
+            if (!string.IsNullOrWhiteSpace(dText)) { lastD = dText; lastDRow = row.RowNumber; }
 
             // Delta 1: read XrefId from config.XrefIdColumn (R in v02, vs Q in v01)
             var raw = GetCellText(row, config.XrefIdColumn);
@@ -82,7 +84,7 @@ public static class GdV02QuestionParser
 
             if (!byQid.TryGetValue(qid, out var qAcc))
             {
-                qAcc = new QidAccumulator(qid, row.RowNumber, currentSection, lastC, lastD ?? "");
+                qAcc = new QidAccumulator(qid, row.RowNumber, currentSection, lastC, lastD ?? "", lastDRow);
                 byQid[qid] = qAcc;
                 qidOrder.Add(qid);
             }
@@ -166,13 +168,15 @@ public static class GdV02QuestionParser
 
     private sealed class QidAccumulator
     {
-        public QidAccumulator(string qid, int anchorRow, string sectionName, string? questionNumber, string originalText)
+        public QidAccumulator(
+            string qid, int anchorRow, string sectionName, string? questionNumber, string originalText, int? textRow)
         {
             Qid = qid;
             AnchorRow = anchorRow;
             SectionName = sectionName;
             QuestionNumber = questionNumber;
             OriginalText = originalText;
+            TextRow = textRow;
         }
 
         public string Qid { get; }
@@ -180,6 +184,7 @@ public static class GdV02QuestionParser
         public string SectionName { get; }
         public string? QuestionNumber { get; }
         public string OriginalText { get; }
+        public int? TextRow { get; }
         public List<AnswerAccumulator> Answers { get; } = [];
         public Dictionary<string, AnswerAccumulator> ByAid { get; } = new(StringComparer.Ordinal);
 
@@ -191,7 +196,10 @@ public static class GdV02QuestionParser
             QuestionText:   OriginalText,
             SectionName:    SectionName,
             QuestionNumber: QuestionNumber,
-            Answers:        Answers.Select(a => a.ToAnswer()).ToList());
+            Answers:        Answers.Select(a => a.ToAnswer()).ToList())
+        {
+            TextRow = TextRow,
+        };
     }
 
     private sealed class AnswerAccumulator

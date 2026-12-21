@@ -140,6 +140,13 @@ public static class GdV02Profile
                     requestedDataSelector: q => q.Answers.FirstOrDefault()?.RequestedType,
                     column:                config.XrefIdColumn),
 
+                // ── question text changed in the response (one finding per text cell) ─
+                new QuestionTextAlteredCell<GdV02Question>(
+                    textRowSelector:       q => q.TextRow,
+                    providedBySelector:    q => q.Answers.FirstOrDefault()?.ProvidedBy,
+                    requestedDataSelector: q => q.Answers.FirstOrDefault()?.RequestedType,
+                    column:                config.TextColumn),
+
                 // ── Rule 1: M required when L is a configured trigger (per answer) ────
                 new GdV02AnswerConditionalRequirementCell(
                     targetValueSelector:  a => a.HowExplanation,

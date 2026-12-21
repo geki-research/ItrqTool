@@ -36,7 +36,10 @@ public static class GdV01ToV02Lift
             QuestionText:   q.QuestionText,
             SectionName:    q.SectionName,
             QuestionNumber: q.QuestionNumber,
-            Answers:        q.Answers.Select(Lift).ToList());
+            Answers:        q.Answers.Select(Lift).ToList())
+        {
+            TextRow = q.TextRow,
+        };
     }
 
     public static GdV02Answer Lift(GdAnswer a)

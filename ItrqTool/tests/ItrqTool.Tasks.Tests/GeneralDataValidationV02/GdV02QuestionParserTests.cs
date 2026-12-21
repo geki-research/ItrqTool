@@ -233,6 +233,22 @@ public sealed class GdV02QuestionParserTests
         q2.Answers.Select(a => a.AnchorRow).Should().Equal(32, 33);
     }
 
+    // TextRow is the row of the cell the text came from: the question's own, a shared one, or none.
+    [Fact]
+    public void Parse_TextRow_IsTheRowOfTheTextCell()
+    {
+        var result = Parse(
+        [
+            Row(2, ("D", "Staff")),
+            Row(3, ("H", "1"), ("R", "NO-TEXT")),
+            Row(4, ("D", "Shared text"), ("H", "2"), ("R", "OWN")),
+            Row(6, ("H", "3"), ("R", "SHARED")),
+        ]);
+
+        result.Questions.Select(q => (q.XrefId, q.RowNumber, q.TextRow)).Should().Equal(
+            ("NO-TEXT", 3, null), ("OWN", 4, 4), ("SHARED", 6, 4));
+    }
+
     [Fact]
     public void Parse_BlankXref_LandsInMalformed_NotBucketed()
     {

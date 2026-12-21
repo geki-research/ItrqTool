@@ -110,6 +110,18 @@ public sealed class RlqV02PrevV01PerturbationTests
         GdV01Assert.Exactly((await t.Run()).Findings, Deviation("H13"));
     });
 
+    // The responding unit changed or emptied the text itself: one warning at the text cell and nothing else.
+    [Theory]
+    [InlineData(Outages, "Actual (response): How·many·outages")]
+    [InlineData("", "Actual (response): (empty)")]
+    public Task QuestionTextChangedInTheResponse_OneWarning(string text, string expected) => WithTrio(async t =>
+    {
+        Edit(t.Current, ws => ws.Cell(13, "D").Value = text);
+
+        GdV01Assert.Exactly((await t.Run()).Findings,
+            new GdV01ExpectedFinding(ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D13", expected));
+    });
+
     // x1 and x2 swapped their wording since last year. Text matching would report a conflict and skip both
     // (RlqV02IdAlignerTests); by XrefId, x1 is compared with last year's x1.
     [Fact]

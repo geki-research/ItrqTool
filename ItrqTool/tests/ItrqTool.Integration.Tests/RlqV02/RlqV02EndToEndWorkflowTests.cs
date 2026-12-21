@@ -19,7 +19,7 @@ namespace ItrqTool.Integration.Tests.RlqV02;
 /// <para>
 /// The zero-findings result is NON-VACUOUS: an inline non-vacuity guard (see below) asserts
 /// exactly 4 questions are parsed from the factory workbooks using the same synthetic config —
-/// proving all 11 v02 checks are silent on a clean, structurally-correct workbook trio, not
+/// proving all 12 v02 checks are silent on a clean, structurally-correct workbook trio, not
 /// merely that no questions were found.  This is the standing over-fire guard for chunks 3b/3c/3d.
 /// </para>
 /// <para>

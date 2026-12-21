@@ -18,12 +18,14 @@ namespace ItrqTool.Tasks.RiskLevelQuestionValidationV01;
 ///     never reached — it is a documenting throw rather than a real factory;
 ///   - one DV-role: the answer column (H), stamping the four answer-DV fields exactly as the
 ///     CLQ answer DV-role does;
-///   - three extensions (chunk 2): RequiredInputCellAnyValue for column L
+///   - extensions (excerpt): RequiredInputCellAnyValue for column L
 ///     (material-change, role "material-change") and column H (answer, role "answer"),
 ///     both emitting input-cell.{role}.missing (Error) when blank; plus
 ///     WithinYearStructureCheck for the XrefId column (Q), emitting
 ///     structure.question-removed / structure.question-added (Error) — filter-free,
-///     since the gate guarantees clean keys before any extension runs;
+///     since the gate guarantees clean keys before any extension runs; and
+///     QuestionTextAlteredCell for column D (question text), emitting
+///     static-cell.reference-text-altered (Warning) when the response changed the text;
 ///   - the identity-integrity gate (opt-in): MalformedKeyCheck for column Q (XrefId),
 ///     emitting structure.xrefid-empty-or-duplicated (Fatal) for blank or duplicate keys,
 ///     carried in IdentityGateCheck with HaltOnMalformedKeys=true so any malformed key
@@ -124,6 +126,12 @@ public static class RlqV01Profile
                     providedBySelector: q => q.ProvidedBy,
                     requestedDataSelector: q => q.RequestedType,
                     column:             config.XrefIdColumn),
+                // The response changed the question text (user decision 2026-12-21).
+                new QuestionTextAlteredCell<RlqV01Question>(
+                    textRowSelector:    q => q.RowNumber,
+                    providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
+                    column:             config.TextColumn),
                 new FrozenConstraintCell<RlqV01Question>(
                     dvTypeSelector:     q => q.AnswerDvType,
                     dvOperatorSelector: q => q.AnswerDvOperator,

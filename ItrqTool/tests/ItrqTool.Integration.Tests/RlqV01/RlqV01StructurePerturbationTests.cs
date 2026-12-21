@@ -158,6 +158,7 @@ public sealed class RlqV01StructurePerturbationTests
         //
         // The years are matched by XrefId only (PO decision 2026-12-21), so each relabelled answer is compared
         // with the other question's previous answer: x3 (now H7) 2 vs 3 and x2 (now H8) 3 vs 2 also deviate.
+        // Each id also stands beside the other question's text, which differs from the template's (D7, D8).
 
         var dir = TestWorkDir();
         Directory.CreateDirectory(dir);
@@ -231,9 +232,12 @@ public sealed class RlqV01StructurePerturbationTests
                 .And.Contain("expected to follow 'x2'")
                 .And.Contain("found following 'x1'");
 
-            // ── The rest of the exact set: the two answers compared with the other id's previous answer ──
+            // ── The rest of the exact set: the two texts that differ from the template's for their id, and the
+            //    two answers compared with the other id's previous answer ──
             report.Findings.Where(f => f != shift).Select(f => (f.Check, f.Evaluation, f.CellAddresses)).Should().BeEquivalentTo(new[]
             {
+                (ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D7"),
+                (ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D8"),
                 (ValidationCheck.Deviation, FindingEvaluation.Information, "H7"),
                 (ValidationCheck.Deviation, FindingEvaluation.Information, "H8"),
             });

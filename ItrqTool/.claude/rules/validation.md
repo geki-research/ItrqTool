@@ -41,6 +41,11 @@ and GD validation task compares a question with last year's question of the same
 and lookalike and CLQ's and GD v01's text-diverged findings no longer occur (their ids stay valid in `severityOverrides`).
 Question text is never used to match years. Details: `clq-validation`, `rlq-validation`, `gd-validation`.
 
+**Standard rule — changed question text** (user decision 2026-12-21, shipped versions included): every CLQ, RLQ and GD
+validation task reports a question text that differs from the empty template's as `static-cell.reference-text-altered`
+(Warning; exact comparison). RLQ and GD (`QuestionTextAlteredCell`) quote both texts, GD once per text cell; CLQ keeps its
+message, which also covers guidance, chapter and section. Details: `rlq-validation`, `gd-validation`, `clq-validation`.
+
 **Consistency rules** (PO decisions 2026-12-21; GD and RLQ validation): semantic checks between numeric answers of the
 current response come from an optional rule file (`consistencyRulesFullFilename`), never from code, so a shipped version's
 findings do not change without it. A finding about several answers lists cells, question numbers and providers with `; `

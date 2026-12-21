@@ -110,6 +110,12 @@ public static class RlqV02Profile
                     providedBySelector: q => q.ProvidedBy,
                     requestedDataSelector: q => q.RequestedType,
                     column:             config.XrefIdColumn),
+                // The response changed the question text (user decision 2026-12-21).
+                new QuestionTextAlteredCell<RlqV02Question>(
+                    textRowSelector:    q => q.RowNumber,
+                    providedBySelector: q => q.ProvidedBy,
+                    requestedDataSelector: q => q.RequestedType,
+                    column:             config.TextColumn),
                 new FrozenConstraintCell<RlqV02Question>(
                     dvTypeSelector:     q => q.AnswerDvType,
                     dvOperatorSelector: q => q.AnswerDvOperator,

@@ -17,8 +17,8 @@ Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-v
 | deployment | `deployment/` | Publishing flow and deployed-install runtime paths |
 | clq-validation | `clq-validation/` | CLQ_v01 validation task (within-year and cross-year checks, 18 findings) |
 | clq-validation-v02 | `clq-validation-v02/` | CLQ_v02 validation task on the generic core (18 baseline + 3 stability findings) |
-| rlq-validation | `rlq-validation/` | RLQ validation tasks (v01/v02) — multi-row bespoke parser via RunFromParsedGated; cross-year by XrefId only; 14/17 findings |
-| gd-validation | `gd-validation/` | GD validation tasks: v01, and v02 with a v01 previous year (lift, XrefId-only matching, column M rules); 16 / 18 findings |
+| rlq-validation | `rlq-validation/` | RLQ validation tasks (v01/v02) — multi-row bespoke parser via RunFromParsedGated; cross-year by XrefId only; 15/18 findings |
+| gd-validation | `gd-validation/` | GD validation tasks: v01, and v02 with a v01 previous year (lift, XrefId-only matching, column M rules); 17 / 19 findings |
 | rle-validation | `rle-validation/` | IT Risk Level Assessment (RLE) v01 validation: two-row domains matched by name, structure file per reference year; 7 findings |
 | inject-tasks | `inject-tasks/` | The seven inject tasks (CLQ v02→v01, RLQ v01→v02, RLQ-ED v01→v02, GD v01→v02, CellRangeInject, StaticValueInject, StaticValidationRuleInject) |
 | identity-check | `identity-check/` | Identity checks: this year's empty template vs last year's by XrefId (CLQ, RLQ incl. ED, GD with answer ids); the CLQ/RLQ structure files |
@@ -296,7 +296,7 @@ structure gate in memory; task settings (`deviationThreshold`, `deviationMinimum
 `previousStructureFullFilename` (v01 task: two v01 files with the same column roles; the previous year's
 geometry — rows, sections, headers, column letters — may differ); optional `allowedEmptyAnswersFullFilename` lists answers whose H/L may be
 blank (their missing-input findings, and while H is blank their missing-explanation findings, are suppressed; listed IDs must exist in the template; the list class `AllowedEmptyAnswerList` is shared with RLQ and CLQ validation); optional `consistencyRulesFullFilename` names rules between numeric answers (`>=`, `<=`, `=`, `!=`, both zero or neither; each side an answer or a calculation; `configs/{gd,rlq}-v0x-consistency-rules.json`; shared with RLQ validation). The legacy `gd-v0x-validation-config.json` +
-`schemas/gd-v0x.structure.json` remain for GD inject only. Catalogues: v01 16 ids (incl. the retired text-diverged), v02 18 ids (no text-diverged; Rule 1 — M required when L is a configured trigger, per answer at `M{row}`; Rule 2 — triggers must be
+`schemas/gd-v0x.structure.json` remain for GD inject only. Catalogues: v01 17 ids (incl. the retired text-diverged), v02 19 ids (no text-diverged; both report a changed question text once per text cell; Rule 1 — M required when L is a configured trigger, per answer at `M{row}`; Rule 2 — triggers must be
 in L's template list, read from MaterialChangeRequired sections). Malformed keys in the previous response are
 addressed at the previous file's xref column (`GdMalformedKeyCheck`). Covers column maps (v02 inserted M: provided-by O→P, xref Q→R), the structure
 file and task settings, trial workflows, and the integration fixtures

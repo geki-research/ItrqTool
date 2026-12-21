@@ -15,7 +15,7 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 ///   - DvRoles: empty — GD stamps DV via <c>GdDvPatcher</c>, not the pipeline DvPatcher loop;
 ///   - RecordFactory: documenting throw — GD parses with <c>GdV01QuestionParser</c> and calls
 ///     <see cref="ValidationPipeline.RunFromAlignedGated{T}"/> directly;
-///   - Extensions: 9 bespoke per-answer or per-question checks (see §3 in C2b spec).
+///   - Extensions: 10 bespoke per-answer or per-question checks (see §3 in C2b spec).
 ///   - Identity-integrity gate: <see cref="GdMalformedKeyCheck{T}"/> (XrefId column), HaltOnMalformedKeys=true.
 ///     A malformed key in the previous response is addressed at <paramref name="previousXrefIdColumn"/>
 ///     (the previous structure file's XrefId column; defaults to the current one).
@@ -155,6 +155,13 @@ public static class GdV01Profile
                     providedBySelector:    q => q.Answers.FirstOrDefault()?.ProvidedBy,
                     requestedDataSelector: q => q.Answers.FirstOrDefault()?.RequestedType,
                     column:                config.XrefIdColumn),
+
+                // ── question text changed in the response (one finding per text cell) ─
+                new QuestionTextAlteredCell<GdV01Question>(
+                    textRowSelector:       q => q.TextRow,
+                    providedBySelector:    q => q.Answers.FirstOrDefault()?.ProvidedBy,
+                    requestedDataSelector: q => q.Answers.FirstOrDefault()?.RequestedType,
+                    column:                config.TextColumn),
 
                 // ── configured rules between numeric answers (only with a consistency-rules file) ──
                 .. ConsistencyRuleCheck.For<GdV01Question>(consistencyRules, q => q.Answers.Select(a => new ConsistencyAnswerView(
