@@ -209,12 +209,12 @@ Always-on rules from those areas:
 ```
 dotnet build ItrqTool.slnx
 dotnet test tests/ItrqTool.Architecture.Tests   # must stay green (non-negotiable rule 6)
-dotnet test ItrqTool.slnx                        # full suite, 20+ minutes: run once before landing
+dotnet test ItrqTool.slnx                        # full suite, about 7 minutes: run once before landing
 ```
 
 **Current test counts (baseline — the always-on verification anchor):**
-Architecture 14, Domain 36, Application 67, Tasks 2493, Infrastructure 202, Integration 433
-— **3245 total**.
+Architecture 14, Domain 36, Application 67, Tasks 2497, Infrastructure 202, Integration 433
+— **3249 total**.
 
 ---
 
