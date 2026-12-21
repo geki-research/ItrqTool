@@ -10,9 +10,8 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 // turn a reworded question resembling another one into XrefIdConflict and so skip its cross-year checks, has
 // no say here. Whether an id still means the same question is the identity check task's concern.
 //
-// Used by every CLQ validation task (ValidationPipelineProfile.CrossYearByXrefIdOnly) and by
-// RiskLevelQuestionValidation_v02_prev_v01 (via RlqV02IdAligner). RiskLevelQuestionValidation_v01 / _v02 keep the
-// engine's text-and-key matching.
+// Used by every CLQ and RLQ validation task: through ValidationPipelineProfile.CrossYearByXrefIdOnly, and by
+// RiskLevelQuestionValidation_v02_prev_v01 via RlqV02IdAligner.
 public static class XrefIdOnlyAligner
 {
     public static AlignmentResult<T> Align<T>(

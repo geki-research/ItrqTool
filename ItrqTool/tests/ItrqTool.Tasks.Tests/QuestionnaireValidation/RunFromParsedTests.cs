@@ -287,7 +287,7 @@ public sealed class RunFromParsedTests
         findings[0].CellAddresses.Should().Be("K3");
     }
 
-    // ── CrossYearByXrefIdOnly picks the aligner; the default keeps the text-and-key matching (RLQ v01/v02) ──
+    // ── CrossYearByXrefIdOnly picks the aligner; the default is the text-and-key matching ──
 
     [Theory]
     [InlineData(false, CrossYearOutcome.XrefIdConflict)]

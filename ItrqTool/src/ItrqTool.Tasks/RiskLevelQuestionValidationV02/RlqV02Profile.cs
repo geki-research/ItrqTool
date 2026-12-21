@@ -192,6 +192,8 @@ public static class RlqV02Profile
                     configuredTriggerValues: config.MaterialChangeExplanationTriggers),
             ],
             HaltOnMalformedKeys: true,
-            IdentityGateCheck: gateCheck);
+            IdentityGateCheck: gateCheck,
+            // The years are matched by XrefId only, whatever the wording (PO decision 2026-12-21).
+            CrossYearByXrefIdOnly: true);
     }
 }

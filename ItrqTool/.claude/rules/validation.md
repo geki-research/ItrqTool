@@ -36,9 +36,9 @@ when the response's question text is identical to the empty template's, a wordin
 auditor's; the identity key carries the identity, so there is no diverged-text finding and the cross-year checks run.
 Whether a template key still means the same question as last year is for separate template tasks, not validation.
 
-**CLQ cross-year matching — XrefId only** (PO decision 2026-12-21, shipped v01/v02 included): every CLQ validation task
-compares a question with last year's question of the same XrefId whatever the wording; the conflict, lookalike and
-text-diverged findings no longer occur. Details: `clq-validation`.
+**CLQ and RLQ cross-year matching — XrefId only** (PO decisions 2026-12-21, shipped v01/v02 included): every CLQ and RLQ
+validation task compares a question with last year's question of the same XrefId whatever the wording; CLQ's conflict,
+lookalike and text-diverged findings no longer occur. Details: `clq-validation`, `rlq-validation`.
 
 **Standard rule — `RequestedData`** (PO decision 2026-12-17, all validation tasks, shipped versions included): GD/RLQ question and answer findings carry the sheet's
 requested-type cell (F) as-is; findings about the requested explanations carry F plus the requested explanation (I)

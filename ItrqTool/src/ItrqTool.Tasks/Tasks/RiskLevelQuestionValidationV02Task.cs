@@ -18,8 +18,8 @@ namespace ItrqTool.Tasks;
 /// RLQ_v02 validation. Reads three Risk-Level-Questions workbooks (the current response,
 /// the empty template, and the previous response), parses each with the multi-row
 /// <see cref="RlqV02QuestionParser"/>, patches the answer and material-change DVs,
-/// resolves range-ref List DVs, aligns them, and writes a <see cref="ValidationReport"/>
-/// JSON to the <c>report</c> output.
+/// resolves range-ref List DVs, aligns them (cross-year by XrefId only), and writes a
+/// <see cref="ValidationReport"/> JSON to the <c>report</c> output.
 /// </summary>
 /// <remarks>
 /// Mirrors <c>RiskLevelQuestionValidationV01Task</c>, differing only in: config type

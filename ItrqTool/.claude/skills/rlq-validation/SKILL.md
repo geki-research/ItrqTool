@@ -1,6 +1,6 @@
 ---
 name: rlq-validation
-description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02") and RiskLevelQuestionValidationV02PrevV01Task (TaskType "RiskLevelQuestionValidation_v02_prev_v01": v02 current/template, v01 previous lifted by RlqV01ToV02Lift, cross-year by XrefId only via RlqV02IdAligner), all on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 14 (v01) / 17 (v02); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters. Configured like GD: structure files configs/rlq-v01.json / rlq-v02.json (RlqStructure, currentStructureFullFilename + previousStructureFullFilename, in-memory structure gate, previous read with its own geometry, malformed previous keys at the previous xref column) plus node parameters deviationThreshold (relative fraction), materialChangeExplanationTriggers (v02), severityOverrides (ValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose H/L may be blank); the legacy rlq-v0x-validation-config.json files are read by RLQ inject only. Load when working on the RLQ validation tasks, their structure files or parameters, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
+description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02") and RiskLevelQuestionValidationV02PrevV01Task (TaskType "RiskLevelQuestionValidation_v02_prev_v01": v02 current/template, v01 previous lifted by RlqV01ToV02Lift), all matching questions across years by XrefId only (XrefIdOnlyAligner) and all on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 14 (v01) / 17 (v02); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters. Configured like GD: structure files configs/rlq-v01.json / rlq-v02.json (RlqStructure, currentStructureFullFilename + previousStructureFullFilename, in-memory structure gate, previous read with its own geometry, malformed previous keys at the previous xref column) plus node parameters deviationThreshold (relative fraction), materialChangeExplanationTriggers (v02), severityOverrides (ValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose H/L may be blank); the legacy rlq-v0x-validation-config.json files are read by RLQ inject only. Load when working on the RLQ validation tasks, their structure files or parameters, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
 ---
 
 # RLQ — Risk-Level-Question validation (v01, v02, and v02 with a v01 previous year)
@@ -19,6 +19,7 @@ RLQ-specific divergences:
   shared single-row `QuestionParser`. Each version has a bespoke `RlqV0xQuestionParser` and the task runs
   the IO-free align-and-check half via **`ValidationPipeline.RunFromParsedGated`** (NOT `Run` /
   `RunFromParsed`) after its own read → parse → DV-patch.
+- **Cross-year matching by XrefId only** — see the section of that name.
 - **Identity-integrity gate.** RLQ opts into the gate: `HaltOnMalformedKeys: true` with
   `IdentityGateCheck = new MalformedKeyCheck<…>(config.XrefIdColumn)`. A blank/duplicate XrefId in any
   workbook yields ONLY the gate's Fatal finding plus `Halted=true`, before any other check runs.
@@ -82,6 +83,22 @@ profile, patcher and checks are unchanged); `ToWorksheetSchema()` feeds the stru
 - The v02 task's previous year is **v02** (its shipped contract); for a v01 previous year use
   `RiskLevelQuestionValidation_v02_prev_v01` (next section).
 
+## Cross-year matching — by XrefId only (all three tasks)
+
+PO decision 2026-12-21: `XrefIdOnlyAligner` (core `Alignment/`) takes `AlignmentEngine`'s within-year result and sets
+the cross-year outcome itself: id in the previous year → Agree whatever the wording, else Neither. So
+`cross-year.answer-deviation` runs for every id both years have. `RlqV0xProfile` sets
+`ValidationPipelineProfile.CrossYearByXrefIdOnly` (as CLQ does). `_v02_prev_v01` had this from the start; `_v01` and
+`_v02` used the engine's text-and-key matching until then and skipped the deviation without any finding when the two
+disagreed (`XrefIdConflict`: similar questions reworded or swapped, one wording used twice;
+`SameXrefIdTextDiverged`: question text rewritten in the response). An intended change of their findings.
+
+- Ids swapped in the response: each answer is compared with the other question's previous answer; the swap itself is
+  reported by `structure.question-row-shifted` (`RlqV01StructurePerturbationTests`).
+- RLQ has no finding for question text edited in the response, nor for an id that is new this year.
+- Whether an id still means the same question is the identity check's concern (it compares the empty templates).
+- Exact sets: `RlqV01/RlqCrossYearByXrefIdPerturbationTests` (v01 and v02), `RlqV02PrevV01/`.
+
 ## v02 with a v01 previous year — `RiskLevelQuestionValidation_v02_prev_v01`
 
 `RiskLevelQuestionValidationV02PrevV01Task` (cf. GD's `_v02_prev_v01`): current response + empty template v02,
@@ -93,11 +110,8 @@ as the v02 task. Differences:
 - The previous response is parsed and DV-patched with the v01 parser and profile, then lifted into v02 records
   (`RlqV01ToV02Lift`: lossless, native H value included, HowExplanation = null). A malformed previous key is
   reported at the v01 XrefId column (Q).
-- **Cross-year matching is by XrefId only** (PO decision 2026-12-21, as GD v02): `RlqV02IdAligner` (the core's
-  `XrefIdOnlyAligner`) takes `AlignmentEngine`'s within-year result and sets the cross-year outcome itself: id in the
-  previous year → Agree, else Neither. So the deviation check also runs on a question whose wording resembles another previous question,
-  which the v02 task skips silently (`XrefIdConflict`). It enters at `ValidationPipeline.RunFromAlignedGated`.
-  Whether an id still means the same question is the identity check's concern.
+- The task aligns itself, through `RlqV02IdAligner` (a typed wrapper of `XrefIdOnlyAligner`), and enters at
+  `ValidationPipeline.RunFromAlignedGated`.
 - Standard RLQ only; `rlq-ed` files are refused, as in the other two tasks.
 - Trial workflow `workflows/rlq-v02-prev-v01-validation-trial.json`; tests: `RlqV01ToV02LiftTests`,
   `RlqV02IdAlignerTests`, `RiskLevelQuestionValidationV02PrevV01TaskTests` (Tasks) and `RlqV02PrevV01/`
@@ -204,7 +218,7 @@ config-overridable via `SeverityOverrides`.
 | 10 | `input-cell.answer.dv-vocabulary-unresolvable` | InputConformance | Error | `DvConformanceCell` (answer) |
 | 11 | `input-cell.material-change.not-conformant` | InputConformance | Error | `DvConformanceCell` (material-change) |
 | 12 | `input-cell.material-change.dv-vocabulary-unresolvable` | InputConformance | Error | `DvConformanceCell` (material-change) |
-| 13 | `cross-year.answer-deviation` | Deviation | Information | `CrossYearDeviationCell` (answer, `materialChangeSelector` = L); `Agree` rows only, which includes a question the auditor reworded (same key, response text identical to the template's — see `clq-validation`, "Auditor rewording") |
+| 13 | `cross-year.answer-deviation` | Deviation | Information | `CrossYearDeviationCell` (answer, `materialChangeSelector` = L); every question whose XrefId the previous year has, whatever its wording |
 | 14 | `input-cell.explanation.incomplete` | MissingResponse | Error | `ExplanationCompletenessCell<T>` (both versions) |
 
 `cross-year.answer-deviation` (PO decision 2026-12-17: Information by default, was Warning; message from

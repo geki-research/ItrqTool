@@ -23,7 +23,7 @@ namespace ItrqTool.Tasks;
 /// </summary>
 /// <remarks>
 /// Mirrors <c>RiskLevelQuestionValidationV02Task</c> (same profile, same 17 findings), differing only in the
-/// previous year's version and in the cross-year matching.
+/// previous year's version.
 /// <para>
 /// Parameters: <c>currentStructureFullFilename</c> (RLQ v02 structure file, e.g. <c>configs/rlq-v02.json</c>;
 /// governs the current response and the template) and <c>previousStructureFullFilename</c> (RLQ v01 structure

@@ -155,6 +155,9 @@ public sealed class RlqV01StructurePerturbationTests
         // ⇒ rank sequence [1,3,2,4]. The rank-minimal LIS keeps 1,2,4, flagging the rank-3
         // question (now at row 7) as a single structure.question-row-shifted at Q7. There is no
         // removed/added finding (all four template keys are still present and matched).
+        //
+        // The years are matched by XrefId only (PO decision 2026-12-21), so each relabelled answer is compared
+        // with the other question's previous answer: x3 (now H7) 2 vs 3 and x2 (now H8) 3 vs 2 also deviate.
 
         var dir = TestWorkDir();
         Directory.CreateDirectory(dir);
@@ -216,18 +219,24 @@ public sealed class RlqV01StructurePerturbationTests
                 "the reorder keeps all XrefId keys distinct and non-blank, so the identity gate does not halt");
 
             // ── Exact-set: exactly one row-shift finding at Q7, naming both neighbours ──
-            var shift = report.Findings.Should().ContainSingle(
+            var shift = report.Findings.Should().ContainSingle(f => f.Check == ValidationCheck.Structure,
                 "exactly one structure.question-row-shifted expected; actual: {0}",
                 string.Join("; ", report.Findings.Select(f =>
                     $"[{f.Evaluation}] {f.Check} @ {f.CellAddresses}: {f.CheckResult}"))).Subject;
 
-            shift.Check.Should().Be(ValidationCheck.Structure);
             shift.Evaluation.Should().Be(FindingEvaluation.Error);
             shift.CellAddresses.Should().Be("Q7");
             shift.CheckResult.Should()
                 .Contain("identity key 'x3'")
                 .And.Contain("expected to follow 'x2'")
                 .And.Contain("found following 'x1'");
+
+            // ── The rest of the exact set: the two answers compared with the other id's previous answer ──
+            report.Findings.Where(f => f != shift).Select(f => (f.Check, f.Evaluation, f.CellAddresses)).Should().BeEquivalentTo(new[]
+            {
+                (ValidationCheck.Deviation, FindingEvaluation.Information, "H7"),
+                (ValidationCheck.Deviation, FindingEvaluation.Information, "H8"),
+            });
 
             // ── No removed/added findings spuriously fire ──
             report.Findings.Should().NotContain(

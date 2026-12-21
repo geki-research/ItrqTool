@@ -17,7 +17,7 @@ Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-v
 | deployment | `deployment/` | Publishing flow and deployed-install runtime paths |
 | clq-validation | `clq-validation/` | CLQ_v01 validation task (within-year and cross-year checks, 18 findings) |
 | clq-validation-v02 | `clq-validation-v02/` | CLQ_v02 validation task on the generic core (18 baseline + 3 stability findings) |
-| rlq-validation | `rlq-validation/` | RLQ validation tasks (v01/v02) — multi-row bespoke parser via RunFromParsedGated; 14/17 findings |
+| rlq-validation | `rlq-validation/` | RLQ validation tasks (v01/v02) — multi-row bespoke parser via RunFromParsedGated; cross-year by XrefId only; 14/17 findings |
 | gd-validation | `gd-validation/` | GD validation tasks: v01, and v02 with a v01 previous year (lift, XrefId-only matching, column M rules); 16 / 18 findings |
 | rle-validation | `rle-validation/` | IT Risk Level Assessment (RLE) v01 validation: two-row domains matched by name, structure file per reference year; 7 findings |
 | inject-tasks | `inject-tasks/` | The seven inject tasks (CLQ v02→v01, RLQ v01→v02, RLQ-ED v01→v02, GD v01→v02, CellRangeInject, StaticValueInject, StaticValidationRuleInject) |
@@ -244,8 +244,8 @@ changes fall back to duplicate-and-defer. Also the home of the core's **pipeline
 `"RiskLevelQuestionValidation_v01"`) and `RiskLevelQuestionValidationV02Task` (TaskType
 `"RiskLevelQuestionValidation_v02"`), and `RiskLevelQuestionValidationV02PrevV01Task` (TaskType
 `"RiskLevelQuestionValidation_v02_prev_v01"`: v02 current response + template, v01 previous response lifted by
-`RlqV01ToV02Lift` and matched across years by XrefId only, `RlqV02IdAligner`; otherwise as v02), namespace
-`ItrqTool.Tasks`. All run on the version-neutral
+`RlqV01ToV02Lift`; otherwise as v02), namespace
+`ItrqTool.Tasks`. All match questions across years by XrefId only (`XrefIdOnlyAligner`) and run on the version-neutral
 `QuestionnaireValidation` core but with an RLQ-specific multi-row parser.
 
 **Summary:** Validate a current-year Risk-Level-Question response against the empty template (within-year)
