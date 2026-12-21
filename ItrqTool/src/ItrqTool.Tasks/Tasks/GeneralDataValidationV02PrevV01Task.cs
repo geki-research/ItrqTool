@@ -37,6 +37,9 @@ namespace ItrqTool.Tasks;
 /// (it affects current-response checks only), listing answers whose H and L cells may be blank (while H
 /// is blank, its requested explanations in K are not required either); every
 /// listed answer must exist in the empty template, or the task fails.
+/// Optional <c>consistencyRulesFullFilename</c>: a <see cref="ConsistencyRuleList"/> file (same questionnaire and
+/// version as the CURRENT structure file) with rules between numeric answers of the current response; every answer
+/// a rule uses must be a numeric answer of the empty template, or the task fails.
 /// Optional <c>requestedDataNotApplicable</c>: the <c>RequestedData</c> text of findings the requested data
 /// does not apply to (default <c>N/A</c>; see <see cref="RequestedDataParameter"/>).
 /// Inputs: <c>currentResponse</c>, <c>emptyTemplate</c>, <c>previousResponse</c>. Output: <c>report</c>.
@@ -97,6 +100,9 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
                 ? ConfigPathResolver.Resolve(allowedEmptyRaw)
                 : null;
 
+            // Optional: rules between numeric answers (ConsistencyRuleList).
+            var consistencyRulesPath = ConsistencyRuleParameter.ReadPath(ctx.Parameters);
+
             if (!TryGetInput(ctx, "currentResponse", out var currentPath, messages) ||
                 !TryGetInput(ctx, "emptyTemplate", out var templatePath, messages) ||
                 !TryGetInput(ctx, "previousResponse", out var previousPath, messages))
@@ -111,6 +117,8 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
             if (!File.Exists(previousStructurePath)) missing.Add($"previousStructureFullFilename: {previousStructurePath}");
             if (allowedEmptyPath is not null && !File.Exists(allowedEmptyPath))
                 missing.Add($"allowedEmptyAnswersFullFilename: {allowedEmptyPath}");
+            if (consistencyRulesPath is not null && !File.Exists(consistencyRulesPath))
+                missing.Add($"{ConsistencyRuleParameter.Key}: {consistencyRulesPath}");
             if (!File.Exists(currentPath))        missing.Add($"currentResponse: {currentPath}");
             if (!File.Exists(templatePath))       missing.Add($"emptyTemplate: {templatePath}");
             if (!File.Exists(previousPath))       missing.Add($"previousResponse: {previousPath}");
@@ -177,9 +185,18 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
 
             ct.ThrowIfCancellationRequested();
 
+            // Like the allowed-empty list, the rules concern the current response, so they mirror ITS structure file.
+            var (consistencyRules, consistencyRulesError) =
+                await ConsistencyRuleParameter.LoadAsync(consistencyRulesPath, structure.SchemaRef, ct);
+            if (consistencyRulesError is not null)
+            {
+                messages.Add(new(MessageSeverity.Error, consistencyRulesError, DateTimeOffset.Now));
+                return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+            }
+
             // RequestedData of findings it does not apply to (node parameter; default "N/A").
             var requestedDataNotApplicable = RequestedDataParameter.Read(ctx.Parameters);
-            var profile        = GdV02Profile.Build(config, previousConfig.XrefIdColumn, allowedEmpty?.Keys)
+            var profile        = GdV02Profile.Build(config, previousConfig.XrefIdColumn, allowedEmpty?.Keys, consistencyRules)
                 with { RequestedDataNotApplicable = requestedDataNotApplicable };
             // The v01 profile is built only for its Layout, so the previous file's sections are laid out
             // exactly as GD v01 validation lays them out.
@@ -258,6 +275,17 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
                 {
                     Questions = GdDvPatcher.Patch(_structureReader, previousPath, previousConfig.SheetName, previousConfig, prv.Questions)
                 };
+
+                // Every answer a consistency rule uses must be a numeric answer of the empty template, so a typo cannot
+                // silently switch a rule off. Skipped, as above, when the template cannot be trusted.
+                if (gate.StructureFindings.Count == 0 && tmp.Malformed.Count == 0
+                    && ConsistencyRuleParameter.TemplateError(consistencyRules, consistencyRulesPath,
+                        patchedTemplate.Questions.SelectMany(q =>
+                            q.Answers.Select(a => (AllowedEmptyAnswerList.AnswerKey(q.XrefId, a.AnswerId), a.AnswerDvType)))) is { } rulesError)
+                {
+                    messages.Add(new(MessageSeverity.Error, rulesError, DateTimeOffset.Now));
+                    return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+                }
 
                 var alignment = GdV02Aligner.Align(
                     patchedCurrent, patchedTemplate, GdV01ToV02Lift.Lift(patchedPrevious));

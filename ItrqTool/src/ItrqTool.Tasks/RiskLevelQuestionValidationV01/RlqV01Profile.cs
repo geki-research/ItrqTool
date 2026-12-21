@@ -42,8 +42,10 @@ public static class RlqV01Profile
     /// question's blank H and L are not reported, and while H is blank its requested explanations (K) are
     /// not required either.
     /// </param>
+    /// <param name="consistencyRules">Rules between numeric answers; null = none (the shipped behaviour).</param>
     public static ValidationPipelineProfile<RlqV01Question> Build(
-        RlqV01Config config, string? previousXrefIdColumn = null, IReadOnlySet<string>? allowedEmptyAnswers = null)
+        RlqV01Config config, string? previousXrefIdColumn = null, IReadOnlySet<string>? allowedEmptyAnswers = null,
+        ConsistencyRuleList? consistencyRules = null)
     {
         // A question the allowed-empty list names (key = bare XrefId).
         bool Listed(RlqV01Question q) =>
@@ -195,6 +197,13 @@ public static class RlqV01Profile
                         ? []
                         : q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy, RequestedType: q.RequestedType)),
                     config.CurrentExplanationColumn),
+                // The configured rules between numeric answers (only with a consistency-rules file).
+                .. ConsistencyRuleCheck.For<RlqV01Question>(consistencyRules, q =>
+                [
+                    new ConsistencyAnswerView(
+                        AllowedEmptyAnswerList.AnswerKey(q.XrefId, null), $"{config.AnswerColumn}{q.RowNumber}",
+                        q.Answer, q.AnswerNativeValue, q.QuestionNumber, q.ProvidedBy),
+                ]),
             ],
             HaltOnMalformedKeys: true,
             IdentityGateCheck: gateCheck,

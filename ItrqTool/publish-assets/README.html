@@ -720,9 +720,10 @@ file of that day.</p>
       { "key": "deviationMinimumValue", "required": false, "description": "Smallest value at which the cross-year deviation is checked: the larger of the current and the previous value (ignoring the sign) must be at least this, so small numbers such as 2 to 4 are not reported. Default 0 (every value is checked).", "example": "10" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
       { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing questions that may stay blank; while such a question's answer is blank, neither it, its material-change answer nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
+      { "key": "consistencyRulesFullFilename", "required": false, "description": "JSON file with rules between numeric answers of the current response, for example [R-SY-03] >= [R-SY-03-01] + [R-SY-03-02]. Each violated rule is one finding. Each side (left, right) is an answer id in square brackets or a calculation with + - * / and parentheses; relation is >=, <=, =, != or bothZeroOrNeither. Optional per rule: tolerance (default 0.005), severity (default Error), reason (shown in the check result) and comment (never shown). A rule is skipped while one of its answers is blank. The shipped file is a starting point; adapt it as needed.", "example": "configs/rlq-v01-consistency-rules.json" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["rlq-v01.json"],
+    "configs": ["rlq-v01.json", "rlq-v01-consistency-rules.json"],
     "files": [
       {
         "parameters": ["allowedEmptyAnswersFullFilename"],
@@ -760,9 +761,10 @@ file of that day.</p>
       { "key": "materialChangeExplanationTriggers", "required": true, "description": "Values of column L that make column M required, separated by semicolons, e.g. Yes or Yes;Partly. Each must be in L's dropdown list.", "example": "Yes" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
       { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing questions that may stay blank; while such a question's answer is blank, neither it, its material-change answer nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
+      { "key": "consistencyRulesFullFilename", "required": false, "description": "JSON file with rules between numeric answers of the current response, for example [R-SY-03] >= [R-SY-03-01] + [R-SY-03-02]. Each violated rule is one finding. Each side (left, right) is an answer id in square brackets or a calculation with + - * / and parentheses; relation is >=, <=, =, != or bothZeroOrNeither. Optional per rule: tolerance (default 0.005), severity (default Error), reason (shown in the check result) and comment (never shown). A rule is skipped while one of its answers is blank. The shipped file is a starting point; adapt it as needed.", "example": "configs/rlq-v02-consistency-rules.json" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["rlq-v02.json"],
+    "configs": ["rlq-v02.json", "rlq-v02-consistency-rules.json"],
     "files": [
       {
         "parameters": ["allowedEmptyAnswersFullFilename"],
@@ -800,9 +802,10 @@ file of that day.</p>
       { "key": "materialChangeExplanationTriggers", "required": true, "description": "Values of column L that make column M required, separated by semicolons, e.g. Yes or Yes;Partly. Each must be in L's dropdown list.", "example": "Yes" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
       { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing questions that may stay blank; while such a question's answer is blank, neither it, its material-change answer nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
+      { "key": "consistencyRulesFullFilename", "required": false, "description": "JSON file with rules between numeric answers of the current response, for example [R-SY-03] >= [R-SY-03-01] + [R-SY-03-02]. Each violated rule is one finding. Each side (left, right) is an answer id in square brackets or a calculation with + - * / and parentheses; relation is >=, <=, =, != or bothZeroOrNeither. Optional per rule: tolerance (default 0.005), severity (default Error), reason (shown in the check result) and comment (never shown). A rule is skipped while one of its answers is blank. The shipped file is a starting point; adapt it as needed.", "example": "configs/rlq-v02-consistency-rules.json" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["rlq-v02.json", "rlq-v01.json"],
+    "configs": ["rlq-v02.json", "rlq-v01.json", "rlq-v02-consistency-rules.json"],
     "files": [
       {
         "parameters": ["allowedEmptyAnswersFullFilename"],
@@ -839,9 +842,10 @@ file of that day.</p>
       { "key": "deviationMinimumValue", "required": false, "description": "Smallest value at which the cross-year deviation is checked: the larger of the current and the previous value (ignoring the sign) must be at least this, so small numbers such as 2 to 4 are not reported. Default 0 (every value is checked).", "example": "10" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
       { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; while such an answer is blank, neither it nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
+      { "key": "consistencyRulesFullFilename", "required": false, "description": "JSON file with rules between numeric answers of the current response, for example [G-FI-04-01:A-01] = [G-FI-04-02:A-01] + [G-FI-04-02:A-02]. Each violated rule is one finding. Each side (left, right) is an answer id in square brackets or a calculation with + - * / and parentheses; relation is >=, <=, =, != or bothZeroOrNeither. Optional per rule: tolerance (default 0.005), severity (default Error), reason (shown in the check result) and comment (never shown). A rule is skipped while one of its answers is blank. The shipped file is a starting point; adapt it as needed.", "example": "configs/gd-v01-consistency-rules.json" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["gd-v01.json"],
+    "configs": ["gd-v01.json", "gd-v01-consistency-rules.json"],
     "files": [
       {
         "parameters": ["allowedEmptyAnswersFullFilename"],
@@ -880,9 +884,10 @@ file of that day.</p>
       { "key": "materialChangeExplanationTriggers", "required": true, "description": "Values of column L that make column M required, separated by semicolons, e.g. Yes or Yes;Partly.", "example": "Yes" },
       { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
       { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing answers that may stay blank; while such an answer is blank, neither it nor its requested explanation is reported as missing. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
+      { "key": "consistencyRulesFullFilename", "required": false, "description": "JSON file with rules between numeric answers of the current response, for example [G-FI-04-01:A-01] = [G-FI-04-02:A-01] + [G-FI-04-02:A-02]. Each violated rule is one finding. Each side (left, right) is an answer id in square brackets or a calculation with + - * / and parentheses; relation is >=, <=, =, != or bothZeroOrNeither. Optional per rule: tolerance (default 0.005), severity (default Error), reason (shown in the check result) and comment (never shown). A rule is skipped while one of its answers is blank. The shipped file is a starting point; adapt it as needed.", "example": "configs/gd-v02-consistency-rules.json" },
       { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column for findings not about one question (for example a duplicated identity key or an unexpected worksheet). Other findings show the question's requested type. Default: N/A.", "example": "N/A" }
     ],
-    "configs": ["gd-v02.json", "gd-v01.json"],
+    "configs": ["gd-v02.json", "gd-v01.json", "gd-v02-consistency-rules.json"],
     "files": [
       {
         "parameters": ["allowedEmptyAnswersFullFilename"],

@@ -23,7 +23,8 @@ public static class GdV01Profile
     public static ValidationPipelineProfile<GdV01Question> Build(
         GdV01Config config,
         IReadOnlySet<string>? allowedEmptyAnswers = null,
-        string? previousXrefIdColumn = null)
+        string? previousXrefIdColumn = null,
+        ConsistencyRuleList? consistencyRules = null)
     {
         var gateCheck = new GdMalformedKeyCheck<GdV01Question>(
             config.XrefIdColumn, previousXrefIdColumn ?? config.XrefIdColumn);
@@ -149,6 +150,10 @@ public static class GdV01Profile
                 new GdAnswerTextDivergedCell(
                     providedBySelector: q => q.Answers.FirstOrDefault()?.ProvidedBy,
                     column:             config.XrefIdColumn),
+                // ── configured rules between numeric answers (only with a consistency-rules file) ──
+                .. ConsistencyRuleCheck.For<GdV01Question>(consistencyRules, q => q.Answers.Select(a => new ConsistencyAnswerView(
+                    AllowedEmptyAnswerList.AnswerKey(q.XrefId, a.AnswerId), GdPerAnswerEmit.CellAddress(config.AnswerColumn, a),
+                    a.Answer, a.AnswerNativeValue, q.QuestionNumber, a.ProvidedBy))),
             ],
             HaltOnMalformedKeys: true,
             IdentityGateCheck: gateCheck);

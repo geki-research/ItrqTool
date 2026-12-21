@@ -1,6 +1,6 @@
 ---
 name: gd-validation
-description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01, previous read with its own v01 structure file) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — v02 matches across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — ValidationTaskSettings), file parameters (currentStructureFullFilename + previousStructureFullFilename in both tasks; same column roles, geometry may differ per year; GdMalformedKeyCheck addresses previous keys at the previous file's xref column), the in-memory structure gate (InMemoryWorksheetStructureMediator), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — answers whose H/L may be blank; shared with RLQ and CLQ validation), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
+description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01, previous read with its own v01 structure file) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — v02 matches across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — ValidationTaskSettings), file parameters (currentStructureFullFilename + previousStructureFullFilename in both tasks; same column roles, geometry may differ per year; GdMalformedKeyCheck addresses previous keys at the previous file's xref column), the in-memory structure gate (InMemoryWorksheetStructureMediator), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — answers whose H/L may be blank; shared with RLQ and CLQ validation), the optional consistency rules between numeric answers (consistencyRulesFullFilename, ConsistencyRuleList, ConsistencyExpression, ConsistencyRuleCheck; shared with RLQ validation; configs/gd-v0x-consistency-rules.json), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
 ---
 
 # GD — General Data validation (v01, and v02 with a v01 previous year)
@@ -17,6 +17,7 @@ their parser, DV patcher and aligner, and enter the pipeline at **`RunFromAligne
 | Workbooks | current, template, previous: v01 | current, template: **v02**; previous: **v01** |
 | Structure files | `currentStructureFullFilename` → `configs/gd-v01.json` + `previousStructureFullFilename` → the previous year's v01 file (may be the same file) | `currentStructureFullFilename` → `configs/gd-v02.json` + `previousStructureFullFilename` → `configs/gd-v01.json` |
 | Task settings (node parameters) | `deviationThreshold`, `deviationMinimumValue`, `severityOverrides` | `deviationThreshold`, `deviationMinimumValue`, `materialChangeExplanationTriggers`, `severityOverrides` |
+| Optional rules | `consistencyRulesFullFilename` (version `v01`) | `consistencyRulesFullFilename` (version `v02`) |
 | Optional list | `allowedEmptyAnswersFullFilename` (version `v01`) | `allowedEmptyAnswersFullFilename` (version `v02` — mirrors the current structure) |
 | Structure gate | (gd,v01) ×2 (current file) + (gd,v01) for previous (previous file) | (gd,v02) ×2 + (gd,v01) for previous |
 | Cross-year match | qid; Agree when the text equals last year's **or the empty template's** (Ordinal), else SameXrefIdTextDiverged / Neither | **qid only**: Agree / Neither |
@@ -130,6 +131,50 @@ row is not reported) and its cross-year checks are lost — `GdV01PreviousStruct
 
 **Legacy:** `configs/gd-v0x-validation-config.json` and `schemas/gd-v0x.structure.json` are no longer read
 by GD validation; GD inject still reads them (see `inject-tasks`) until it migrates.
+
+## Consistency rules (optional)
+
+Semantic checks between numeric answers of the CURRENT response (PO decisions 2026-12-21; GD and RLQ, all five tasks).
+The optional parameter `consistencyRulesFullFilename` (`ConsistencyRuleParameter`; resolved like the structure files)
+names a `ConsistencyRuleList` file; without it nothing changes (no check, no new finding ids: catalogues stay 16 / 18
+and 14 / 17). Shipped files: `configs/{gd,rlq}-{v01,v02}-consistency-rules.json` (33 GD / 15 RLQ rules, drafted from the
+2025 template and reviewed by the user; v02 = v01 except the version), named by no workflow.
+
+```json
+{ "questionnaire": "gd", "version": "v02", "comment": "for the maintainer",
+  "rules": [
+    { "left": "[G-FI-04-01:A-01]", "relation": "=", "right": "[G-FI-04-02:A-01] + [G-FI-04-02:A-02]",
+      "tolerance": 0.005, "severity": "Error", "reason": "shown in the check result", "comment": "H62 / H63 + H64" } ] }
+```
+
+- `questionnaire`/`version` mirror the CURRENT structure file. Strict load, every problem reported with rule and position.
+- `left`/`right` (`ConsistencyExpression`): an answer or a calculation. Ids in square brackets (they contain hyphens;
+  keys as in the allowed-empty list: GD `qid:answerId`, RLQ the bare XrefId), numbers with a decimal point,
+  `+ - * /`, parentheses, leading minus.
+- `relation`: `>=`, `<=`, `=`, `!=`, `bothZeroOrNeither`. `tolerance` (default 0.005, ≥ 0): sides that differ by no more
+  count as equal (meets `=`/`>=`/`<=`, violates `!=`; for `bothZeroOrNeither` a side that close to 0 is 0).
+- `severity` (optional): the rule's own, else `severityOverrides`, else Error. `reason` ends the check result; `comment`
+  (rule or file) is shown nowhere.
+- Every used id must be a WholeNumber/Decimal answer of the empty template, else `Succeeded:false` ("Consistency rules
+  file error (…): not in the empty template: …"). Skipped, like the allowed-empty check, when the template can't be trusted.
+- `ConsistencyRuleCheck<T>` (core `Checks/`), last extension of the four profiles; numbers native-first, else invariant
+  text without thousands separators. A rule is skipped when one of its answers is blank, not a number or not in the
+  response (those have their own findings, or may be blank).
+
+| id | Default | When |
+|---|---|---|
+| `sanity.consistency-rule.violated` | Error | `>=`, `<=`, `=`, `!=` not met |
+| `sanity.consistency-rule.zero-mismatch` | Error | `bothZeroOrNeither` not met |
+| `sanity.consistency-rule.not-evaluable` | Information | a calculation divides by zero (the rule's own severity does not apply) |
+
+All `SanityCheck`, at most one finding per rule. Cell addresses, question numbers and providers of all answers are joined
+with `; ` in order of appearance (equal ones once, blanks left out); question text `Relation between several answers (see
+check result)`; RequestedData = not applicable. Message: `H49 (50) + H50 (20) = 70 must be greater than or equal to H55
+(60) + H57 (30) = 90. Reason: …`.
+
+Tests: `ConsistencyExpressionTests`, `ConsistencyRuleListTests`, `ConsistencyRuleCheckTests` (Tasks);
+`ConsistencyRules/ConsistencyRulesTaskTests` (Integration: all five tasks, and the shipped v01 files against the 2025
+template, which is not in git: copy it into `templates/` of a worktree). The v02 ids are unverified: no v02 template here.
 
 ## Pipeline (task body)
 

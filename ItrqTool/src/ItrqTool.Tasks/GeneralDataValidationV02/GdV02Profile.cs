@@ -24,7 +24,9 @@ namespace ItrqTool.Tasks.GeneralDataValidationV02;
 /// </summary>
 public static class GdV02Profile
 {
-    public static ValidationPipelineProfile<GdV02Question> Build(GdV02Config config, string previousXrefIdColumn, IReadOnlySet<string>? allowedEmptyAnswers = null)
+    public static ValidationPipelineProfile<GdV02Question> Build(
+        GdV02Config config, string previousXrefIdColumn, IReadOnlySet<string>? allowedEmptyAnswers = null,
+        ConsistencyRuleList? consistencyRules = null)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentException.ThrowIfNullOrWhiteSpace(previousXrefIdColumn);
@@ -165,6 +167,10 @@ public static class GdV02Profile
                     role:                    "material-change-explanation",
                     triggerColumn:           config.MaterialChangeColumn,
                     configuredTriggerValues: config.MaterialChangeExplanationTriggers),
+                // ── configured rules between numeric answers (only with a consistency-rules file) ──
+                .. ConsistencyRuleCheck.For<GdV02Question>(consistencyRules, q => q.Answers.Select(a => new ConsistencyAnswerView(
+                    AllowedEmptyAnswerList.AnswerKey(q.XrefId, a.AnswerId), GdV02PerAnswerEmit.CellAddress(config.AnswerColumn, a),
+                    a.Answer, a.AnswerNativeValue, q.QuestionNumber, a.ProvidedBy))),
             ],
             HaltOnMalformedKeys: true,
             IdentityGateCheck: gateCheck);

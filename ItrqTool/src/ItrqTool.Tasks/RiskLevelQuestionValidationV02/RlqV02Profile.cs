@@ -31,8 +31,10 @@ public static class RlqV02Profile
     /// question's blank H and L are not reported, and while H is blank its requested explanations (K) are
     /// not required either.
     /// </param>
+    /// <param name="consistencyRules">Rules between numeric answers; null = none (the shipped behaviour).</param>
     public static ValidationPipelineProfile<RlqV02Question> Build(
-        RlqV02Config config, string? previousXrefIdColumn = null, IReadOnlySet<string>? allowedEmptyAnswers = null)
+        RlqV02Config config, string? previousXrefIdColumn = null, IReadOnlySet<string>? allowedEmptyAnswers = null,
+        ConsistencyRuleList? consistencyRules = null)
     {
         // A question the allowed-empty list names (key = bare XrefId).
         bool Listed(RlqV02Question q) =>
@@ -190,6 +192,13 @@ public static class RlqV02Profile
                     role:                    "material-change-explanation",
                     triggerColumn:           config.MaterialChangeColumn,
                     configuredTriggerValues: config.MaterialChangeExplanationTriggers),
+                // The configured rules between numeric answers (only with a consistency-rules file).
+                .. ConsistencyRuleCheck.For<RlqV02Question>(consistencyRules, q =>
+                [
+                    new ConsistencyAnswerView(
+                        AllowedEmptyAnswerList.AnswerKey(q.XrefId, null), $"{config.AnswerColumn}{q.RowNumber}",
+                        q.Answer, q.AnswerNativeValue, q.QuestionNumber, q.ProvidedBy),
+                ]),
             ],
             HaltOnMalformedKeys: true,
             IdentityGateCheck: gateCheck,

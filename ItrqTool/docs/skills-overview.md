@@ -263,7 +263,7 @@ Configured like GD: structure files `configs/rlq-v0x.json` (`currentStructureFul
 `previousStructureFullFilename`; the previous response is read with its own geometry) plus node parameters
 `deviationThreshold` (**relative, a fraction**, e.g. 0.25 = 25 %), `deviationMinimumValue` (optional), `materialChangeExplanationTriggers` (v02),
 `severityOverrides`, `requestedDataNotApplicable`, optional `allowedEmptyAnswersFullFilename` (the GD list format, `AllowedEmptyAnswerList`; a listed question's
-blank H/L, and while H is blank its K requests, are not reported; keys are bare XrefIds and must exist in the template); the legacy `rlq-v0x-validation-config.json` files are read by RLQ inject only. **Finding catalogue: 14 (v01) / 17
+blank H/L, and while H is blank its K requests, are not reported; keys are bare XrefIds and must exist in the template), optional `consistencyRulesFullFilename` (rules between numeric answers, documented in `gd-validation`); the legacy `rlq-v0x-validation-config.json` files are read by RLQ inject only. **Finding catalogue: 14 (v01) / 17
 (v02)** — pinned by `RlqV02ProfileCatalogueTests`. v02 adds three ids: **Rule 1**
 `ConditionalRequirement` on column **M** (required when **L** material-change ∈
 `MaterialChangeExplanationTriggers`) → `…conditionally-required-missing` (Error); **Rule 2**
@@ -295,7 +295,7 @@ structure gate in memory; task settings (`deviationThreshold`, `deviationMinimum
 `severityOverrides`, `requestedDataNotApplicable`) are node parameters. Parameters (both tasks): `currentStructureFullFilename` +
 `previousStructureFullFilename` (v01 task: two v01 files with the same column roles; the previous year's
 geometry — rows, sections, headers, column letters — may differ); optional `allowedEmptyAnswersFullFilename` lists answers whose H/L may be
-blank (their missing-input findings, and while H is blank their missing-explanation findings, are suppressed; listed IDs must exist in the template; the list class `AllowedEmptyAnswerList` is shared with RLQ and CLQ validation). The legacy `gd-v0x-validation-config.json` +
+blank (their missing-input findings, and while H is blank their missing-explanation findings, are suppressed; listed IDs must exist in the template; the list class `AllowedEmptyAnswerList` is shared with RLQ and CLQ validation); optional `consistencyRulesFullFilename` names rules between numeric answers (`>=`, `<=`, `=`, `!=`, both zero or neither; each side an answer or a calculation; `configs/{gd,rlq}-v0x-consistency-rules.json`; shared with RLQ validation). The legacy `gd-v0x-validation-config.json` +
 `schemas/gd-v0x.structure.json` remain for GD inject only. Catalogues: v01 16 ids (incl. text-diverged), v02 18 ids (text-diverged
 dropped; Rule 1 — M required when L is a configured trigger, per answer at `M{row}`; Rule 2 — triggers must be
 in L's template list, read from MaterialChangeRequired sections). Malformed keys in the previous response are

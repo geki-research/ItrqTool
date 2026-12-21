@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json.Nodes;
 using ClosedXML.Excel;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,8 +32,9 @@ public sealed class RlqV02PrevV01EndToEndWorkflowTests
         return dir ?? throw new InvalidOperationException("Solution root (.slnx) not found above test output directory.");
     }
 
+    // consistencyRules: the content of a rules file, named by the optional parameter of the validate node.
     private static async Task<(ValidationReport Report, List<(string Cells, string Evaluation)> Checklist)> RunTrial(
-        Action<IXLWorksheet>? editPrevious = null)
+        Action<IXLWorksheet>? editPrevious = null, string? consistencyRules = null, List<string[]>? checklistRows = null)
     {
         var root      = SolutionRoot().FullName;
         var workbooks = Path.Combine(AppContext.BaseDirectory, "trial-workbooks", Name);
@@ -61,7 +63,15 @@ public sealed class RlqV02PrevV01EndToEndWorkflowTests
         var dataRoot     = Directory.CreateDirectory(Path.Combine(temp, "data")).FullName;
         try
         {
-            File.Copy(Path.Combine(root, "workflows", $"{Name}-validation-trial.json"), Path.Combine(workflowsDir, "trial.json"));
+            var workflow = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(root, "workflows", $"{Name}-validation-trial.json")))!;
+            if (consistencyRules is not null)
+            {
+                var rulesPath = Path.Combine(temp, "rules.json");
+                await File.WriteAllTextAsync(rulesPath, consistencyRules);
+                workflow["tasks"]!.AsArray().Single(t => t!["id"]!.GetValue<string>() == "validate")!
+                    ["parameters"]!["consistencyRulesFullFilename"] = rulesPath;
+            }
+            await File.WriteAllTextAsync(Path.Combine(workflowsDir, "trial.json"), workflow.ToJsonString());
             var services = new ServiceCollection();
             services.AddItrqToolServices(workflowsDir, dataRoot);
             using var sp = services.BuildServiceProvider();
@@ -80,6 +90,8 @@ public sealed class RlqV02PrevV01EndToEndWorkflowTests
             using var checklist = new XLWorkbook(Path.Combine(session.WorkingDirectory, $"{Name}-feedback-checklist.xlsx"));
             var rows = checklist.Worksheet("Checklist").RowsUsed().Skip(1)
                 .Select(r => (r.Cell("D").GetString(), r.Cell("H").GetString())).ToList();
+            checklistRows?.AddRange(checklist.Worksheet("Checklist").RowsUsed().Skip(1)
+                .Select(r => "BCDEFGHI".Select(c => r.Cell($"{c}").GetString()).ToArray()));
             return (report, rows);
         }
         finally { try { Directory.Delete(temp, recursive: true); } catch (IOException) { } }
@@ -102,5 +114,21 @@ public sealed class RlqV02PrevV01EndToEndWorkflowTests
         GdV01Assert.Exactly(report.Findings,
             new GdV01ExpectedFinding(ValidationCheck.Deviation, FindingEvaluation.Information, "H13", "(100)"));
         checklist.Should().Contain(("H13", "Information"));
+    }
+
+    [Fact]
+    public async Task TrialWorkflow_ViolatedConsistencyRule_ReachesTheChecklistWithAllItsCells()
+    {
+        var rows = new List<string[]>();
+        await RunTrial(checklistRows: rows, consistencyRules: """
+            { "questionnaire": "rlq", "version": "v02", "rules": [
+              { "left": "[x1]", "relation": ">=", "right": "[x2]", "reason": "x2 is part of x1.", "comment": "INTERNAL" } ] }
+            """);
+
+        // Worksheet, question number, cells, question text, requested data, provided by, evaluation, check result.
+        rows.Should().ContainSingle().Which.Should().Equal(
+            "IT Risk Level Questions", "x1; x2", "H6; H7", "Relation between several answers (see check result)",
+            "N/A", "TestOU", "Error",
+            "H6 (1) must be greater than or equal to H7 (2). Reason: x2 is part of x1.");
     }
 }

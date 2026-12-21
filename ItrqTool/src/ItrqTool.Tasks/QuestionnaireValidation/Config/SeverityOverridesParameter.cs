@@ -53,10 +53,10 @@ public static class SeverityOverridesParameter
     }
 
     // Names only (case-insensitive) — a number would parse as an enum value but is not a severity name.
-    private static bool TryParseSeverity(string text, out FindingEvaluation evaluation)
+    internal static bool TryParseSeverity(string text, out FindingEvaluation evaluation)
     {
         evaluation = default;
-        return char.IsLetter(text[0])
+        return text.Length > 0 && char.IsLetter(text[0])
                && Enum.TryParse(text, ignoreCase: true, out evaluation)
                && Enum.IsDefined(evaluation);
     }

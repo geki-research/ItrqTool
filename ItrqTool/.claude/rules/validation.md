@@ -40,6 +40,11 @@ Whether a template key still means the same question as last year is for separat
 validation task compares a question with last year's question of the same XrefId whatever the wording; CLQ's conflict,
 lookalike and text-diverged findings no longer occur. Details: `clq-validation`, `rlq-validation`.
 
+**Consistency rules** (PO decisions 2026-12-21; GD and RLQ validation): semantic checks between numeric answers of the
+current response come from an optional rule file (`consistencyRulesFullFilename`), never from code, so a shipped version's
+findings do not change without it. A finding about several answers lists cells, question numbers and providers with `; `
+and has a generic question text. Details: `gd-validation`.
+
 **Standard rule — `RequestedData`** (PO decision 2026-12-17, all validation tasks, shipped versions included): GD/RLQ question and answer findings carry the sheet's
 requested-type cell (F) as-is; findings about the requested explanations carry F plus the requested explanation (I)
 on a second line; everything else (CLQ, RLE, findings not about one question) carries the optional node parameter

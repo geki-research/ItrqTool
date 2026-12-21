@@ -1,0 +1,22 @@
+{
+  "questionnaire": "rlq",
+  "version": "v01",
+  "comment": "Rules between numeric answers (parameter consistencyRulesFullFilename). Cells in the comments: 2025 template. Drafted from its wording and reviewed 2026-12-21.",
+  "rules": [
+    { "left": "[R-SY-07]", "relation": ">=", "right": "[R-SY-07-01]", "reason": "8a is part of 8.", "comment": "H19 / H20." },
+    { "left": "[R-SY-03]", "relation": ">=", "right": "[R-SY-03-01] + [R-SY-03-02]", "reason": "3a and 3b are separate parts of 3.", "comment": "H7 / H9 + H10." },
+    { "left": "[R-AV-01]", "relation": ">=", "right": "[R-AV-01-01]", "reason": "10a is part of 10.", "comment": "H23 / H25." },
+    { "left": "[R-AV-06]", "relation": ">=", "right": "[R-AV-06-01]", "reason": "15a is part of 15.", "comment": "H30 / H31." },
+    { "left": "[R-AV-10]", "relation": ">=", "right": "[R-AV-10-01]", "reason": "16a is part of 16.", "comment": "H35 / H36." },
+    { "left": "[R-CG-02]", "relation": ">=", "right": "[R-CG-02-01]", "reason": "22a is part of 22.", "comment": "H46 / H47." },
+    { "left": "[R-CG-02]", "relation": ">=", "right": "[R-SY-03]", "reason": "The legacy systems of question 3 are among the IT systems of question 22.", "comment": "H46 / H7." },
+    { "left": "[R-CG-02]", "relation": ">=", "right": "[R-SY-04]", "reason": "The legacy systems of question 6 are among the IT systems of question 22.", "comment": "H46 / H13." },
+    { "left": "[R-CG-03]", "relation": ">=", "right": "[R-CG-03-01]", "reason": "23a is part of 23.", "comment": "H49 / H51." },
+    { "left": "[R-CG-03]", "relation": ">=", "right": "[R-CG-03-02]", "reason": "23b is part of 23.", "comment": "H49 / H53. No sum with 23a: an emergency change can also have caused issues." },
+    { "left": "[R-DT-01]", "relation": ">=", "right": "[R-DT-01-01]", "reason": "25a is part of 25.", "comment": "H60 / H61." },
+    { "left": "[R-DT-03]", "relation": ">=", "right": "[R-DT-03-01]", "reason": "27a is part of 27.", "comment": "H65 / H66." },
+    { "left": "[R-AV-06]", "relation": "bothZeroOrNeither", "right": "[R-AV-10]", "reason": "15 (hours) and 16 (number) are about the same downtimes.", "comment": "H30 / H35." },
+    { "left": "[R-AV-06-01]", "relation": "bothZeroOrNeither", "right": "[R-AV-10-01]", "reason": "15a (hours) and 16a (number) are about the same downtimes.", "comment": "H31 / H36." },
+    { "left": "[R-AV-08]", "relation": "bothZeroOrNeither", "right": "[R-AV-11]", "reason": "18 (hours) and 19 (number) are about the same downtimes.", "comment": "H39 / H41." }
+  ]
+}
