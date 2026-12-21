@@ -1,6 +1,6 @@
 ---
 name: clq-validation
-description: CLQ_v01 validation task (ControlLevelQuestionValidationV01Task, TaskType "ControlLevelQuestionValidation_v01"). Within-year checks (structure, frozen values/constraints, input validity) and cross-year identity checks against the previous-year response. The 18 CLQ findings from ClqBaselineFindings.All (ids, default severities, ValidationCheck mapping, gating rules), structure file configs/clq-v01.json (ClqStructure, currentStructureFullFilename + previousStructureFullFilename, previous read with its own geometry, in-memory structure gate) and the task-setting node parameters (allowedAnswers, deviationThreshold — absolute whole number, severityOverrides; ClqValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose answer may be blank), the runtime config ClqV01Config (columns D/E/F/H/I/J/M/N — no K stability column, that is v02's extension; the legacy clq-v01-validation-config.json is read by CLQ inject only), DvPatcher mechanics (one DvRole: answer H), the file-source convention (StaticFileSource now / DynamicFileSource later), the five-node trial workflow topology, and the integration trial (193 real-question trio, 23 seeded findings). Load when working on the CLQ_v01 validation task, its config, the alignment engine, the check catalogue, or the trial scenario.
+description: CLQ_v01 validation task (ControlLevelQuestionValidationV01Task, TaskType "ControlLevelQuestionValidation_v01"). Within-year checks (structure, frozen values/constraints, input validity) and cross-year identity checks against the previous-year response. The 18 CLQ findings from ClqBaselineFindings.All (ids, default severities, ValidationCheck mapping, gating rules), structure file configs/clq-v01.json (ClqStructure, currentStructureFullFilename + previousStructureFullFilename, previous read with its own geometry, in-memory structure gate) and the task-setting node parameters (allowedAnswers, deviationThreshold — absolute whole number, severityOverrides; ClqValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose answer may be blank), the runtime config ClqV01Config (columns D/E/F/H/I/J/M/N — no K stability column, that is v02's extension; the legacy clq-v01-validation-config.json is read by CLQ inject only), DvPatcher mechanics (one DvRole: answer H), the file-source convention (StaticFileSource now / DynamicFileSource later), the five-node trial workflow topology, and the integration trial (193 real-question trio, 23 seeded findings). Also covers both tasks for a previous year of the other version, ControlLevelQuestionValidation_v02_prev_v01 and _v01_prev_v02 (ClqV01ToV02Lift / ClqV02ToV01Lift, cross-year by XrefId only via XrefIdOnlyAligner). Load when working on the CLQ_v01 or the cross-version CLQ validation tasks, its config, the alignment engine, the check catalogue, or the trial scenario.
 ---
 
 # CLQ_v01 — Control-Level-Question validation
@@ -66,6 +66,41 @@ read by CLQ validation; CLQ inject still reads them (see `inject-tasks`) — do 
 `StructureFileLegacyParityTests` pin that the structure file plus the legacy settings equal the legacy config field
 for field (and that the trial workflow's settings are the legacy ones); `ClqV01ProductionConfigAssetTests` still pin
 the legacy config.
+
+## Previous year of the other version — `_v02_prev_v01` and `_v01_prev_v02`
+
+`ControlLevelQuestionValidationV02PrevV01Task` (`ControlLevelQuestionValidation_v02_prev_v01`) and
+`ControlLevelQuestionValidationV01PrevV02Task` (`ControlLevelQuestionValidation_v01_prev_v02`) are the v02 / v01 task for
+a previous response in the other version's layout (cf. RLQ's and GD's `_v02_prev_v01`). Same parameters, inputs, output,
+profile and finding ids as the same-version task of the CURRENT version. Differences:
+
+| | `_v02_prev_v01` | `_v01_prev_v02` |
+|---|---|---|
+| Current response + template / previous response | v02 / v01 | v01 / v02 |
+| `currentStructureFullFilename` / `previousStructureFullFilename` | `clq-v02.json` / `clq-v01.json` | `clq-v01.json` / `clq-v02.json` |
+| `allowedStabilityAnswers` | required | rejected |
+| Allowed-empty list | `clq` / `v02` | `clq` / `v01` |
+| Lift of the previous response | `ClqV01ToV02Lift` (stability null) | `ClqV02ToV01Lift` (stability dropped) |
+| Malformed previous key reported at | N | O |
+
+- A structure file of the other version is refused in either parameter. One mediator holds both schemas for the gate.
+- Each workbook is read, parsed and DV-patched with its own version's profile; the previous is then lifted. The run enters
+  at `ValidationPipeline.RunFromAlignedGated`. Malformed keys do not halt it, as in the other CLQ tasks.
+- **Cross-year matching is by XrefId only** (PO decision 2026-12-21): `XrefIdOnlyAligner` (core `Alignment/`, also behind
+  RLQ's `RlqV02IdAligner`). Id in the previous year → Agree whatever the wording, so previous-answer-altered, deviation and
+  previous-answer-unusable run; else Neither. `xrefid-conflict`, `new-xrefid-resembles-previous` and
+  `same-xrefid-text-diverged` never occur (their ids stay valid in `severityOverrides`). A unit's own rewording or id change is
+  still reported against the template; whether an id still means the same question is the identity check's concern.
+- `XrefIdOnlyAligner` does not run the engine's similarity matrix, which takes most of a same-version CLQ run's time.
+- `no-previous-baseline` reads "No previous-year question has the identity key '…'; …" (`crossYearByXrefIdOnly` of
+  `ClqBaselineChecks.Run` / `ClqV0xProfile.Build`; message only). The same-version tasks keep "by key or text".
+- Last year's answer-stability ratings are not used: no cross-year stability comparison, as in v02.
+- **Known limits:** (1) there is no CLQ inject v01→v02; if nothing else fills F ("Last Year's Answer"), `_v02_prev_v01`
+  reports previous-answer-altered for every question answered last year. (2) CLQ inject v02→v01 matches by id and wording
+  and leaves ambiguous rows untouched; `_v01_prev_v02` matches by id, so it reports previous-answer-altered for them.
+- Trial workflows `workflows/clq-v02-prev-v01-validation-trial.json` and `clq-v01-prev-v02-validation-trial.json`. Tests:
+  `ControlLevelQuestionValidationCrossVersion/`, `XrefIdOnlyAlignerTests` (Tasks) and `ClqV0xCrossVersion/` (Integration: exact
+  sets over the 193-question baselines in both directions, and both trial workflows end to end).
 
 ## Allowed-empty answers (optional)
 

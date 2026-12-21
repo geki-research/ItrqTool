@@ -25,13 +25,18 @@ public static class ClqBaselineChecks
     /// usable, so the answer-dependent checks are skipped as for any blank answer. Null = every blank answer
     /// is reported (the shipped behaviour).
     /// </param>
+    /// <param name="crossYearByXrefIdOnly">
+    /// True when <paramref name="alignment"/> matched the years by XrefId only (<see cref="XrefIdOnlyAligner"/>):
+    /// the no-previous-baseline message then does not claim that the wording was compared too. Changes no finding.
+    /// </param>
     public static IReadOnlyList<ValidationFinding> Run<T>(
         AlignmentResult<T> alignment,
         ClqBaselineRoleMap<T> roles,
         IClqBaselineConfig config,
         FindingEmitter emitter,
         string? previousXrefIdColumn = null,
-        Func<T, bool>? answerAllowedBlank = null)
+        Func<T, bool>? answerAllowedBlank = null,
+        bool crossYearByXrefIdOnly = false)
         where T : class, IAlignmentIdentity
     {
         ArgumentNullException.ThrowIfNull(alignment);
@@ -220,7 +225,9 @@ public static class ClqBaselineChecks
                     findings.Add(emitter.Emit(ClqBaselineFinding.NoPreviousBaseline,
                         $"{config.XrefIdColumn}{row}", cur.QuestionNumber, cur.QuestionText,
                         requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),
-                        "No previous-year counterpart by key or text; ordinary new/orphan question with no cross-year baseline."));
+                        crossYearByXrefIdOnly
+                            ? $"No previous-year question has the identity key '{cur.XrefId}'; new question with no cross-year baseline."
+                            : "No previous-year counterpart by key or text; ordinary new/orphan question with no cross-year baseline."));
                     break;
 
                 case CrossYearOutcome.Agree:

@@ -4,12 +4,13 @@ using ItrqTool.Domain.Validation;
 namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 
 /// <summary>
-/// The task settings of the CLQ validation nodes (<c>ControlLevelQuestionValidation_v01</c> / <c>_v02</c>), read
+/// The task settings of the CLQ validation nodes (<c>ControlLevelQuestionValidation_v01</c> / <c>_v02</c> /
+/// <c>_v02_prev_v01</c> / <c>_v01_prev_v02</c>), read
 /// from the workflow node's <c>parameters</c> (structure lives in the CLQ structure file, settings live here):
 /// <list type="bullet">
 /// <item><c>allowedAnswers</c> — required; the answers H may hold, semicolon-separated, in the order the
 ///   <c>answer-not-in-allowed-set</c> message lists them (<c>"1;2;3;4"</c>).</item>
-/// <item><c>allowedStabilityAnswers</c> — v02 only, required there; the answers K may hold (<c>"Yes;No"</c>).</item>
+/// <item><c>allowedStabilityAnswers</c> — current version v02 only, required there; the answers K may hold (<c>"Yes;No"</c>).</item>
 /// <item><c>deviationThreshold</c> — required; the ABSOLUTE cross-year threshold, a whole number &gt; 0
 ///   (<c>"2"</c>: 1 → 3 is flagged, 1 → 2 is not). Unlike the relative fraction of GD/RLQ
 ///   (<see cref="ValidationTaskSettings"/>).</item>
@@ -31,8 +32,8 @@ public sealed record ClqValidationTaskSettings(
     public const string SeverityOverridesKey       = SeverityOverridesParameter.Key;
 
     /// <summary>
-    /// Reads the settings from <paramref name="parameters"/>. <paramref name="withStability"/> is true for the
-    /// v02 task (<c>allowedStabilityAnswers</c> required) and false for v01 (the parameter must be absent).
+    /// Reads the settings from <paramref name="parameters"/>. <paramref name="withStability"/> is true when the
+    /// current response is v02 (<c>allowedStabilityAnswers</c> required) and false when it is v01 (the parameter must be absent).
     /// Returns every problem found; <paramref name="result"/> is non-null only when there are none.
     /// </summary>
     public static IReadOnlyList<string> TryParse(

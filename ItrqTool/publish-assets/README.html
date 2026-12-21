@@ -621,6 +621,85 @@ file of that day.</p>
     ]
   },
   {
+    "type": "ControlLevelQuestionValidation_v02_prev_v01",
+    "family": "Validation",
+    "title": "Validate a CLQ v02 response against a v01 previous year",
+    "summary": "As CLQ v02, for a previous year's response in the v01 layout. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. Last Year's Answer (column F) must hold the answers of the previous response; where it is empty or differs, the question gets a previous-answer warning.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's CLQ v02 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty CLQ v02 auditor template.", "example": "load-empty-template.output" },
+      { "key": "previousResponse", "description": "Previous year's CLQ v01 response.", "example": "load-previous-response.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "clq-v02-prev-v01-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "currentStructureFullFilename", "required": true, "description": "CLQ v02 structure file (current response and template): sheet, header row, columns, chapters and sections.", "example": "configs/clq-v02.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "CLQ v01 structure file (previous response).", "example": "configs/clq-v01.json" },
+      { "key": "allowedAnswers", "required": true, "description": "Answers allowed in the answer column (H), separated by semicolons, in the order the finding lists them.", "example": "1;2;3;4" },
+      { "key": "allowedStabilityAnswers", "required": true, "description": "Answers allowed in the answer-stability column (K), separated by semicolons.", "example": "Yes;No" },
+      { "key": "deviationThreshold", "required": true, "description": "Absolute cross-year deviation that raises a finding, as a whole number (2: an answer that moved from 1 to 3 is reported, 1 to 2 is not).", "example": "2" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing questions that may stay blank; while such a question's answer is blank, it is not reported as missing, and neither is a blank answer-stability rating. An answer that is filled in must still be an allowed answer. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
+    ],
+    "configs": ["clq-v02.json", "clq-v01.json"],
+    "files": [
+      {
+        "parameters": ["allowedEmptyAnswersFullFilename"],
+        "title": "Allowed-empty answers",
+        "notes": "Lists the questions that may stay blank, e.g. because they are answered elsewhere. version is the version of the current response (v02). Each question is written as its cross-reference id in the empty template. The task fails if a question is not in the empty template. reason is optional.",
+        "json": {
+          "questionnaire": "clq",
+          "version": "v02",
+          "allowedEmptyAnswers": [
+            { "answer": "<questionId>", "reason": "<why it may stay blank>" }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "type": "ControlLevelQuestionValidation_v01_prev_v02",
+    "family": "Validation",
+    "title": "Validate a CLQ v01 response against a v02 previous year",
+    "summary": "As CLQ v01, for a previous year's response in the v02 layout. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. Last year's answer-stability ratings are not used. A question whose Last Year's Answer (column F) the CLQ inject left empty as ambiguous gets a previous-answer warning.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's CLQ v01 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty CLQ v01 auditor template.", "example": "load-empty-template.output" },
+      { "key": "previousResponse", "description": "Previous year's CLQ v02 response.", "example": "load-previous-response.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "clq-v01-prev-v02-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "currentStructureFullFilename", "required": true, "description": "CLQ v01 structure file (current response and template): sheet, header row, columns, chapters and sections.", "example": "configs/clq-v01.json" },
+      { "key": "previousStructureFullFilename", "required": true, "description": "CLQ v02 structure file (previous response).", "example": "configs/clq-v02.json" },
+      { "key": "allowedAnswers", "required": true, "description": "Answers allowed in the answer column (H), separated by semicolons, in the order the finding lists them.", "example": "1;2;3;4" },
+      { "key": "deviationThreshold", "required": true, "description": "Absolute cross-year deviation that raises a finding, as a whole number (2: an answer that moved from 1 to 3 is reported, 1 to 2 is not).", "example": "2" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. cross-year.answer-deviation=Warning. Severity is Information, Warning, Error or Fatal.", "example": "cross-year.answer-deviation=Warning" },
+      { "key": "allowedEmptyAnswersFullFilename", "required": false, "description": "JSON file listing questions that may stay blank; while such a question's answer is blank, it is not reported as missing. An answer that is filled in must still be an allowed answer. Show JSON has the format.", "example": "<path to the allowed-empty answers .json>" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
+    ],
+    "configs": ["clq-v01.json", "clq-v02.json"],
+    "files": [
+      {
+        "parameters": ["allowedEmptyAnswersFullFilename"],
+        "title": "Allowed-empty answers",
+        "notes": "Lists the questions that may stay blank, e.g. because they are answered elsewhere. version is the version of the current response (v01). Each question is written as its cross-reference id in the empty template. The task fails if a question is not in the empty template. reason is optional.",
+        "json": {
+          "questionnaire": "clq",
+          "version": "v01",
+          "allowedEmptyAnswers": [
+            { "answer": "<questionId>", "reason": "<why it may stay blank>" }
+          ]
+        }
+      }
+    ]
+  },
+  {
     "type": "RiskLevelQuestionValidation_v01",
     "family": "Validation",
     "title": "Validate an RLQ v01 response",

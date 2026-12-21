@@ -13,9 +13,10 @@ namespace ItrqTool.Tasks.QuestionnaireStructure;
 // a per-column header row (the strengths / weaknesses headers sit in row 3). The text column holds the
 // chapter and section names as well as the question text, whose "1.2)" prefix is the question number.
 //
-// Read by the identity check and by CLQ validation (ControlLevelQuestionValidation_v01/_v02, which maps a
-// file plus the node's task settings to its runtime config: ToV01Config / ToV02Config). CLQ diff and inject
-// still read their config + schema pairs; the files state the same letters, rows and headers
+// Read by the identity check and by CLQ validation (ControlLevelQuestionValidation_v01/_v02 and the
+// cross-version _v02_prev_v01/_v01_prev_v02), which maps a file plus the node's task settings to its runtime
+// config: ToV01Config / ToV02Config. CLQ diff and inject still read their config + schema pairs; the files
+// state the same letters, rows and headers
 // (StructureFileLegacyParityTests).
 public sealed class ClqStructure
 {

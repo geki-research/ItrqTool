@@ -339,10 +339,12 @@ public sealed class ReadmeTaskLibraryTests
                         .Keys.Should().NotBeEmpty(because);
                     break;
                 case "ControlLevelQuestionValidation_v01":
+                case "ControlLevelQuestionValidation_v01_prev_v02":
                     AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("clq", "v01"))
                         .Keys.Should().NotBeEmpty(because);
                     break;
                 case "ControlLevelQuestionValidation_v02":
+                case "ControlLevelQuestionValidation_v02_prev_v01":
                     AllowedEmptyAnswerList.Load(json, new WorksheetSchemaRef("clq", "v02"))
                         .Keys.Should().NotBeEmpty(because);
                     break;

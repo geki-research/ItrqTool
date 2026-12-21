@@ -57,6 +57,7 @@ version's skill:
 | TaskType | Skill |
 |---|---|
 | `ControlLevelQuestionValidation_v01` / `_v02` | `clq-validation` / `clq-validation-v02` |
+| `ControlLevelQuestionValidation_v02_prev_v01` (v02 current/template, v01 previous); `ControlLevelQuestionValidation_v01_prev_v02` (v01 current/template, v02 previous) | `clq-validation` |
 | `RiskLevelQuestionValidation_v01` / `_v02`; `RiskLevelQuestionValidation_v02_prev_v01` (v02 current/template, v01 previous) | `rlq-validation` |
 | `GeneralDataValidation_v01`; `GeneralDataValidation_v02_prev_v01` (v02 current/template, v01 previous) | `gd-validation` |
 | `RiskLevelExposureValidation_v01` (sheet "IT Risk Level Assessment") | `rle-validation` |

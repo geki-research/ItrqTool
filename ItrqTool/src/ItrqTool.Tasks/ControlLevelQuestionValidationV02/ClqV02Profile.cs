@@ -14,9 +14,10 @@ public static class ClqV02Profile
     /// the bare XrefId, as a CLQ question has one answer); null = none (the shipped behaviour). A listed
     /// question's blank answer (and its blank answer-stability rating) is not reported.
     /// </param>
+    /// <param name="crossYearByXrefIdOnly">See <see cref="ClqBaselineChecks.Run"/>; true for a previous year of the other version.</param>
     public static ValidationPipelineProfile<ClqV02Question> Build(
         ControlLevelQuestionValidationV02Config config, string? previousXrefIdColumn = null,
-        IReadOnlySet<string>? allowedEmptyAnswers = null)
+        IReadOnlySet<string>? allowedEmptyAnswers = null, bool crossYearByXrefIdOnly = false)
     {
         // A question the allowed-empty list names (key = bare XrefId).
         bool Listed(ClqV02Question q) =>
@@ -93,7 +94,8 @@ public static class ClqV02Profile
             ],
             BaselineDescriptors: ClqBaselineFindings.All,
             RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(
-                alignment, roleMap, config, emitter, previousXrefIdColumn, answerAllowedBlank: Listed),
+                alignment, roleMap, config, emitter, previousXrefIdColumn, answerAllowedBlank: Listed,
+                crossYearByXrefIdOnly: crossYearByXrefIdOnly),
             Extensions:
             [
                 new RequiredInputCell<ClqV02Question>(

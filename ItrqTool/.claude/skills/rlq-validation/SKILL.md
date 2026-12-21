@@ -93,9 +93,9 @@ as the v02 task. Differences:
 - The previous response is parsed and DV-patched with the v01 parser and profile, then lifted into v02 records
   (`RlqV01ToV02Lift`: lossless, native H value included, HowExplanation = null). A malformed previous key is
   reported at the v01 XrefId column (Q).
-- **Cross-year matching is by XrefId only** (PO decision 2026-12-21, as GD v02): `RlqV02IdAligner` takes
-  `AlignmentEngine`'s result and replaces only the cross-year outcome: id in the previous year → Agree, else
-  Neither. So the deviation check also runs on a question whose wording resembles another previous question,
+- **Cross-year matching is by XrefId only** (PO decision 2026-12-21, as GD v02): `RlqV02IdAligner` (the core's
+  `XrefIdOnlyAligner`) takes `AlignmentEngine`'s within-year result and sets the cross-year outcome itself: id in the
+  previous year → Agree, else Neither. So the deviation check also runs on a question whose wording resembles another previous question,
   which the v02 task skips silently (`XrefIdConflict`). It enters at `ValidationPipeline.RunFromAlignedGated`.
   Whether an id still means the same question is the identity check's concern.
 - Standard RLQ only; `rlq-ed` files are refused, as in the other two tasks.

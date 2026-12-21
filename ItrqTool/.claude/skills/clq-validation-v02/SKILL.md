@@ -32,7 +32,7 @@ config, a `…Profile.Build` that composes declarative extension primitives (CLQ
 | `Run` | read + parse + DV-patch ×3, then `RunFromParsed`; an overload takes a `previousProfile` that reads the previous response in its own geometry (sheet, layout, record factory, same-index DV-role columns; same DV-role count required) — the single-profile form passes the profile twice | single-row validators (CLQ v01/v02, with the overload) |
 | `RunFromParsed` | IO-free; returns the findings only | `Run` (a wrapper over `RunFromParsedGated`) |
 | `RunFromParsedGated` | `AlignmentEngine.Align`, then `RunFromAlignedGated`; returns findings + `Halted` | multi-row validators with their own parser (RLQ v01/v02), after their own read/parse/patch; they opt into the identity gate with `HaltOnMalformedKeys:true` |
-| `RunFromAlignedGated` | catalogue → identity gate → baseline → extensions | validators that own their alignment (GD, RLE) |
+| `RunFromAlignedGated` | catalogue → identity gate → baseline → extensions | validators that own their alignment (GD, RLE; the cross-version RLQ and CLQ tasks via `XrefIdOnlyAligner`) |
 
 Layout is parsed by `LayoutParser.Parse(chapterRows, sectionRows, chapterNameColumn, sectionNameColumn,
 questionTextColumn)` (ns `…QuestionnaireValidation.Config`) → `QuestionnaireLayout(QuestionTextColumn,
@@ -82,6 +82,9 @@ the report — it does NOT fail the task. Ctor injects `IExcelStructureReader` +
 previousConfig.XrefIdColumn)` + `ClqV02Profile.Build(previousConfig)` → structure gate (two in-memory mediators:
 current + template, then previous) → `ValidationPipeline.Run(…, profile, previousProfile, …)` → serialize.
 `allowedStabilityAnswers` is a node parameter like `allowedAnswers` (user decision 2026-12-17).
+
+For a **v01** previous year use `ControlLevelQuestionValidation_v02_prev_v01` — see `clq-validation`, "Previous year of the
+other version" (also the reverse, `_v01_prev_v02`).
 
 ## Runtime config (`ControlLevelQuestionValidationV02Config : IClqBaselineConfig`)
 

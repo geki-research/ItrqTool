@@ -196,7 +196,10 @@ exact-set test + end-to-end workflow test; trial artifacts at `trial-output/clq-
 column) plus node settings `allowedAnswers`, `deviationThreshold` (absolute whole number), `severityOverrides`
 (`ClqValidationTaskSettings`), optional `allowedEmptyAnswersFullFilename` (`AllowedEmptyAnswerList`, bare XrefIds: a listed
 question's blank answer — v02: and blank answer-stability rating — is not reported); the legacy `clq-v01-validation-config.json` is read by CLQ inject only;
-`ClqV01PreviousStructurePerturbationTests` pins the previous-year geometry.
+`ClqV01PreviousStructurePerturbationTests` pins the previous-year geometry. **Previous year of the other version:**
+`ControlLevelQuestionValidation_v02_prev_v01` and `ControlLevelQuestionValidation_v01_prev_v02` are the task of the current
+version with the previous response lifted (`ClqV01ToV02Lift` / `ClqV02ToV01Lift`) and matched across years by XrefId only
+(`XrefIdOnlyAligner`); tests under `tests/ItrqTool.Integration.Tests/ClqV0xCrossVersion/`.
 
 ---
 

@@ -77,7 +77,7 @@ Strict (`ConfigLoader`): unknown roles/properties, a role of another version (`a
 `ToV02Config` map to the RLQ runtime configs (like `GdStructure`).
 
 RLQ validation (`RiskLevelQuestionValidation_v01`/`_v02`) reads `rlq-v0x.json` too (see `rlq-validation`), and CLQ
-validation (`ControlLevelQuestionValidation_v01`/`_v02`) reads `clq-v0x.json` (`ClqStructure.ToV01Config` / `ToV02Config`
+validation (`ControlLevelQuestionValidation_v01`/`_v02`/`_v02_prev_v01`/`_v01_prev_v02`) reads `clq-v0x.json` (`ClqStructure.ToV01Config` / `ToV02Config`
 plus the node's task settings, allowed answers included; see `clq-validation`); chapter and section names are not
 checked there. The CLQ/RLQ diff and inject tasks still read their config + schema pairs.
 `StructureFileLegacyParityTests` pin that the files state the same letters, rows, sheet and headers (string for
