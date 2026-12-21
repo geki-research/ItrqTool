@@ -11,8 +11,8 @@ namespace ItrqTool.Tasks.GeneralDataValidationV02;
 /// <summary>
 /// Builds the GD v02 <see cref="ValidationPipelineProfile{T}"/> for GeneralDataValidation_v02_prev_v01.
 /// Mirrors <c>GdV01Profile.Build</c> over the v02 types, with these differences:
-///   - no text-diverged check: <see cref="GdV02Aligner"/> matches across years by XrefId only, so
-///     SameXrefIdTextDiverged never occurs;
+///   - no retired text-diverged id in the catalogue: v02 has always matched across years by XrefId only
+///     (<see cref="GdV02Aligner"/>);
 ///   - Rule 1 (mirrors RLQ-v02): HowExplanation (M) is required on an answer whose MaterialChange (L)
 ///     is one of <see cref="GdV02Config.MaterialChangeExplanationTriggers"/>
 ///     (<see cref="GdV02AnswerConditionalRequirementCell"/>);

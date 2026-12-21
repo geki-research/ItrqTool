@@ -1,6 +1,6 @@
 ---
 name: gd-validation
-description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01, previous read with its own v01 structure file) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — v02 matches across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — ValidationTaskSettings), file parameters (currentStructureFullFilename + previousStructureFullFilename in both tasks; same column roles, geometry may differ per year; GdMalformedKeyCheck addresses previous keys at the previous file's xref column), the in-memory structure gate (InMemoryWorksheetStructureMediator), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — answers whose H/L may be blank; shared with RLQ and CLQ validation), the optional consistency rules between numeric answers (consistencyRulesFullFilename, ConsistencyRuleList, ConsistencyExpression, ConsistencyRuleCheck; shared with RLQ validation; configs/gd-v0x-consistency-rules.json), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
+description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01, previous read with its own v01 structure file) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — both match across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 16-id (v01, one of them retired) / 18-id (v02) finding catalogues, column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — ValidationTaskSettings), file parameters (currentStructureFullFilename + previousStructureFullFilename in both tasks; same column roles, geometry may differ per year; GdMalformedKeyCheck addresses previous keys at the previous file's xref column), the in-memory structure gate (InMemoryWorksheetStructureMediator), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — answers whose H/L may be blank; shared with RLQ and CLQ validation), the optional consistency rules between numeric answers (consistencyRulesFullFilename, ConsistencyRuleList, ConsistencyExpression, ConsistencyRuleCheck; shared with RLQ validation; configs/gd-v0x-consistency-rules.json), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
 ---
 
 # GD — General Data validation (v01, and v02 with a v01 previous year)
@@ -20,8 +20,8 @@ their parser, DV patcher and aligner, and enter the pipeline at **`RunFromAligne
 | Optional rules | `consistencyRulesFullFilename` (version `v01`) | `consistencyRulesFullFilename` (version `v02`) |
 | Optional list | `allowedEmptyAnswersFullFilename` (version `v01`) | `allowedEmptyAnswersFullFilename` (version `v02` — mirrors the current structure) |
 | Structure gate | (gd,v01) ×2 (current file) + (gd,v01) for previous (previous file) | (gd,v02) ×2 + (gd,v01) for previous |
-| Cross-year match | qid; Agree when the text equals last year's **or the empty template's** (Ordinal), else SameXrefIdTextDiverged / Neither | **qid only**: Agree / Neither |
-| Catalogue | 16 ids | 18 ids |
+| Cross-year match | **qid only**: Agree / Neither | **qid only**: Agree / Neither |
+| Catalogue | 16 ids (15 emitted, 1 retired: text-diverged) | 18 ids |
 | Trial workflow | `workflows/gd-v01-validation-trial.json` | `workflows/gd-v02-prev-v01-validation-trial.json` |
 
 Inputs `currentResponse` / `emptyTemplate` / `previousResponse`; output `report`. `Succeeded:false`
@@ -224,14 +224,10 @@ significant relative change compared to the previous value (2.5). The question '
 answered with 'Yes'.` The second sentence quotes the answer's L and appears only in sections where L is required
 (`materialChangeQuestionGate` = `SectionsIn(materialChangeSections)`); a blank L gives `… is not answered.`
 
-v01 only: `cross-year.same-xrefid-text-diverged` (Warning, Structure, xref column) — same qid, and the response's
-wording differs from last year's AND from the empty template's (or the question is not in the template); no deviation
-for that question. A question the auditor reworded (response text = template text) is `Agree`: no finding, deviation
-runs (standard rule of all response validators; `GdV01Aligner`, core twin in `AlignmentEngine`).
-Its message says what happened and that the answer was not compared, then shows two lines: text changed in the
-response → `Expected (template): …`; question not in the template → `Expected (previous): …`; each followed by
-`Actual (response): …`. (CLQ's finding of the same id keeps its own text.) Whitespace is shown as Calibri glyphs (`Shared/WhitespaceGlyphs`): space `·`, tab `→`, line break `¬` (CRLF once), no-break space `°`,
-other whitespace `¤`.
+**Cross-year matching — XrefId only, both tasks** (PO decision 2026-12-21, shipped v01 included; v01 matched by key
+and wording until then): a question whose qid the previous year has is `Agree` whatever its wording, so the deviation
+check runs. `cross-year.same-xrefid-text-diverged` no longer occurs; v01 keeps the id in its catalogue
+(`GdV01Profile.RetiredTextDiverged`) so a workflow whose `severityOverrides` names it still runs.
 
 v02 only (mirrors RLQ-v02 Rules 1/2):
 
@@ -243,8 +239,8 @@ v02 only (mirrors RLQ-v02 Rules 1/2):
 
 **Not reported (by design):** answer-level added/removed (BLG-0033, decided: template changes between years are the
 diff tasks' job; validation checks the CURRENT response and compares a question/answer with the previous response
-only when the previous response has it); within-year text
-tampering as such (in v01 it shows as the diverged-text warning, unless the edited text equals last year's); v02 cross-year wording changes (matching is by XrefId only).
+only when the previous response has it); question text
+edited in the response (neither version compares it with the template); wording changes between years (matching is by XrefId only).
 
 ## Tests and trials
 

@@ -288,7 +288,7 @@ empty template, v01 previous response).
 both tasks own their parser, DV patcher and qid-join aligner and enter the pipeline at
 `RunFromAlignedGated`, behind a pre-align section-header gate and the identity gate (both halt; the task still
 succeeds). The v02 task parses and patches the v01 previous with the v01 code, lifts it into v02 records
-(`GdV01ToV02Lift`), and matches across years by XrefId only (reworded questions still match; no text
+(`GdV01ToV02Lift`). Both tasks match across years by XrefId only (reworded questions still match; no text
 finding). Each GD version is described by ONE structure file (`configs/gd-v01.json`, `configs/gd-v02.json`:
 sheet, header row, role → column letter + expected header, sections; structure only), which also feeds the
 structure gate in memory; task settings (`deviationThreshold`, `deviationMinimumValue`, `materialChangeExplanationTriggers`,
@@ -296,8 +296,7 @@ structure gate in memory; task settings (`deviationThreshold`, `deviationMinimum
 `previousStructureFullFilename` (v01 task: two v01 files with the same column roles; the previous year's
 geometry — rows, sections, headers, column letters — may differ); optional `allowedEmptyAnswersFullFilename` lists answers whose H/L may be
 blank (their missing-input findings, and while H is blank their missing-explanation findings, are suppressed; listed IDs must exist in the template; the list class `AllowedEmptyAnswerList` is shared with RLQ and CLQ validation); optional `consistencyRulesFullFilename` names rules between numeric answers (`>=`, `<=`, `=`, `!=`, both zero or neither; each side an answer or a calculation; `configs/{gd,rlq}-v0x-consistency-rules.json`; shared with RLQ validation). The legacy `gd-v0x-validation-config.json` +
-`schemas/gd-v0x.structure.json` remain for GD inject only. Catalogues: v01 16 ids (incl. text-diverged), v02 18 ids (text-diverged
-dropped; Rule 1 — M required when L is a configured trigger, per answer at `M{row}`; Rule 2 — triggers must be
+`schemas/gd-v0x.structure.json` remain for GD inject only. Catalogues: v01 16 ids (incl. the retired text-diverged), v02 18 ids (no text-diverged; Rule 1 — M required when L is a configured trigger, per answer at `M{row}`; Rule 2 — triggers must be
 in L's template list, read from MaterialChangeRequired sections). Malformed keys in the previous response are
 addressed at the previous file's xref column (`GdMalformedKeyCheck`). Covers column maps (v02 inserted M: provided-by O→P, xref Q→R), the structure
 file and task settings, trial workflows, and the integration fixtures

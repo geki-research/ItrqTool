@@ -100,7 +100,7 @@ public sealed class GdV02ProfileTests
         var config = MakeConfig();
         var profile = GdV02Profile.Build(config, "Q");
 
-        // Cardinality guard — v01's 10 minus text-diverged, plus Rule 1 and Rule 2.
+        // Cardinality guard — v01's 9, plus Rule 1 and Rule 2.
         profile.Extensions.Should().HaveCount(11);
         profile.HaltOnMalformedKeys.Should().BeTrue();
         profile.IdentityGateCheck.Should().NotBeNull();

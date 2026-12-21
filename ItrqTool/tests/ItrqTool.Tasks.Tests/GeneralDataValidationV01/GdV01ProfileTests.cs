@@ -94,14 +94,14 @@ public sealed class GdV01ProfileTests
         var config = MakeConfig();
         var profile = GdV01Profile.Build(config);
 
-        // Cardinality guard — proof that all 10 extension instances are wired.
-        profile.Extensions.Should().HaveCount(10);
+        // Cardinality guard — proof that all 9 extension instances are wired.
+        profile.Extensions.Should().HaveCount(9);
         profile.HaltOnMalformedKeys.Should().BeTrue();
         profile.IdentityGateCheck.Should().NotBeNull();
-        // BaselineDescriptors carries ONLY the section-header gate descriptor (registered so the
-        // catalogue knows the id / SeverityOverrides can target it); RunBaseline is still a no-op stub.
-        profile.BaselineDescriptors.Should().ContainSingle()
-            .Which.Id.Should().Be(GdSectionHeaderGate.MismatchId);
+        // BaselineDescriptors carries the section-header gate descriptor and the retired text-diverged id
+        // (registered so SeverityOverrides can still name them); RunBaseline is a no-op stub.
+        profile.BaselineDescriptors.Select(d => d.Id).Should().Equal(
+            GdSectionHeaderGate.MismatchId, "cross-year.same-xrefid-text-diverged");
         profile.DvRoles.Should().BeEmpty();
 
         // RunBaseline must be the identity stub (always returns empty).
@@ -113,6 +113,26 @@ public sealed class GdV01ProfileTests
             new Dictionary<string, FindingEvaluation>(StringComparer.Ordinal),
             new FindingCatalogue(allDescriptors));
         profile.RunBaseline(alignment, emitter).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SeverityOverrideForTheRetiredTextDivergedId_StillAccepted_NothingEmitted()
+    {
+        // The id is no longer emitted, but a workflow that overrides its severity must keep running.
+        var alignment = Align(
+            PR(Q("Q1", 10, [Ans("A-01", 10, answer: "5", providedBy: "Unit-A")], origText: "New", qText: "New")),
+            PR(Q("Q1", 10, [Ans("A-01", 10)], origText: "Old", qText: "Old")),
+            PR(Q("Q1", 10, [Ans("A-01", 10, answer: "5")], origText: "Old", qText: "Old")));
+
+        var result = ValidationPipeline.RunFromAlignedGated(
+            alignment, GdV01Profile.Build(MakeConfig()),
+            new Dictionary<string, FindingEvaluation>(StringComparer.Ordinal)
+            {
+                ["cross-year.same-xrefid-text-diverged"] = FindingEvaluation.Error,
+            },
+            new List<TaskMessage>(), CancellationToken.None);
+
+        result.Findings.Should().BeEmpty();
     }
 
     // ─────────────────────────────────────────────────────────────────────────────

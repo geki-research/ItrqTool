@@ -11,8 +11,8 @@ using Xunit;
 namespace ItrqTool.Integration.Tests.GdV01;
 
 /// <summary>
-/// Exact-set tests for the cross-year findings:
-/// <c>cross-year.answer-deviation</c> and <c>cross-year.same-xrefid-text-diverged</c>.
+/// Exact-set tests for the cross-year finding <c>cross-year.answer-deviation</c>, including questions
+/// whose wording changed (the years are matched by XrefId only).
 /// </summary>
 public sealed class GdV01CrossYearPerturbationTests
 {
@@ -140,15 +140,12 @@ public sealed class GdV01CrossYearPerturbationTests
     }
 
     [Fact]
-    public void SameXrefIdTextDiverged_QuestionTextChanged_ExactlyOneStructureWarningAtQ11()
+    public void QuestionTextChangedInTheResponse_MatchedByXrefIdOnly_DeviationStillChecked()
     {
-        // Q2 (first row 11): change current D11 text to something completely unlike baseline
-        // "Q2 text". The per-answer XrefIds (Q2:A-01 / Q2:A-02) remain identical in both
-        // years so the aligner matches the question by XrefId but detects text divergence
-        // -> SameXrefIdTextDiverged fires at Q{rowNumber} = Q11.
-        // The template keeps "Q2 text", so the responding unit changed the wording.
-        // H/L values and DVs unchanged -> no conformance, required-input, or deviation findings.
-        // Expected: exactly 1 Structure/Warning at Q11.
+        // Q2 (first row 11): only the response's D11 is rewritten; the template and last year keep "Q2 text".
+        // The XrefIds are unchanged, so it is the same question whatever its wording (PO decision 2026-12-21).
+        // H11 2 -> 4 = 100% -> the deviation is found.
+        // Expected: exactly 1 Deviation/Information at H11, no finding about the wording at Q11.
 
         var dir = TempDir();
         Directory.CreateDirectory(dir);
@@ -162,11 +159,10 @@ public sealed class GdV01CrossYearPerturbationTests
             GdV01BaselineFactory.WriteTemplate(templatePath);
             GdV01BaselineFactory.WritePrevious(previousPath);
 
-            // Overwrite Q2's text column (D, row 11) in the current workbook.
-            // The previous workbook retains "Q2 text" so the aligner sees XrefId match + text divergence.
             using (var wb = new XLWorkbook(currentPath))
             {
                 wb.Worksheets.First().Cell(11, "D").Value = "Completely rewritten question content";
+                wb.Worksheets.First().Cell(11, "H").Value = 4;
                 wb.Save();
             }
 
@@ -176,11 +172,9 @@ public sealed class GdV01CrossYearPerturbationTests
             result.Halted.Should().BeFalse("keys are clean — the gate does not fire");
             GdV01Assert.Exactly(result.Findings,
                 new GdV01ExpectedFinding(
-                    ValidationCheck.Structure, FindingEvaluation.Warning,
-                    "Q11",
-                    "Question text of 'Q2' was changed in the response: it differs from the empty template and " +
-                    "from the previous year. The answer was not compared with the previous year's.\n" +
-                    "Expected (template): Q2·text\nActual (response): Completely·rewritten·question·content"));
+                    ValidationCheck.Deviation, FindingEvaluation.Information,
+                    "H11", "The value in cell H11 (4) indicates a significant relative change compared to the previous value (2). " +
+                    "The question 'material change of definition' is answered with 'Yes'."));
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }

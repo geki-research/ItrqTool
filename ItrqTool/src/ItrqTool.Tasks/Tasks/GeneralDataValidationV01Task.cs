@@ -15,8 +15,8 @@ namespace ItrqTool.Tasks;
 /// <summary>
 /// GD_v01 validation. Reads three General-Data workbooks (the current response, the empty template,
 /// and the previous response), parses each with <see cref="GdV01QuestionParser"/>, patches DV with
-/// <see cref="GdDvPatcher"/>, aligns with <see cref="GdV01Aligner"/>, and writes a
-/// <see cref="ValidationReport"/> JSON to the <c>report</c> output.
+/// <see cref="GdDvPatcher"/>, aligns with <see cref="GdV01Aligner"/>
+/// (cross-year by XrefId only), and writes a <see cref="ValidationReport"/> JSON to the <c>report</c> output.
 /// </summary>
 /// <remarks>
 /// Mirrors <c>RiskLevelQuestionValidationV01Task</c>, differing in that GD owns its own aligner and

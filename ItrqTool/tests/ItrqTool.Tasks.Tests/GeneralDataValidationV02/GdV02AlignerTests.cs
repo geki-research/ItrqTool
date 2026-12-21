@@ -87,7 +87,7 @@ public sealed class GdV02AlignerTests
         a2.XrefIdCounterpart.Should().Be(prev2);
     }
 
-    // ── §3.2 XrefId only: a reworded question still Agrees (v01 would say SameXrefIdTextDiverged) ──
+    // ── §3.2 XrefId only: a reworded question still Agrees, as in v01 ──
 
     [Fact]
     public void QidPresentAndTextDiffers_AgreeByXrefIdOnly()

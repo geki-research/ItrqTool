@@ -825,7 +825,7 @@ file of that day.</p>
     "type": "GeneralDataValidation_v01",
     "family": "Validation",
     "title": "Validate a General Data v01 response",
-    "summary": "Checks each answer of the current year's General Data response against the empty template and the previous year's response, matching questions by their cross-reference id. Writes a findings report for the FeedbackChecklistAssembler.",
+    "summary": "Checks each answer of the current year's General Data response against the empty template and the previous year's response. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. Writes a findings report for the FeedbackChecklistAssembler.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's GD v01 response.", "example": "load-current-response.output" },

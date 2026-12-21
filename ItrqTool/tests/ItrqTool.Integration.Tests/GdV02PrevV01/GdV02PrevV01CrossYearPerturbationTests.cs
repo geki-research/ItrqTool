@@ -12,8 +12,8 @@ using ItrqTool.Integration.Tests.GdV01;
 namespace ItrqTool.Integration.Tests.GdV02PrevV01;
 
 /// <summary>
-/// Exact-set tests for the cross-year findings:
-/// <c>cross-year.answer-deviation</c> and <c>cross-year.same-xrefid-text-diverged</c>.
+/// Exact-set tests for the cross-year finding <c>cross-year.answer-deviation</c>, including questions
+/// whose wording changed (the years are matched by XrefId only).
 /// </summary>
 public sealed class GdV02PrevV01CrossYearPerturbationTests
 {
@@ -103,10 +103,10 @@ public sealed class GdV02PrevV01CrossYearPerturbationTests
     [Fact]
     public void QuestionTextChanged_MatchedByXrefIdOnly_NoFinding()
     {
-        // v02 DIFFERS FROM v01 HERE BY DESIGN (PO decision: cross-year matching is by XrefId only).
+        // PO decision: cross-year matching is by XrefId only (GD v01 the same).
         // Q2 (first row 11): change current D11 text to something completely unlike the previous
         // year's "Q2 text". The XrefIds still match, so the question is the SAME question across
-        // years: no text-diverged warning (GD v01 would emit one at Q11) and nothing else fires.
+        // years: no text-diverged warning and nothing else fires.
 
         var dir = TempDir();
         Directory.CreateDirectory(dir);

@@ -10,11 +10,10 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 // dictionary lookups are safe and duplicate-free.
 //
 // Within-year  : current vs template, qid-join.
-// Cross-year   : current vs previous, qid-join only; Agree / SameXrefIdTextDiverged / Neither.
-//                Same qid, other wording than last year: Agree when the response shows the question
-//                exactly as the empty template does (the auditor reworded it); SameXrefIdTextDiverged
-//                only when the response's text differs from the template's too, or the question is not
-//                in the template. Same rule as the core AlignmentEngine.
+// Cross-year   : current vs previous, qid (XrefId) ONLY, as CLQ, RLQ and GD v02 (PO decision
+//                2026-12-21): a question whose XrefId exists in the previous year is the SAME question
+//                whatever its wording. Outcomes are Agree (PreviousMatch = the previous question) or
+//                Neither; the text is never compared, so SameXrefIdTextDiverged is never produced.
 // Malformed    : maps all three workbooks' GdMalformedXref lists to MalformedKey (1:1 Reason).
 //
 // XrefIdConflict and NewXrefIdWithLookalike are structurally impossible without the
@@ -64,32 +63,9 @@ public static class GdV01Aligner
                 textMismatched = false;
             }
 
-            // Cross-year
-            CrossYearOutcome crossYear;
-            GdV01Question? previousMatch;
-            GdV01Question? xrefIdCounterpart;
-
-            if (previousByQid.TryGetValue(q.XrefId!, out var pv))
-            {
-                xrefIdCounterpart = pv;
-                bool asInTemplate = withinYear == WithinYearJoin.JoinedByXrefId && !textMismatched;
-                if (asInTemplate || string.Equals(q.OriginalText, pv.OriginalText, StringComparison.Ordinal))
-                {
-                    crossYear     = CrossYearOutcome.Agree;
-                    previousMatch = pv;
-                }
-                else
-                {
-                    crossYear     = CrossYearOutcome.SameXrefIdTextDiverged;
-                    previousMatch = null;
-                }
-            }
-            else
-            {
-                crossYear         = CrossYearOutcome.Neither;
-                previousMatch     = null;
-                xrefIdCounterpart = null;
-            }
+            // Cross-year — XrefId only.
+            var previousMatch = previousByQid.GetValueOrDefault(q.XrefId!);
+            var crossYear     = previousMatch is null ? CrossYearOutcome.Neither : CrossYearOutcome.Agree;
 
             aligned.Add(new AlignedQuestion<GdV01Question>(
                 Current:          q,
@@ -99,7 +75,7 @@ public static class GdV01Aligner
                 TextMismatched:   textMismatched,
                 CrossYear:        crossYear,
                 PreviousMatch:    previousMatch,
-                XrefIdCounterpart: xrefIdCounterpart,
+                XrefIdCounterpart: previousMatch,
                 MatcherCandidate: null,
                 MatcherBaseScore: null));
         }

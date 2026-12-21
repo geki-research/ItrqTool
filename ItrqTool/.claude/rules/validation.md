@@ -36,9 +36,10 @@ when the response's question text is identical to the empty template's, a wordin
 auditor's; the identity key carries the identity, so there is no diverged-text finding and the cross-year checks run.
 Whether a template key still means the same question as last year is for separate template tasks, not validation.
 
-**CLQ and RLQ cross-year matching — XrefId only** (PO decisions 2026-12-21, shipped v01/v02 included): every CLQ and RLQ
-validation task compares a question with last year's question of the same XrefId whatever the wording; CLQ's conflict,
-lookalike and text-diverged findings no longer occur. Details: `clq-validation`, `rlq-validation`.
+**Standard rule — cross-year matching by XrefId only** (PO decisions 2026-12-21, shipped versions included): every CLQ, RLQ
+and GD validation task compares a question with last year's question of the same XrefId whatever the wording; CLQ's conflict
+and lookalike and CLQ's and GD v01's text-diverged findings no longer occur (their ids stay valid in `severityOverrides`).
+Question text is never used to match years. Details: `clq-validation`, `rlq-validation`, `gd-validation`.
 
 **Consistency rules** (PO decisions 2026-12-21; GD and RLQ validation): semantic checks between numeric answers of the
 current response come from an optional rule file (`consistencyRulesFullFilename`), never from code, so a shipped version's

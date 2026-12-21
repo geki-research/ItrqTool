@@ -84,41 +84,39 @@ public sealed class GdV01AlignerTests
         a2.XrefIdCounterpart.Should().Be(prev2);
     }
 
-    // ── §3.2 SameXrefIdTextDiverged ──────────────────────────────────────────────
-
-    [Fact]
-    public void QidPresentAndTextDiverged_SameXrefIdTextDiverged()
-    {
-        var cur  = Q("q1", rowNumber: 10, originalText: "New Text");
-        var prev = Q("q1", rowNumber: 10, originalText: "Old Text");
-
-        var result = GdV01Aligner.Align(
-            ParseResult(questions: new[] { cur }),
-            ParseResult(),
-            ParseResult(questions: new[] { prev }));
-
-        var aq = result.Aligned.Should().ContainSingle().Subject;
-        aq.CrossYear.Should().Be(CrossYearOutcome.SameXrefIdTextDiverged);
-        aq.PreviousMatch.Should().BeNull();
-        aq.XrefIdCounterpart.Should().Be(prev);
-    }
+    // ── §3.2 XrefId only: a reworded question still Agrees ───────────────────────
 
     [Theory]
-    [InlineData("New Text", true)]    // the auditor reworded the question: the key carries identity
-    [InlineData("Old Text", false)]   // the template kept last year's wording: the unit changed it
-    [InlineData("Other",    false)]   // the unit's text matches neither
-    public void QidPresentAndTextChanged_AgreesOnlyWhenIdenticalToTheTemplate(string templateText, bool agrees)
+    [InlineData(null)]         // the question is not in the template
+    [InlineData("New Text")]   // the auditor reworded the question
+    [InlineData("Old Text")]   // the template kept last year's wording: the unit changed it
+    [InlineData("Other")]      // the unit's text matches neither
+    public void QidPresentAndTextDiffers_AgreeByXrefIdOnly(string? templateText)
     {
         var prev = Q("q1", originalText: "Old Text");
 
         var aq = GdV01Aligner.Align(
             ParseResult(questions: [Q("q1", originalText: "New Text")]),
-            ParseResult(questions: [Q("q1", originalText: templateText)]),
+            ParseResult(questions: templateText is null ? [] : [Q("q1", originalText: templateText)]),
             ParseResult(questions: [prev])).Aligned.Should().ContainSingle().Subject;
 
-        aq.CrossYear.Should().Be(agrees ? CrossYearOutcome.Agree : CrossYearOutcome.SameXrefIdTextDiverged);
-        aq.PreviousMatch.Should().Be(agrees ? prev : null);
+        aq.CrossYear.Should().Be(CrossYearOutcome.Agree);
+        aq.PreviousMatch.Should().Be(prev);
         aq.XrefIdCounterpart.Should().Be(prev);
+    }
+
+    [Fact]
+    public void WordingSwappedBetweenTwoQids_MatchedByXrefId()
+    {
+        var prev1 = Q("q1", rowNumber: 10, originalText: "Text A");
+        var prev2 = Q("q2", rowNumber: 11, originalText: "Text B");
+
+        var result = GdV01Aligner.Align(
+            ParseResult(questions: [Q("q1", rowNumber: 10, originalText: "Text B"), Q("q2", rowNumber: 11, originalText: "Text A")]),
+            ParseResult(),
+            ParseResult(questions: [prev1, prev2]));
+
+        result.Aligned.Select(a => a.PreviousMatch).Should().Equal(prev1, prev2);
     }
 
     // ── §3.3 Neither ─────────────────────────────────────────────────────────────

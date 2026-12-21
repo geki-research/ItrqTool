@@ -99,7 +99,6 @@ public static class GdV01BaselineFactory
         if (stampHeader) StructureHeaderStamper.Stamp(ws, "gd", "v01");
         WriteSectionHeaders(ws);
         // H values MATCH current (1/2/3) so cross-year deviation = 0 ≤ threshold 0.25.
-        // Text values MATCH current so GdAnswerTextDivergedCell is silent.
         WriteQ1(ws, answer: 1, curExp: "prev_cur1");
         WriteQ2A01(ws, answer: 2, materialChange: "Yes", curExp: "prev_cur2a");
         WriteQ2A02(ws, answer: 3, materialChange: "No");
@@ -423,7 +422,7 @@ public static class GdV01BaselineFactory
 
     /// <summary>
     /// Decimal-variant body: same 2-section / 3-answer geometry with numeric (double) H answers.
-    /// Question text matches across current/previous (SameXrefIdTextDiverged silent); L = "No" on both
+    /// Question text matches across current/previous; L = "No" on both
     /// G-ST rows (present + conformant); K filled where I present (explanation-completeness silent).
     /// </summary>
     private static void WriteDecimalBody(IXLWorksheet ws, double h4, double h11, double h12, string expPrefix)

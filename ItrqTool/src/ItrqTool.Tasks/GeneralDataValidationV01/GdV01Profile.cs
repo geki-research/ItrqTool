@@ -1,7 +1,9 @@
+using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.GeneralData;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
+using ItrqTool.Tasks.QuestionnaireValidation.Findings;
 using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 
@@ -13,13 +15,21 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 ///   - DvRoles: empty — GD stamps DV via <c>GdDvPatcher</c>, not the pipeline DvPatcher loop;
 ///   - RecordFactory: documenting throw — GD parses with <c>GdV01QuestionParser</c> and calls
 ///     <see cref="ValidationPipeline.RunFromAlignedGated{T}"/> directly;
-///   - Extensions: 10 bespoke per-answer or per-question checks (see §3 in C2b spec).
+///   - Extensions: 9 bespoke per-answer or per-question checks (see §3 in C2b spec).
 ///   - Identity-integrity gate: <see cref="GdMalformedKeyCheck{T}"/> (XrefId column), HaltOnMalformedKeys=true.
 ///     A malformed key in the previous response is addressed at <paramref name="previousXrefIdColumn"/>
 ///     (the previous structure file's XrefId column; defaults to the current one).
 /// </summary>
 public static class GdV01Profile
 {
+    /// <summary>
+    /// No longer emitted: the years are matched by XrefId only (<see cref="GdV01Aligner"/>, PO decision 2026-12-21).
+    /// The id stays in the catalogue so a workflow whose <c>severityOverrides</c> names it still runs.
+    /// </summary>
+    private static readonly FindingDescriptor RetiredTextDiverged = new(
+        "cross-year.same-xrefid-text-diverged", FindingEvaluation.Warning, ValidationCheck.Structure,
+        "No longer occurs: questions are matched with the previous year by identity key only, whatever their wording.");
+
     public static ValidationPipelineProfile<GdV01Question> Build(
         GdV01Config config,
         IReadOnlySet<string>? allowedEmptyAnswers = null,
@@ -55,7 +65,7 @@ public static class GdV01Profile
             // The section-header gate runs GD-locally pre-align (GdSectionHeaderGate), NOT as a pipeline
             // baseline/extension. Its descriptor is registered here only so the catalogue knows the id
             // and SeverityOverrides can target it on the clean path; RunBaseline stays a no-op stub.
-            BaselineDescriptors: [GdSectionHeaderGate.Descriptor],
+            BaselineDescriptors: [GdSectionHeaderGate.Descriptor, RetiredTextDiverged],
             RunBaseline: (alignment, emitter) => [],
             Extensions:
             [
@@ -146,10 +156,6 @@ public static class GdV01Profile
                     requestedDataSelector: q => q.Answers.FirstOrDefault()?.RequestedType,
                     column:                config.XrefIdColumn),
 
-                // ── SameXrefIdTextDiverged (qid grain) ───────────────────────────────
-                new GdAnswerTextDivergedCell(
-                    providedBySelector: q => q.Answers.FirstOrDefault()?.ProvidedBy,
-                    column:             config.XrefIdColumn),
                 // ── configured rules between numeric answers (only with a consistency-rules file) ──
                 .. ConsistencyRuleCheck.For<GdV01Question>(consistencyRules, q => q.Answers.Select(a => new ConsistencyAnswerView(
                     AllowedEmptyAnswerList.AnswerKey(q.XrefId, a.AnswerId), GdPerAnswerEmit.CellAddress(config.AnswerColumn, a),

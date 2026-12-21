@@ -18,7 +18,7 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 // The descriptor is ALSO registered in the pipeline catalogue via GdV01Profile.BaselineDescriptors
 // (the same concat path the identity-gate descriptor uses), so the id resolves and SeverityOverrides
 // can target it even on the clean path where the gate does not fire. It is NOT a profile Extension —
-// the GD extension count stays 10.
+// it does not count as one of the GD checks.
 public static class GdSectionHeaderGate
 {
     public const string MismatchId = "structure.section-header-mismatch";

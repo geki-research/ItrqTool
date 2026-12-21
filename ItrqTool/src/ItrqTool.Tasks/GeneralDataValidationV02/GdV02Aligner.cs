@@ -12,7 +12,7 @@ namespace ItrqTool.Tasks.GeneralDataValidationV02;
 // Cross-year   : current vs previous, qid (XrefId) ONLY — the qid carries identity, so a question
 //                whose XrefId exists in the previous year is the SAME question whatever its wording
 //                (PO decision: the auditor may reword questions between v01 and v02). Outcomes are
-//                Agree (PreviousMatch = the previous question) or Neither. Unlike GdV01Aligner, the
+//                Agree (PreviousMatch = the previous question) or Neither, as in GdV01Aligner: the
 //                text is never compared, so SameXrefIdTextDiverged is never produced.
 // Malformed    : maps all three workbooks' GdMalformedXref lists to MalformedKey (1:1 Reason).
 //
