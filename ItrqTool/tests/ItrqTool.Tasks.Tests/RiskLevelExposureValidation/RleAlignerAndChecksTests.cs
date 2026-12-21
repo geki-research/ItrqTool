@@ -69,6 +69,26 @@ public sealed class RleAlignerAndChecksTests
         RunChanged(Question(Security, answer: "4"), previous: null).Should().BeEmpty();
 
     [Fact]
+    public void DomainPrefixedCheck_PrefixesEachMessageWithItsDomain_AndChangesNothingElse()
+    {
+        var inner = new RleAnswerChangedCell("G");
+        var check = new RleDomainPrefixedCheck(inner);
+        var current  = new[] { Question(Security, row: 4, answer: "3"), Question(Change, row: 6, answer: "4") };
+        var previous = new[] { Question(Security, row: 4, answer: "2"), Question(Change, row: 6, answer: "1") };
+        var alignment = RleAligner.Align(current, current, previous);
+        var emitter = new FindingEmitter(
+            new Dictionary<string, FindingEvaluation>(), new FindingCatalogue(check.Descriptors));
+
+        var plain    = inner.Run(alignment, emitter);
+        var prefixed = check.Run(alignment, emitter);
+
+        check.Descriptors.Should().BeSameAs(inner.Descriptors);
+        prefixed.Should().Equal(
+            plain[0] with { CheckResult = "IT security risk: Answer at G4 changed from 2 (previous year) to 3." },
+            plain[1] with { CheckResult = "IT change risk: Answer at G6 changed from 1 (previous year) to 4." });
+    }
+
+    [Fact]
     public void Profile_Catalogue_IsExactlyTheRleIds()
     {
         var profile = RleV01Profile.Build(Structure());

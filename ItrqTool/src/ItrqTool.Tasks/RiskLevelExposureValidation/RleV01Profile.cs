@@ -18,12 +18,16 @@ namespace ItrqTool.Tasks.RiskLevelExposureValidation;
 /// <item>H required (<c>input-cell.explanation.missing</c>);</item>
 /// <item>G differs from last year's G for the same domain (<c>cross-year.answer-changed</c>, Information).</item>
 /// </list>
+/// Every message opens with the risk domain (<see cref="RleDomainPrefixedCheck"/>).
 /// E/F (carried forward) and K (provided-by, finding metadata only) are not checked.
 /// </summary>
 public static class RleV01Profile
 {
-    /// <summary>Message of both <c>input-cell.{answer,explanation}.missing</c> findings.</summary>
-    public const string MissingData = "Missing data.";
+    /// <summary>Message of <c>input-cell.answer.missing</c>, after the domain prefix.</summary>
+    public const string MissingAnswer = "Missing data (risk level).";
+
+    /// <summary>Message of <c>input-cell.explanation.missing</c>, after the domain prefix.</summary>
+    public const string MissingExplanation = "Missing data (explanation).";
 
     public static ValidationPipelineProfile<RleQuestion> Build(RleStructure structure)
     {
@@ -31,6 +35,44 @@ public static class RleV01Profile
         var c = structure.Columns!;
         var answer = c.Answer!.Column!.ToUpperInvariant();
         var explanation = c.Explanation!.Column!.ToUpperInvariant();
+
+        // Every check is wrapped below, so each message opens with its risk domain.
+        IReadOnlyList<IExtensionCheck<RleQuestion>> checks =
+        [
+            new RequiredInputCellAnyValue<RleQuestion>(
+                valueSelector:      q => q.Answer,
+                providedBySelector: q => q.ProvidedBy,
+                role:               "answer",
+                column:             answer,
+                missingMessage:     MissingAnswer),
+            new DvConformanceCell<RleQuestion>(
+                valueSelector:      q => q.Answer,
+                dvTypeSelector:     q => q.AnswerDvType,
+                dvOperatorSelector: q => q.AnswerDvOperator,
+                dvFormulaSelector:  q => q.AnswerDvFormula,
+                dvFormula2Selector: q => q.AnswerDvFormula2,
+                listValuesSelector: q => q.AnswerDvListValues,
+                providedBySelector: q => q.ProvidedBy,
+                role:               "answer",
+                column:             answer,
+                nativeSelector:     q => q.AnswerNativeValue,
+                describeRules:      true),
+            new FrozenConstraintCell<RleQuestion>(
+                dvTypeSelector:     q => q.AnswerDvType,
+                dvOperatorSelector: q => q.AnswerDvOperator,
+                dvFormulaSelector:  q => q.AnswerDvFormula,
+                dvFormula2Selector: q => q.AnswerDvFormula2,
+                providedBySelector: q => q.ProvidedBy,
+                role:               "answer",
+                column:             answer),
+            new RequiredInputCellAnyValue<RleQuestion>(
+                valueSelector:      q => q.Explanation,
+                providedBySelector: q => q.ProvidedBy,
+                role:               "explanation",
+                column:             explanation,
+                missingMessage:     MissingExplanation),
+            new RleAnswerChangedCell(answer),
+        ];
 
         return new ValidationPipelineProfile<RleQuestion>(
             SheetName: structure.SheetName!,
@@ -42,41 +84,6 @@ public static class RleV01Profile
             // so the catalogue knows the id (and SeverityOverrides may target it).
             BaselineDescriptors: [RleDomainHeaderGate.Descriptor],
             RunBaseline: (alignment, emitter) => [],
-            Extensions:
-            [
-                new RequiredInputCellAnyValue<RleQuestion>(
-                    valueSelector:      q => q.Answer,
-                    providedBySelector: q => q.ProvidedBy,
-                    role:               "answer",
-                    column:             answer,
-                    missingMessage:     MissingData),
-                new DvConformanceCell<RleQuestion>(
-                    valueSelector:      q => q.Answer,
-                    dvTypeSelector:     q => q.AnswerDvType,
-                    dvOperatorSelector: q => q.AnswerDvOperator,
-                    dvFormulaSelector:  q => q.AnswerDvFormula,
-                    dvFormula2Selector: q => q.AnswerDvFormula2,
-                    listValuesSelector: q => q.AnswerDvListValues,
-                    providedBySelector: q => q.ProvidedBy,
-                    role:               "answer",
-                    column:             answer,
-                    nativeSelector:     q => q.AnswerNativeValue,
-                    describeRules:      true),
-                new FrozenConstraintCell<RleQuestion>(
-                    dvTypeSelector:     q => q.AnswerDvType,
-                    dvOperatorSelector: q => q.AnswerDvOperator,
-                    dvFormulaSelector:  q => q.AnswerDvFormula,
-                    dvFormula2Selector: q => q.AnswerDvFormula2,
-                    providedBySelector: q => q.ProvidedBy,
-                    role:               "answer",
-                    column:             answer),
-                new RequiredInputCellAnyValue<RleQuestion>(
-                    valueSelector:      q => q.Explanation,
-                    providedBySelector: q => q.ProvidedBy,
-                    role:               "explanation",
-                    column:             explanation,
-                    missingMessage:     MissingData),
-                new RleAnswerChangedCell(answer),
-            ]);
+            Extensions: checks.Select(check => new RleDomainPrefixedCheck(check)).ToList());
     }
 }

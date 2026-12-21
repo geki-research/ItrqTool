@@ -54,7 +54,7 @@ public sealed class RequiredInputCellAnyValue<T> : IExtensionCheck<T>
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _column = column;
         _missingId = $"input-cell.{role}.missing";
-        // Optional fixed finding message (e.g. RLE's "Missing data."); null keeps the default text.
+        // Optional fixed finding message (e.g. RLE's "Missing data (risk level)."); null keeps the default text.
         _missingMessage = missingMessage;
         _descriptors = new[]
         {

@@ -143,8 +143,8 @@ public sealed class RiskLevelExposureValidationV01TaskTests
 
         (await Report(reportPath)).Findings.Select(f => (f.CellAddresses, f.Check, f.Evaluation, f.QuestionText, f.ProvidedBy, f.CheckResult))
             .Should().Equal(
-                ("G4", ValidationCheck.MissingResponse, FindingEvaluation.Error, Security, "Unit-A", "Missing data."),
-                ("H4", ValidationCheck.MissingResponse, FindingEvaluation.Error, Security, "Unit-A", "Missing data."));
+                ("G4", ValidationCheck.MissingResponse, FindingEvaluation.Error, Security, "Unit-A", "IT security risk: Missing data (risk level)."),
+                ("H4", ValidationCheck.MissingResponse, FindingEvaluation.Error, Security, "Unit-A", "IT security risk: Missing data (explanation)."));
     });
 
     [Fact]
@@ -210,7 +210,7 @@ public sealed class RiskLevelExposureValidationV01TaskTests
 
         (await Report(reportPath)).Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
             f.CellAddresses == "G4" && f.Check == ValidationCheck.Deviation && f.Evaluation == FindingEvaluation.Warning &&
-            f.CheckResult == "Answer at G4 changed from 1 (previous year) to 2.");
+            f.CheckResult == "IT security risk: Answer at G4 changed from 1 (previous year) to 2.");
     });
 
     [Fact]
@@ -239,7 +239,7 @@ public sealed class RiskLevelExposureValidationV01TaskTests
             .ExecuteAsync(Ctx(dir, i, out var reportPath), CancellationToken.None);
 
         (await Report(reportPath)).Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
-            f.CellAddresses == "G6" && f.CheckResult == "Answer at G6 changed from 1 (previous year) to 3.");
+            f.CellAddresses == "G6" && f.CheckResult == "IT change risk: Answer at G6 changed from 1 (previous year) to 3.");
     });
 
     [Fact]

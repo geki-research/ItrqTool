@@ -58,8 +58,10 @@ public sealed class RleV01PerturbationTests
         });
 
         RleAssert.Exactly(report.Findings,
-            new RleExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "G6", "Missing data."),
-            new RleExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "H8", "Missing data."));
+            new RleExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "G6",
+                "IT availability and continuity risk: Missing data (risk level)."),
+            new RleExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "H8",
+                "IT change risk: Missing data (explanation)."));
     }
 
     [Fact]
@@ -69,8 +71,9 @@ public sealed class RleV01PerturbationTests
 
         RleAssert.Exactly(report.Findings,
             new RleExpectedFinding(ValidationCheck.InputConformance, FindingEvaluation.Error, "G4",
-                "Value '5' at G4 is not allowed by the data-validation rule: List: 1 | 2 | 3 | 4."),
-            new RleExpectedFinding(ValidationCheck.Deviation, FindingEvaluation.Information, "G4", "changed from 2 (previous year) to 5"));
+                "IT security risk: Value '5' at G4 is not allowed by the data-validation rule: List: 1 | 2 | 3 | 4."),
+            new RleExpectedFinding(ValidationCheck.Deviation, FindingEvaluation.Information, "G4",
+                "IT security risk: Answer at G4 changed from 2 (previous year) to 5."));
     }
 
     [Fact]
@@ -84,7 +87,7 @@ public sealed class RleV01PerturbationTests
 
         RleAssert.Exactly(report.Findings,
             new RleExpectedFinding(ValidationCheck.FrozenConstraint, FindingEvaluation.Error, "G10",
-                "Data-validation rule at G10 differs from the template. " +
+                "IT data integrity risk: Data-validation rule at G10 differs from the template. " +
                 "Expected (template): List: 1 | 2 | 3 | 4. Actual (response): List: 1 | 2 | 3."));
     }
 
@@ -95,7 +98,7 @@ public sealed class RleV01PerturbationTests
 
         RleAssert.Exactly(report.Findings,
             new RleExpectedFinding(ValidationCheck.Deviation, FindingEvaluation.Information, "G8",
-                "Answer at G8 changed from 2 (previous year) to 3."));
+                "IT change risk: Answer at G8 changed from 2 (previous year) to 3."));
     }
 
     [Fact]
@@ -143,7 +146,7 @@ public sealed class RleV01PerturbationTests
 
         RleAssert.Exactly(report.Findings,
             new RleExpectedFinding(ValidationCheck.Deviation, FindingEvaluation.Information, "G4",
-                "Answer at G4 changed from 2 (previous year) to 4."));
+                "IT security risk: Answer at G4 changed from 2 (previous year) to 4."));
     }
 
     // Control: the same 2024 previous workbook checked against the 2025 structure file. Its row-2 header

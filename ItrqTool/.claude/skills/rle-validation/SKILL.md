@@ -1,6 +1,6 @@
 ---
 name: rle-validation
-description: RLE validation task — RiskLevelExposureValidation_v01 (RiskLevelExposureValidationV01Task) for the "IT Risk Level Assessment" sheet. Two-row domains (domain name in D on row n; previous answer E, previous explanation F, current answer G, current explanation H, provided-by K on row n+1), the structure file configs/rle-v01.json (RleStructure / RleStructureLoader — sheet, header row, role → column letter + row-2 header, domains; one file per reference year), the parameters (currentStructureFullFilename, previousStructureFullFilename, severityOverrides via the shared SeverityOverridesParameter), RleReader (one blank-safe ReadCells per workbook, DV from the cells, range-ref lists via DvRangeRefResolver), the domain-name gate (structure.domain-header-mismatch, halts), RleAligner (by domain name; previous year only where it has the domain), RleV01Profile (core RequiredInputCellAnyValue / DvConformanceCell / FrozenConstraintCell + RleAnswerChangedCell — cross-year.answer-changed, Information), the in-memory structure gate, the trial workflow and the RleV01 integration fixtures. Load when working on RLE validation, its structure file, reader, aligner, checks or trial.
+description: RLE validation task — RiskLevelExposureValidation_v01 (RiskLevelExposureValidationV01Task) for the "IT Risk Level Assessment" sheet. Two-row domains (domain name in D on row n; previous answer E, previous explanation F, current answer G, current explanation H, provided-by K on row n+1), the structure file configs/rle-v01.json (RleStructure / RleStructureLoader — sheet, header row, role → column letter + row-2 header, domains; one file per reference year), the parameters (currentStructureFullFilename, previousStructureFullFilename, severityOverrides via the shared SeverityOverridesParameter), RleReader (one blank-safe ReadCells per workbook, DV from the cells, range-ref lists via DvRangeRefResolver), the domain-name gate (structure.domain-header-mismatch, halts), RleAligner (by domain name; previous year only where it has the domain), RleV01Profile (core RequiredInputCellAnyValue / DvConformanceCell / FrozenConstraintCell + RleAnswerChangedCell — cross-year.answer-changed, Information; RleDomainPrefixedCheck — messages open with the risk domain), the in-memory structure gate, the trial workflow and the RleV01 integration fixtures. Load when working on RLE validation, its structure file, reader, aligner, checks or trial.
 ---
 
 # RLE — IT Risk Level Assessment validation (v01)
@@ -83,7 +83,11 @@ Optional `requestedDataNotApplicable` (default `N/A`): RLE has no requested-type
 | `cross-year.answer-changed` | **Information** | Deviation | `G` — differs (trimmed text) from last year's G for the same domain; blank either side skipped (`RleAnswerChangedCell`) |
 
 Messages (RLE opts in on the core checks; CLQ/RLQ keep the default texts, except `validation-rule-changed`):
-- both `…missing`: `Missing data.` (`RleV01Profile.MissingData` → `RequiredInputCellAnyValue` `missingMessage`);
+- every per-domain message opens with the risk domain, e.g. `IT security risk: Answer at G4 changed from 1 (previous
+  year) to 2.` (`RleDomainPrefixedCheck` wraps every check in `RleV01Profile`; user decision 2026-12-21). The texts
+  below follow that prefix; the two `structure.*` findings have none;
+- `…missing`: `Missing data (risk level).` / `Missing data (explanation).` (`RleV01Profile.MissingAnswer` /
+  `MissingExplanation` → `RequiredInputCellAnyValue` `missingMessage`);
 - `not-conformant` (`DvConformanceCell` `describeRules: true`): names the TEMPLATE's rule the value was checked
   against, e.g. `… is not allowed by the data-validation rule: List: 1 | 2 | 3 | 4.`; when the response's rule
   differs, `Expected (template): … Actual (response): …`;
