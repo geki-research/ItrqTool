@@ -112,7 +112,7 @@ public static class ClqBaselineFindings
                 "cross-year.no-previous-baseline",
                 FindingEvaluation.Information,
                 ValidationCheck.Structure,
-                "No previous-year counterpart exists by key or by text; this is an ordinary new or orphan question with no cross-year baseline."),
+                "No previous-year question has the same identity key; this is an ordinary new question with no cross-year baseline."),
 
             [ClqBaselineFinding.AnswerDeviation] = new(
                 "cross-year.answer-deviation",

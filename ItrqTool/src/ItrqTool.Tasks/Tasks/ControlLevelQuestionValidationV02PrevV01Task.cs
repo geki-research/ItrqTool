@@ -19,14 +19,12 @@ namespace ItrqTool.Tasks;
 /// <summary>
 /// CLQ v02 validation against a v01 previous year. Reads a v02 current response, the v02 empty template and a
 /// v01 previous response; parses and DV-patches each with its own version's profile, lifts the v01 previous into
-/// v02 shape (<see cref="ClqV01ToV02Lift"/>), aligns with <see cref="XrefIdOnlyAligner"/> (cross-year by XrefId
-/// only), and writes a <see cref="ValidationReport"/> JSON to the <c>report</c> output.
+/// v02 shape (<see cref="ClqV01ToV02Lift"/>), aligns (cross-year by XrefId only, as every CLQ task), and writes a
+/// <see cref="ValidationReport"/> JSON to the <c>report</c> output.
 /// </summary>
 /// <remarks>
-/// Mirrors <c>ControlLevelQuestionValidationV02Task</c> (same profile, same finding ids), differing only in the
-/// previous year's version and in the cross-year matching: a question whose XrefId exists in the previous year is
-/// compared with it whatever its wording, any other question has no previous baseline, so the id-conflict,
-/// lookalike and text-diverged findings never occur.
+/// Mirrors <c>ControlLevelQuestionValidationV02Task</c> (same profile, same finding ids, same cross-year matching),
+/// differing only in the previous year's version.
 /// <para>
 /// Parameters: <c>currentStructureFullFilename</c> (CLQ v02 structure file, e.g. <c>configs/clq-v02.json</c>;
 /// governs the current response and the template) and <c>previousStructureFullFilename</c> (CLQ v01 structure
@@ -163,8 +161,7 @@ public sealed class ControlLevelQuestionValidationV02PrevV01Task : IWorkflowTask
 
             // RequestedData of findings it does not apply to (node parameter; default "N/A").
             var requestedDataNotApplicable = RequestedDataParameter.Read(ctx.Parameters);
-            var profile = ClqV02Profile.Build(
-                    config, previousConfig.XrefIdColumn, allowedEmpty?.Keys, crossYearByXrefIdOnly: true)
+            var profile = ClqV02Profile.Build(config, previousConfig.XrefIdColumn, allowedEmpty?.Keys)
                 with { RequestedDataNotApplicable = requestedDataNotApplicable };
             var previousProfile = ClqV01Profile.Build(previousConfig);
 
@@ -212,10 +209,8 @@ public sealed class ControlLevelQuestionValidationV02PrevV01Task : IWorkflowTask
             IReadOnlyList<ValidationFinding> pipelineFindings;
             try
             {
-                // The CLQ profile does not opt into the identity gate, so the run never halts.
-                pipelineFindings = ValidationPipeline.RunFromAlignedGated(
-                    XrefIdOnlyAligner.Align(current, template, previous),
-                    profile, config.SeverityOverrides, messages, ct).Findings;
+                pipelineFindings = ValidationPipeline.RunFromParsed(
+                    current, template, previous, profile, config.SeverityOverrides, messages, ct);
             }
             catch (ConfigException ex)
             {

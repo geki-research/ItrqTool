@@ -30,5 +30,9 @@ public sealed record ValidationPipelineProfile<T>(
     IExtensionCheck<T>? IdentityGateCheck = null,
     // The RequestedData text of findings the requested data does not apply to (the task's
     // requestedDataNotApplicable node parameter); handed to the pipeline's FindingEmitter.
-    string RequestedDataNotApplicable = RequestedDataParameter.Default
+    string RequestedDataNotApplicable = RequestedDataParameter.Default,
+    // How RunFromParsed(Gated) matches current and previous questions: true = by XrefId only
+    // (XrefIdOnlyAligner; all CLQ profiles, PO decision 2026-12-21), false = AlignmentEngine's text-and-key
+    // matching (RLQ v01/v02). Profiles that enter pre-aligned (RunFromAlignedGated) are not affected.
+    bool CrossYearByXrefIdOnly = false
 ) where T : class, IAlignmentIdentity;

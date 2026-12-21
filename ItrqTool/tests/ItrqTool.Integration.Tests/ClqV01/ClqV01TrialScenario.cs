@@ -269,6 +269,7 @@ public static class ClqV01TrialScenario
                         "no cross-year baseline"),
                 ]),
 
+            // R130 — last year's question had another key: matched by key only, so its known wording is no baseline.
             new(130,
                 CurrentMutation:  null,
                 TemplateMutation: null,
@@ -276,8 +277,8 @@ public static class ClqV01TrialScenario
                 CurrentAnswerDvOverride: null,
                 ExpectedFindings:
                 [
-                    new(ValidationCheck.Structure, FindingEvaluation.Warning, "N130",
-                        "'Q108' (absent from the previous year)"),
+                    new(ValidationCheck.Structure, FindingEvaluation.Information, "N130",
+                        "No previous-year question has the identity key 'Q108'"),
                 ]),
 
             // R161 — reworded by the auditor (template and response identical, last year's text differs):
@@ -292,21 +293,21 @@ public static class ClqV01TrialScenario
                     new(ValidationCheck.Deviation, FindingEvaluation.Information, "H161", "1 → 4"),
                 ]),
 
+            // R179 — its key belonged to last year's row 210, whose wording is another one: compared by key (|2-4|=2).
             new(179,
-                CurrentMutation:  q => q with { XrefId = NewKey179 },
+                CurrentMutation:  q => q with { XrefId = NewKey179, PreviousAnswer = "4" },
                 TemplateMutation: q => q with { XrefId = NewKey179 },
                 PreviousMutation: null,
                 CurrentAnswerDvOverride: null,
                 ExpectedFindings:
                 [
-                    new(ValidationCheck.Structure, FindingEvaluation.Error, "N179",
-                        "Identity key and question text disagree"),
+                    new(ValidationCheck.Deviation, FindingEvaluation.Information, "H179", "4 → 2"),
                 ]),
 
             new(210,
                 CurrentMutation:  q => q with { XrefId = "" },
                 TemplateMutation: null,
-                PreviousMutation: q => q with { XrefId = NewKey179 },
+                PreviousMutation: q => q with { XrefId = NewKey179, Answer = "4" },
                 CurrentAnswerDvOverride: null,
                 ExpectedFindings:
                 [

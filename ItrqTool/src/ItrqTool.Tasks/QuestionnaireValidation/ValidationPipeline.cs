@@ -134,7 +134,9 @@ public static class ValidationPipeline
         ct.ThrowIfCancellationRequested();
 
         // 4. Align.
-        var alignment = AlignmentEngine.Align(currentResponse, emptyTemplate, previousResponse);
+        var alignment = profile.CrossYearByXrefIdOnly
+            ? XrefIdOnlyAligner.Align(currentResponse, emptyTemplate, previousResponse)
+            : AlignmentEngine.Align(currentResponse, emptyTemplate, previousResponse);
 
         return RunFromAlignedGated(alignment, profile, severityOverrides, messages, ct);
     }

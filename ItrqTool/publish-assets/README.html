@@ -545,7 +545,7 @@ file of that day.</p>
     "type": "ControlLevelQuestionValidation_v01",
     "family": "Validation",
     "title": "Validate a CLQ v01 response",
-    "summary": "Checks the current year's Control Level Questions response against the empty auditor template (structure, unchanged reference texts and rules, required and allowed answers) and against the previous year's response (question identity, answer deviation). Writes a findings report for the FeedbackChecklistAssembler. Findings are results, not failures: the task fails only on unreadable files, an invalid structure file or invalid parameters.",
+    "summary": "Checks the current year's Control Level Questions response against the empty auditor template (structure, unchanged reference texts and rules, required and allowed answers) and against the previous year's response (injected previous answer, answer deviation). Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. Writes a findings report for the FeedbackChecklistAssembler. Findings are results, not failures: the task fails only on unreadable files, an invalid structure file or invalid parameters.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's CLQ v01 response.", "example": "load-current-response.output" },

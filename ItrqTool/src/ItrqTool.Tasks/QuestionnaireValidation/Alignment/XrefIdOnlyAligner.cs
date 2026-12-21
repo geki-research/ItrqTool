@@ -1,6 +1,6 @@
 namespace ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 
-// ── XrefIdOnlyAligner — alignment for validation against a previous year of another version ──
+// ── XrefIdOnlyAligner — alignment that matches the years by XrefId only ──
 //
 // Within-year (current vs template), removed questions and malformed keys: AlignmentEngine's, unchanged.
 //
@@ -10,8 +10,8 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 // turn a reworded question resembling another one into XrefIdConflict and so skip its cross-year checks, has
 // no say here. Whether an id still means the same question is the identity check task's concern.
 //
-// Used by RiskLevelQuestionValidation_v02_prev_v01 (via RlqV02IdAligner) and
-// ControlLevelQuestionValidation_v02_prev_v01 / _v01_prev_v02. The same-version CLQ and RLQ tasks keep the
+// Used by every CLQ validation task (ValidationPipelineProfile.CrossYearByXrefIdOnly) and by
+// RiskLevelQuestionValidation_v02_prev_v01 (via RlqV02IdAligner). RiskLevelQuestionValidation_v01 / _v02 keep the
 // engine's text-and-key matching.
 public static class XrefIdOnlyAligner
 {

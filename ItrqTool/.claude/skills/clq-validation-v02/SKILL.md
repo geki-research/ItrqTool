@@ -16,7 +16,7 @@ skill) also runs on the core; it differs in column map only (M/N instead of K/N/
 
 `ValidationPipeline.Run<T>` wires: read (`IExcelStructureReader`) → parse (`QuestionParser` via the
 profile's `RecordFactory`; `QuestionNumberParser` for prefix extract/strip) → DV-patch (`DvPatcher`,
-one pass per DV-role) → align (`AlignmentEngine.Align<T>` where `T : IAlignmentIdentity`; copied-verbatim
+one pass per DV-role) → align (CLQ: `XrefIdOnlyAligner`, cross-year by XrefId only, see `clq-validation`; otherwise `AlignmentEngine.Align<T>` where `T : IAlignmentIdentity`; copied-verbatim
 `TextSimilarity` + `HungarianAlgorithm`, SectionBonus/NumberBonus 0.10, MatchThreshold 0.50) → baseline
 checks (`ClqBaselineChecks.Run` — the 18 CLQ findings) + the profile's extension primitives →
 `IReadOnlyList<ValidationFinding>`, wrapped in a `ValidationReport`. Sub-namespaces: `…/Alignment`,
@@ -30,9 +30,9 @@ config, a `…Profile.Build` that composes declarative extension primitives (CLQ
 | Entry point | Covers | Called by |
 |---|---|---|
 | `Run` | read + parse + DV-patch ×3, then `RunFromParsed`; an overload takes a `previousProfile` that reads the previous response in its own geometry (sheet, layout, record factory, same-index DV-role columns; same DV-role count required) — the single-profile form passes the profile twice | single-row validators (CLQ v01/v02, with the overload) |
-| `RunFromParsed` | IO-free; returns the findings only | `Run` (a wrapper over `RunFromParsedGated`) |
-| `RunFromParsedGated` | `AlignmentEngine.Align`, then `RunFromAlignedGated`; returns findings + `Halted` | multi-row validators with their own parser (RLQ v01/v02), after their own read/parse/patch; they opt into the identity gate with `HaltOnMalformedKeys:true` |
-| `RunFromAlignedGated` | catalogue → identity gate → baseline → extensions | validators that own their alignment (GD, RLE; the cross-version RLQ and CLQ tasks via `XrefIdOnlyAligner`) |
+| `RunFromParsed` | IO-free; returns the findings only (a wrapper over `RunFromParsedGated`) | `Run`; the cross-version CLQ tasks |
+| `RunFromParsedGated` | `AlignmentEngine.Align` (or `XrefIdOnlyAligner.Align` when the profile sets `CrossYearByXrefIdOnly`, as CLQ does), then `RunFromAlignedGated`; returns findings + `Halted` | multi-row validators with their own parser (RLQ v01/v02), after their own read/parse/patch; they opt into the identity gate with `HaltOnMalformedKeys:true` |
+| `RunFromAlignedGated` | catalogue → identity gate → baseline → extensions | validators that own their alignment (GD, RLE; the cross-version RLQ task via `XrefIdOnlyAligner`) |
 
 Layout is parsed by `LayoutParser.Parse(chapterRows, sectionRows, chapterNameColumn, sectionNameColumn,
 questionTextColumn)` (ns `…QuestionnaireValidation.Config`) → `QuestionnaireLayout(QuestionTextColumn,

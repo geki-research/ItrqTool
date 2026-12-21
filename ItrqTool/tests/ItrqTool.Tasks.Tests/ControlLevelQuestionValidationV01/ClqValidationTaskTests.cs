@@ -22,12 +22,12 @@ public sealed class ClqValidationTaskTests
     private static IReadOnlyList<ExcelRowStructure> Rows(
         string version, string answer = "1", string previousAnswer = "1", string? providedBy = null,
         string? xrefId = null, int chapterRow = 3, int sectionHeaderRow = 4, string xref = "X-01",
-        string stability = "Yes")
+        string stability = "Yes", string text = "1.1) Question one")
     {
         var (p, x) = Letters(version);
         var question = new Dictionary<string, ExcelCellStructure>
         {
-            ["D"] = new("1.1) Question one", null, null, null),
+            ["D"] = new(text, null, null, null),
             ["F"] = new(previousAnswer, null, null, null),
             ["H"] = new(answer, null, null, null),
             ["I"] = new("Strengths", null, null, null),
@@ -43,6 +43,44 @@ public sealed class ClqValidationTaskTests
             new ExcelRowStructure(sectionHeaderRow + 1, question),
         ];
     }
+
+    // ── cross-year matching by XrefId only (PO decision 2026-12-21) ──
+
+    // The wording differs from last year's AND from the template's, which used to be a text-diverged warning
+    // without a deviation check.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_SameXrefIdOtherWording_IsComparedWithLastYear(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var reader = Reader(version, i.Previous, Rows(version, answer: "4", text: "7.3) Something else entirely"));
+        reader.ReadRows(i.Current, Sheet).Returns(Rows(version, previousAnswer: "4", text: "1.1) zzz"));
+
+        var result = await MakeTask(version, reader).ExecuteAsync(Ctx(dir, version, i, out var reportPath), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(Messages(result));
+        (await Report(reportPath)).Findings.Select(f => (f.Check, f.Evaluation, f.CellAddresses)).Should().Equal(
+            (ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D5"),
+            (ValidationCheck.Deviation, FindingEvaluation.Information, "H5"));
+    });
+
+    // Last year's wording under a new id used to be a lookalike warning.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_NewXrefIdKnownWording_HasNoBaseline(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var reader = Reader(version, i.Previous, Rows(version, answer: "4", xref: "X-77"));
+
+        var result = await MakeTask(version, reader).ExecuteAsync(Ctx(dir, version, i, out var reportPath), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(Messages(result));
+        (await Report(reportPath)).Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
+            f.Evaluation == FindingEvaluation.Information && f.CellAddresses == Letters(version).XrefId + "5"
+            && f.CheckResult == "No previous-year question has the identity key 'X-01'; new question with no cross-year baseline.");
+    });
 
     // Every workbook reads the same rows (previousRows replaces the previous response's); no DV anywhere.
     private static IExcelStructureReader Reader(

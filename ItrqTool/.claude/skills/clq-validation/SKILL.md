@@ -1,6 +1,6 @@
 ---
 name: clq-validation
-description: CLQ_v01 validation task (ControlLevelQuestionValidationV01Task, TaskType "ControlLevelQuestionValidation_v01"). Within-year checks (structure, frozen values/constraints, input validity) and cross-year identity checks against the previous-year response. The 18 CLQ findings from ClqBaselineFindings.All (ids, default severities, ValidationCheck mapping, gating rules), structure file configs/clq-v01.json (ClqStructure, currentStructureFullFilename + previousStructureFullFilename, previous read with its own geometry, in-memory structure gate) and the task-setting node parameters (allowedAnswers, deviationThreshold — absolute whole number, severityOverrides; ClqValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose answer may be blank), the runtime config ClqV01Config (columns D/E/F/H/I/J/M/N — no K stability column, that is v02's extension; the legacy clq-v01-validation-config.json is read by CLQ inject only), DvPatcher mechanics (one DvRole: answer H), the file-source convention (StaticFileSource now / DynamicFileSource later), the five-node trial workflow topology, and the integration trial (193 real-question trio, 23 seeded findings). Also covers both tasks for a previous year of the other version, ControlLevelQuestionValidation_v02_prev_v01 and _v01_prev_v02 (ClqV01ToV02Lift / ClqV02ToV01Lift, cross-year by XrefId only via XrefIdOnlyAligner). Load when working on the CLQ_v01 or the cross-version CLQ validation tasks, its config, the alignment engine, the check catalogue, or the trial scenario.
+description: CLQ_v01 validation task (ControlLevelQuestionValidationV01Task, TaskType "ControlLevelQuestionValidation_v01"). Within-year checks (structure, frozen values/constraints, input validity) and cross-year identity checks against the previous-year response. The 18 CLQ findings from ClqBaselineFindings.All (ids, default severities, ValidationCheck mapping, gating rules), structure file configs/clq-v01.json (ClqStructure, currentStructureFullFilename + previousStructureFullFilename, previous read with its own geometry, in-memory structure gate) and the task-setting node parameters (allowedAnswers, deviationThreshold — absolute whole number, severityOverrides; ClqValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose answer may be blank), the runtime config ClqV01Config (columns D/E/F/H/I/J/M/N — no K stability column, that is v02's extension; the legacy clq-v01-validation-config.json is read by CLQ inject only), DvPatcher mechanics (one DvRole: answer H), the file-source convention (StaticFileSource now / DynamicFileSource later), the five-node trial workflow topology, and the integration trial (193 real-question trio, 23 seeded findings). Also covers both tasks for a previous year of the other version, ControlLevelQuestionValidation_v02_prev_v01 and _v01_prev_v02 (ClqV01ToV02Lift / ClqV02ToV01Lift). Cross-year matching by XrefId only in every CLQ task (XrefIdOnlyAligner, ValidationPipelineProfile.CrossYearByXrefIdOnly). Load when working on the CLQ_v01 or the cross-version CLQ validation tasks, its config, the alignment engine, the check catalogue, or the trial scenario.
 ---
 
 # CLQ_v01 — Control-Level-Question validation
@@ -85,19 +85,12 @@ profile and finding ids as the same-version task of the CURRENT version. Differe
 
 - A structure file of the other version is refused in either parameter. One mediator holds both schemas for the gate.
 - Each workbook is read, parsed and DV-patched with its own version's profile; the previous is then lifted. The run enters
-  at `ValidationPipeline.RunFromAlignedGated`. Malformed keys do not halt it, as in the other CLQ tasks.
-- **Cross-year matching is by XrefId only** (PO decision 2026-12-21): `XrefIdOnlyAligner` (core `Alignment/`, also behind
-  RLQ's `RlqV02IdAligner`). Id in the previous year → Agree whatever the wording, so previous-answer-altered, deviation and
-  previous-answer-unusable run; else Neither. `xrefid-conflict`, `new-xrefid-resembles-previous` and
-  `same-xrefid-text-diverged` never occur (their ids stay valid in `severityOverrides`). A unit's own rewording or id change is
-  still reported against the template; whether an id still means the same question is the identity check's concern.
-- `XrefIdOnlyAligner` does not run the engine's similarity matrix, which takes most of a same-version CLQ run's time.
-- `no-previous-baseline` reads "No previous-year question has the identity key '…'; …" (`crossYearByXrefIdOnly` of
-  `ClqBaselineChecks.Run` / `ClqV0xProfile.Build`; message only). The same-version tasks keep "by key or text".
+  at `ValidationPipeline.RunFromParsed`. Malformed keys do not halt it, as in the other CLQ tasks.
+- Cross-year matching is by XrefId only, as in every CLQ task (see "Cross-year identity").
 - Last year's answer-stability ratings are not used: no cross-year stability comparison, as in v02.
 - **Known limits:** (1) there is no CLQ inject v01→v02; if nothing else fills F ("Last Year's Answer"), `_v02_prev_v01`
-  reports previous-answer-altered for every question answered last year. (2) CLQ inject v02→v01 matches by id and wording
-  and leaves ambiguous rows untouched; `_v01_prev_v02` matches by id, so it reports previous-answer-altered for them.
+  reports previous-answer-altered for every question answered last year. (2) rows the CLQ inject
+  v02→v01 left untouched as ambiguous get previous-answer-altered from `_v01_prev_v02` (see "Cross-year identity").
 - Trial workflows `workflows/clq-v02-prev-v01-validation-trial.json` and `clq-v01-prev-v02-validation-trial.json`. Tests:
   `ControlLevelQuestionValidationCrossVersion/`, `XrefIdOnlyAlignerTests` (Tasks) and `ClqV0xCrossVersion/` (Integration: exact
   sets over the 193-question baselines in both directions, and both trial workflows end to end).
@@ -225,21 +218,26 @@ non-empty). The I/J matrix (production config `["1","2","3","4"]`):
 
 ### Cross-year identity
 
-Determined by `AlignmentEngine<ClqV01Question>` (core): key + text are compared to find a confident previous
-counterpart. `PreviousMatch` (used for F-integrity and deviation) is set **only on `Agree`** —
-the two attention-raising outcomes below never auto-use a previous question as a baseline.
+**By XrefId only, in all four CLQ tasks** (PO decision 2026-12-21; until then v01 and v02 matched by key and wording).
+`ClqV0xProfile` sets `ValidationPipelineProfile.CrossYearByXrefIdOnly`, so `RunFromParsed` aligns with `XrefIdOnlyAligner`
+(core `Alignment/`): the XrefId exists in the previous year → `Agree` with that question whatever the wording, so
+previous-answer-altered (F-integrity), deviation and previous-answer-unusable run; else `Neither`. Consequences:
 
-**Auditor rewording (standard rule, all response validators):** same key, text diverged from last year, but the
-response's `OriginalText` is identical (Ordinal) to the empty template's → `Agree`, with the key counterpart as
-`PreviousMatch`: no diverged-text finding, and F-integrity and deviation run. Applied in `AlignmentEngine.Align`
-(validation only; inject uses `CrossFormatAligner`). It converts Case 4 only, not Cases 2 and 3.
+- The three wording-based findings (Cases 2-4 below) **no longer occur**. Their ids stay in the catalogue, so
+  `severityOverrides` naming them still load, and `ClqBaselineChecks` keeps the cases.
+- A unit's own rewording or id change is still reported against the template (`reference-text-altered`,
+  `question-added` / `question-removed`). Whether an id still means the same question as last year is the identity check's
+  concern (`identity-check`).
+- The engine's similarity matrix (all wordings against all, formerly nearly all of a CLQ run's time) is not computed.
+- CLQ **inject** still matches by key and wording (`CrossFormatAligner`): a row it leaves untouched as ambiguous has an
+  empty F, which validation reports as previous-answer-altered.
 
 | Finding id | Default | Check | Case | Meaning |
 |---|---|---|---|---|
-| `cross-year.xrefid-conflict` | Error | Structure | Case 2 | Key points to previous row A but text confidently matches previous row B (A≠B); human must verify |
-| `cross-year.new-xrefid-resembles-previous` | Warning | Structure | Case 3 | New key absent from previous year, but a textual twin exists; may be a rescope or a mistyped key |
-| `cross-year.same-xrefid-text-diverged` | Warning | Structure | Case 4 | Same key as a previous question, text diverged below match threshold, and the response's text also differs from the template's (or the question is not in the template); may be a heavy rewrite or a reused key |
-| `cross-year.no-previous-baseline` | Information | Structure | Case 5 | No previous counterpart by key or text; ordinary new/orphan question |
+| `cross-year.xrefid-conflict` | Error | Structure | Case 2 (no longer occurs) | Key points to previous row A but text confidently matches previous row B (A≠B); human must verify |
+| `cross-year.new-xrefid-resembles-previous` | Warning | Structure | Case 3 (no longer occurs) | New key absent from previous year, but a textual twin exists; may be a rescope or a mistyped key |
+| `cross-year.same-xrefid-text-diverged` | Warning | Structure | Case 4 (no longer occurs) | Same key as a previous question, text diverged below match threshold, and the response's text also differs from the template's (or the question is not in the template); may be a heavy rewrite or a reused key |
+| `cross-year.no-previous-baseline` | Information | Structure | Case 5 | The previous year has no question with this XrefId; ordinary new question |
 | `cross-year.answer-deviation` | Information | Deviation | Case 1 (Agree) | `|current − previous| ≥ DeviationThreshold`; displayed as `prevValue → curValue`. Information since 2026-12-17 (PO decision; was Warning), like GD/RLQ; CLQ keeps this absolute-difference message (GD/RLQ use `DeviationMessages`) |
 | `cross-year.previous-answer-unusable` | Information | Deviation | Case 1 (Agree) | Confident match exists and current answer is usable, but previous answer is empty or not in allowed set → deviation cannot be evaluated |
 
@@ -307,8 +305,9 @@ Integration tests in `tests/ItrqTool.Integration.Tests/ClqV01/`:
   assignment is unambiguous (no ties for the matcher to break).
 - **`ClqV01TrialScenario`** applies perturbations to the baseline: 10 local rows (11 findings
   covering all input-validity and within-year checks) plus 6 structural rows (12 findings covering the
-  cross-year identity outcomes) → **23 findings total**. R161 is the auditor-rewording row: no diverged-text
-  warning, one deviation at `H161` (the diverged outcome itself is covered by the unit tests).
+  cross-year identity outcomes) → **23 findings total**. The rows that prove matching by
+  XrefId only: R130 (new key, known wording → no baseline), R161 (auditor rewording → deviation at `H161`), R179 (its key
+  belonged to another question last year → compared with that one, deviation at `H179`).
 - **`ClqV01TrialTests.FullScenario_TenLocalPlusSixStructuralRows_ExactFindings_NoExtras`** runs the
   task directly and asserts the exact finding set (no extras, no missing).
 - **`ClqV01EndToEndWorkflowTests.TrialWorkflow_FullScenario_WorkflowSucceedsAndChecklistHasFindings`**

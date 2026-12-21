@@ -546,21 +546,8 @@ public sealed class ClqBaselineChecksTests
         f.Check.Should().Be(ValidationCheck.Structure);
         f.Evaluation.Should().Be(FindingEvaluation.Information);
         f.CellAddresses.Should().Be("N10");
-    }
-
-    // The flag changes the message only: the shipped same-version tasks keep theirs word for word.
-    [Theory]
-    [InlineData(false, "No previous-year counterpart by key or text; ordinary new/orphan question with no cross-year baseline.")]
-    [InlineData(true, "No previous-year question has the identity key 'X1'; new question with no cross-year baseline.")]
-    public void NoPreviousBaseline_MessageStatesHowTheYearsWereMatched(bool byXrefIdOnly, string expected)
-    {
-        var f = OnlyFinding(ClqBaselineChecks.Run(
-            Result(aligned: new[] { Aligned(Clean(), crossYear: CrossYearOutcome.Neither) }),
-            DefaultRoles, ClqBaselineTestHarness.Config(), Emitter(), crossYearByXrefIdOnly: byXrefIdOnly));
-
-        f.Evaluation.Should().Be(FindingEvaluation.Information);
-        f.CellAddresses.Should().Be("N10");
-        f.CheckResult.Should().Be(expected);
+        f.CheckResult.Should().Be(
+            "No previous-year question has the identity key 'X1'; new question with no cross-year baseline.");
     }
 
     [Fact]

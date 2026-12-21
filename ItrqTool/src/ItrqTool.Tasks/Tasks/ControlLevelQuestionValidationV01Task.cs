@@ -21,6 +21,9 @@ namespace ItrqTool.Tasks;
 /// a <see cref="ValidationReport"/> JSON to the <c>report</c> output.
 /// </summary>
 /// <remarks>
+/// Cross-year matching is by XrefId only (PO decision 2026-12-21; until then by XrefId and wording): a question whose
+/// XrefId exists in the previous year is compared with it whatever its wording, any other question has no previous
+/// baseline. The id-conflict, lookalike and text-diverged findings no longer occur.
 /// Parameters: <c>currentStructureFullFilename</c> (CLQ v01 structure file, e.g. <c>configs/clq-v01.json</c>;
 /// governs the current response and the template) and <c>previousStructureFullFilename</c> (CLQ v01 structure
 /// file of the previous year; governs the previous response — name the current file again when nothing

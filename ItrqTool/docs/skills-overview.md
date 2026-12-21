@@ -181,7 +181,9 @@ Error, `NumberFormatUnrecognized` Warning); within-year frozen values
 Warning, `NoPreviousBaseline` Information, `AnswerDeviation` Information (Warning before 2026-12-17),
 `PreviousAnswerUnusable` Information). A question the auditor reworded (response text identical to the
 template's, same key) counts as Agree, in all response validators. Key **gating rules**: `PreviousAnswerAltered` (F-integrity)
-runs on **every Agree row** regardless of current-answer usability; strengths/weaknesses matrix and
+runs on **every Agree row** regardless of current-answer usability; since 2026-12-21 every CLQ task matches the years **by XrefId
+only** (`XrefIdOnlyAligner`), so the outcomes are Agree and `NoPreviousBaseline`, and `XrefIdConflict`,
+`NewXrefIdResemblesPrevious` and `SameXrefIdTextDiverged` no longer occur; strengths/weaknesses matrix and
 deviation are gated on a **usable current answer** (∈ AllowedAnswers); deviation additionally gated
 on previous answer being int-parseable ∈ AllowedAnswers. `DvPatcher` re-reads DV on the
 answer column via `ReadCells` (address-driven, one DvRole: answer → H) after parsing, so
@@ -212,7 +214,7 @@ version-neutral `ItrqTool.Tasks.QuestionnaireValidation` core (v01 also runs on 
 **Summary:** Validates a current-year CLQ response against the empty template (within-year) and the
 previous-year response (cross-year), emitting a `ValidationReport` consumed by `FeedbackChecklistAssembler`.
 Built entirely on the generic core: `ValidationPipeline.Run<T>` wires read → parse (profile `RecordFactory`)
-→ `DvPatcher` (per DV-role) → `AlignmentEngine.Align<T>` → `ClqBaselineChecks` (the 18-finding CLQ baseline,
+→ `DvPatcher` (per DV-role) → align (CLQ: `XrefIdOnlyAligner`) → `ClqBaselineChecks` (the 18-finding CLQ baseline,
 a one-time copy of v01's catalogue, shared across CLQ versions) + extension primitives. Two-phase config
 validation (structural at `ConfigLoader.Load`; override-keys in `ValidationPipeline.Run`). The **column map**
 inserts answer-stability at **K**, shifting provided-by to **N** and xref-id to **O** (vs v01's M/N).

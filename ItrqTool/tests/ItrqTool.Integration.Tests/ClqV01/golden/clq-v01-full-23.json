@@ -184,17 +184,17 @@
       "questionText": "[test] A documented data classification scheme is applied consistently across all information assets and is reviewed at least annually by the information security function.",
       "requestedData": "N/A",
       "providedBy": "TestOrgUnit",
-      "checkResult": "No previous-year counterpart by key or text; ordinary new/orphan question with no cross-year baseline."
+      "checkResult": "No previous-year question has the identity key \u0027QNEW102\u0027; new question with no cross-year baseline."
     },
     {
       "check": "Structure",
-      "evaluation": "Warning",
+      "evaluation": "Information",
       "cellAddresses": "N130",
       "questionNumber": "3.39",
       "questionText": "Efficiency of Security event logging and monitoring (SIEM) process is increased by the use of supporting technologies to correlate security events (e.g. Security Incident Event Management) and/or the use of dedicated teams (e.g. SOC - Security Operating Centre, CERT - Computer Emergency Response Team).",
       "requestedData": "N/A",
       "providedBy": "TestOrgUnit",
-      "checkResult": "New identity key \u0027Q108\u0027 (absent from the previous year) but a textual twin exists: previous question at row 130 (number \u00273.39\u0027, \u0022Efficiency of Security event logging and monitoring (SIEM) p\u2026\u0022). Verify whether this is a rescope or a mistyped key (not auto-used as a baseline)."
+      "checkResult": "No previous-year question has the identity key \u0027Q108\u0027; new question with no cross-year baseline."
     },
     {
       "check": "Deviation",
@@ -206,14 +206,14 @@
       "checkResult": "Answer deviates from the previous year by 3 (threshold 2): 1 \u2192 4."
     },
     {
-      "check": "Structure",
-      "evaluation": "Error",
-      "cellAddresses": "N179",
+      "check": "Deviation",
+      "evaluation": "Information",
+      "cellAddresses": "H179",
       "questionNumber": "5.1",
       "questionText": "A project management framework is in place for the management of all ICT projects covering as a minimum project objectives; roles and responsibilities; a project risk assessment; a project plan, timeframe and steps; key milestones and change management requirements as well as a proper analysis of information security requirements approved by a function that is independent from the development function.",
       "requestedData": "N/A",
       "providedBy": "TestOrgUnit",
-      "checkResult": "Identity key and question text disagree about the previous-year question: the key \u0027QOLD179\u0027 points to previous question at row 210 (number \u00277.3\u0027, \u0022As part of the ICT risk management framework referred to in \u2026\u0022), but the text best matches previous question at row 179 (number \u00275.1\u0027, \u0022A project management framework is in place for the managemen\u2026\u0022). Verify which previous question this is."
+      "checkResult": "Answer deviates from the previous year by 2 (threshold 2): 4 \u2192 2."
     }
   ]
 }

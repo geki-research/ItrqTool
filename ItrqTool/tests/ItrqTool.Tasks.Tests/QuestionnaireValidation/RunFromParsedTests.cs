@@ -286,4 +286,31 @@ public sealed class RunFromParsedTests
         findings[0].Check.Should().Be(ValidationCheck.MissingResponse);
         findings[0].CellAddresses.Should().Be("K3");
     }
+
+    // ── CrossYearByXrefIdOnly picks the aligner; the default keeps the text-and-key matching (RLQ v01/v02) ──
+
+    [Theory]
+    [InlineData(false, CrossYearOutcome.XrefIdConflict)]
+    [InlineData(true, CrossYearOutcome.Agree)]
+    public void CrossYearByXrefIdOnly_SelectsHowTheYearsAreMatched(bool byXrefIdOnly, CrossYearOutcome expected)
+    {
+        static PipeTestQuestion Q(int row, string xref, string text) =>
+            new(row, xref, text, text, "Section", null, null, null, null, null, null, null);
+        const string outages = "How many outages did the critical systems have?";
+        const string backups = "Describe the backup concept of the unit in detail.";
+        PipeTestQuestion[] current  = [Q(3, "x1", outages), Q(4, "x2", backups)];
+        PipeTestQuestion[] previous = [Q(3, "x1", backups), Q(4, "x2", outages)];   // wording swapped
+        List<CrossYearOutcome> outcomes = [];
+        var profile = new ValidationPipelineProfile<PipeTestQuestion>(
+            "Sheet", Layout, RecordFactory, DvRoles: [], BaselineDescriptors: [],
+            RunBaseline: (alignment, _) => { outcomes.AddRange(alignment.Aligned.Select(a => a.CrossYear)); return []; },
+            Extensions: []);
+        profile.CrossYearByXrefIdOnly.Should().BeFalse("text-and-key matching is the default");
+
+        ValidationPipeline.RunFromParsed(
+            current, current, previous, profile with { CrossYearByXrefIdOnly = byXrefIdOnly },
+            new Dictionary<string, FindingEvaluation>(), new List<TaskMessage>(), CancellationToken.None);
+
+        outcomes.Should().Equal(expected, expected);
+    }
 }
