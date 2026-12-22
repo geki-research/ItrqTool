@@ -18,7 +18,7 @@ response is read in its own geometry) wires read → parse → DV-patch → alig
 | | |
 |---|---|
 | **TaskType** | `ControlLevelQuestionValidation_v01` |
-| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): CLQ v01 structure files (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `allowedAnswers` (required, `;`-separated, e.g. `1;2;3;4`), `deviationThreshold` (required, absolute whole number > 0, e.g. `2`), `severityOverrides` (optional) — see "Structure files and task settings"; optional `requestedDataNotApplicable` — `RequestedData` of every finding (CLQ has no requested-type column; default `N/A`; see the `RequestedData` convention in `clq-validation-v02`); optional `allowedEmptyAnswersFullFilename` (see "Allowed-empty answers") |
+| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): CLQ v01 structure files (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `allowedAnswers` (required, `;`-separated, e.g. `1;2;3;4`), `deviationThreshold` (required, absolute whole number > 0, e.g. `2`), `checkLastYearsAnswerColumn` (required, `true`/`false`), `severityOverrides` (optional) — see "Structure files and task settings"; optional `requestedDataNotApplicable` — `RequestedData` of every finding (CLQ has no requested-type column; default `N/A`; see the `RequestedData` convention in `clq-validation-v02`); optional `allowedEmptyAnswersFullFilename` (see "Allowed-empty answers") |
 | **Input** `currentResponse` | Current-year response workbook path (wired from the file-source task) |
 | **Input** `emptyTemplate` | Empty auditor template workbook path (wired from file-source) |
 | **Input** `previousResponse` | Previous-year response workbook path (wired from file-source) |
@@ -46,6 +46,7 @@ sections. `ClqStructure.ToV01Config(settings)` maps a file plus the settings to 
   — `allowedAnswers` (required; `;`-separated, trimmed, no empty entries, order kept: the
   `answer-not-in-allowed-set` message lists them), `deviationThreshold` (required; invariant whole number > 0 — an
   ABSOLUTE difference, unlike the GD/RLQ relative fraction), `severityOverrides` (optional, `id=Severity;…`).
+  `checkLastYearsAnswerColumn` (required, `true`/`false`, any letter case): compare F with the previous workbook's answer or not.
   `allowedStabilityAnswers` (v02's), `materialChangeExplanationTriggers` and `deviationMinimumValue` (GD/RLQ's) are
   rejected: `… is not used by this task; remove it.` Every problem is reported in one message.
 - **Allowed answers are node parameters** (user decision 2026-12-17; may be replaced later). Deriving them from the
@@ -89,7 +90,7 @@ profile and finding ids as the same-version task of the CURRENT version. Differe
 - Cross-year matching is by XrefId only, as in every CLQ task (see "Cross-year identity").
 - Last year's answer-stability ratings are not used: no cross-year stability comparison, as in v02.
 - **Known limits:** (1) there is no CLQ inject v01→v02; if nothing else fills F ("Last Year's Answer"), `_v02_prev_v01`
-  reports previous-answer-altered for every question answered last year. (2) rows the CLQ inject
+  reports previous-answer-altered for every question answered last year: set `checkLastYearsAnswerColumn` to `false`. (2) rows the CLQ inject
   v02→v01 left untouched as ambiguous get previous-answer-altered from `_v01_prev_v02` (see "Cross-year identity").
 - Trial workflows `workflows/clq-v02-prev-v01-validation-trial.json` and `clq-v01-prev-v02-validation-trial.json`. Tests:
   `ControlLevelQuestionValidationCrossVersion/`, `XrefIdOnlyAlignerTests` (Tasks) and `ClqV0xCrossVersion/` (Integration: exact
@@ -155,7 +156,8 @@ surface inside `ValidationPipeline.Run`.
 
 `configs/clq-v01.json`: sheet `"IT Risk Control Self-Assessment"`, columns D/E/F/H/I/J/M/N as above,
 7 chapter rows `[4, 51, 86, 145, 177, 191, 205]`, 30 section ranges. Trial workflow node settings:
-`allowedAnswers "1;2;3;4"`, `deviationThreshold "2"`, no `severityOverrides` (= the legacy config's values).
+`allowedAnswers "1;2;3;4"`, `deviationThreshold "2"`, `checkLastYearsAnswerColumn "true"`, no `severityOverrides` (= the legacy config's
+values, which have no such switch).
 
 ## The 18 findings
 
@@ -184,9 +186,11 @@ Emitted once per malformed key. All dependent checks for that current row are sk
 | Finding id | Default | Check | Meaning |
 |---|---|---|---|
 | `static-cell.reference-text-altered` | Warning | FrozenValue | Frozen text (question text, guidance, chapter, section, identity-key text) differs from template; one finding lists all differing fields |
-| `static-cell.previous-answer-altered` | Warning | FrozenValue | Col-F injected prior answer differs from prior year's actual answer (col H of previous workbook) |
+| `static-cell.previous-answer-altered` | Information (Warning before 2026-12-22) | FrozenValue | Only with `checkLastYearsAnswerColumn` = `true`. Col-F injected prior answer differs from prior year's actual answer (col H of previous workbook) |
 
-**Gating — `static-cell.previous-answer-altered`:** runs on **every Agree row**, independently of whether the
+**Gating — `static-cell.previous-answer-altered`:** switched by the mandatory node parameter `checkLastYearsAnswerColumn`
+(`true`/`false`, user decision 2026-12-22; named after the column, as "previous answer" also means the previous workbook's).
+Switched on, it runs on **every Agree row**, independently of whether the
 current-year answer is filled in or valid. It is a frozen-value check on col F, not an input-validity
 check.
 
@@ -286,7 +290,7 @@ checklist as an **`.xlsx`** workbook via `ClosedXmlFeedbackChecklistWriter` (not
 A–I of the "Checklist" sheet.
 
 Committed workflow file: `workflows/clq-v01-validation-trial.json` (the validate node names
-`configs/clq-v01.json` as both structure files, plus `allowedAnswers "1;2;3;4"` and `deviationThreshold "2"`).
+`configs/clq-v01.json` as both structure files, plus `allowedAnswers "1;2;3;4"`, `deviationThreshold "2"` and `checkLastYearsAnswerColumn "true"`).
 
 ## Trial / worked example
 

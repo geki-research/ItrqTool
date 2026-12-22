@@ -123,7 +123,7 @@ public static class ClqBaselineTestHarness
         IReadOnlyList<string>? allowedAnswers = null,
         string textColumn = "C", string guidanceColumn = "E", string previousAnswerColumn = "F",
         string answerColumn = "H", string strengthsColumn = "I", string weaknessesColumn = "J",
-        string xrefIdColumn = "N")
+        string xrefIdColumn = "N", bool checkLastYearsAnswerColumn = true)
         => new TestConfig
         {
             TextColumn = textColumn,
@@ -134,7 +134,8 @@ public static class ClqBaselineTestHarness
             WeaknessesColumn = weaknessesColumn,
             XrefIdColumn = xrefIdColumn,
             AllowedAnswers = allowedAnswers ?? new[] { "1", "2", "3", "4", "N/A" },
-            DeviationThreshold = deviationThreshold
+            DeviationThreshold = deviationThreshold,
+            CheckLastYearsAnswerColumn = checkLastYearsAnswerColumn
         };
 
     // A "clean" answered current question: answer "1" with strengths present, so no
@@ -173,5 +174,6 @@ public static class ClqBaselineTestHarness
         public string PreviousAnswerColumn { get; init; } = "F";
         public IReadOnlyList<string> AllowedAnswers { get; init; } = new[] { "1", "2", "3", "4", "N/A" };
         public int DeviationThreshold { get; init; } = 2;
+        public bool CheckLastYearsAnswerColumn { get; init; } = true;
     }
 }

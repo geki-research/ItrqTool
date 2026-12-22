@@ -230,8 +230,10 @@ public static class ClqBaselineChecks
                 {
                     var prev = aq.PreviousMatch!; // non-null IFF Agree
 
-                    // F-integrity: runs on EVERY Agree row, independent of answerUsable.
-                    if (!string.Equals(TrimOrEmpty(roles.PreviousAnswer(cur)), TrimOrEmpty(roles.Answer(prev)), StringComparison.Ordinal))
+                    // F-integrity (switched by CheckLastYearsAnswerColumn): runs on EVERY Agree row, independent
+                    // of answerUsable.
+                    if (config.CheckLastYearsAnswerColumn
+                        && !string.Equals(TrimOrEmpty(roles.PreviousAnswer(cur)), TrimOrEmpty(roles.Answer(prev)), StringComparison.Ordinal))
                         findings.Add(emitter.Emit(ClqBaselineFinding.PreviousAnswerAltered,
                             $"{config.PreviousAnswerColumn}{row}", cur.QuestionNumber, cur.QuestionText,
                             requestedData: emitter.RequestedDataNotApplicable, providedBy: roles.ProvidedBy(cur),

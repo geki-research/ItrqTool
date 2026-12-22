@@ -29,8 +29,9 @@ namespace ItrqTool.Tasks;
 /// file of the previous year; governs the previous response — name the current file again when nothing
 /// changed). Both state the sheet, columns, chapters, sections and the headers the structure gate checks
 /// (see <see cref="ClqStructure"/>); both are absolute, or relative to the application directory
-/// (AppContext.BaseDirectory). Task settings: <c>allowedAnswers</c>, <c>allowedStabilityAnswers</c> and
-/// <c>deviationThreshold</c> (required) and <c>severityOverrides</c> (optional) — see
+/// (AppContext.BaseDirectory). Task settings: <c>allowedAnswers</c>, <c>allowedStabilityAnswers</c>,
+/// <c>deviationThreshold</c> and
+/// <c>checkLastYearsAnswerColumn</c> (required) and <c>severityOverrides</c> (optional) — see
 /// <see cref="ClqValidationTaskSettings"/>.
 /// Optional <c>allowedEmptyAnswersFullFilename</c>: an <see cref="AllowedEmptyAnswerList"/> file
 /// (questionnaire <c>clq</c>, version <c>v02</c> — the CURRENT structure file's) listing the questions, by

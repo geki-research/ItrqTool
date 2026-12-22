@@ -32,6 +32,10 @@ public sealed class ClqV01Config : IClqBaselineConfig
     public IReadOnlyList<string> AllowedAnswers { get; init; } = [];
     public int DeviationThreshold { get; init; }
 
+    // Validation always sets this from the mandatory node parameter. The initial value only serves CLQ inject,
+    // whose legacy JSON does not have the property (and which does not use it).
+    public bool CheckLastYearsAnswerColumn { get; init; } = true;
+
     public IReadOnlyDictionary<string, FindingEvaluation> SeverityOverrides { get; init; }
         = new Dictionary<string, FindingEvaluation>();
 

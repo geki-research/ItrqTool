@@ -92,7 +92,7 @@ public sealed class ClqCrossVersionFixture(string version, string dir)
     }
 
     /// <summary>Runs the real task with the real reader and structure gate.</summary>
-    public async Task<ValidationReport> Run()
+    public async Task<ValidationReport> Run(bool checkLastYearsAnswerColumn = true)
     {
         var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
         IWorkflowTask task = Version == "v02"
@@ -102,6 +102,7 @@ public sealed class ClqCrossVersionFixture(string version, string dir)
                 reader, StructureGateTestSupport.Strategies, NullLogger<ControlLevelQuestionValidationV01PrevV02Task>.Instance);
         var parameters = ClqTaskParameters.For(Version);
         parameters["previousStructureFullFilename"] = ClqTaskParameters.StructurePath(Previous);
+        parameters["checkLastYearsAnswerColumn"] = checkLastYearsAnswerColumn ? "true" : "false";
         var reportPath = Path.Combine(dir, "report.json");
 
         var result = await task.ExecuteAsync(new TaskExecutionContext(

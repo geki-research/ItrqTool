@@ -95,6 +95,7 @@ public sealed class ClqStructure
             SectionRows               = SectionRows(),
             AllowedAnswers            = settings.AllowedAnswers,
             DeviationThreshold        = settings.DeviationThreshold,
+            CheckLastYearsAnswerColumn = settings.CheckLastYearsAnswerColumn,
             SeverityOverrides         = settings.SeverityOverrides,
         };
     }
@@ -122,6 +123,7 @@ public sealed class ClqStructure
             AllowedAnswers            = settings.AllowedAnswers,
             AllowedStabilityAnswers   = settings.AllowedStabilityAnswers,
             DeviationThreshold        = settings.DeviationThreshold,
+            CheckLastYearsAnswerColumn = settings.CheckLastYearsAnswerColumn,
             SeverityOverrides         = settings.SeverityOverrides,
         };
     }

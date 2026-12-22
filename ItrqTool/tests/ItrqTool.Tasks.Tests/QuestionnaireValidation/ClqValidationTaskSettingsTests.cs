@@ -17,7 +17,7 @@ public sealed class ClqValidationTaskSettingsTests
     // The settings that parse; a test removes or replaces one entry.
     private static Dictionary<string, string> Valid(bool withStability)
     {
-        var p = Params(("allowedAnswers", "1;2;3;4"), ("deviationThreshold", "2"));
+        var p = Params(("allowedAnswers", "1;2;3;4"), ("deviationThreshold", "2"), ("checkLastYearsAnswerColumn", "true"));
         if (withStability) p["allowedStabilityAnswers"] = "Yes;No";
         return p;
     }
@@ -32,6 +32,7 @@ public sealed class ClqValidationTaskSettingsTests
                 ("allowedAnswers", " 1; 2 ;3;4 "),
                 ("allowedStabilityAnswers", "Yes; No"),
                 ("deviationThreshold", " 2 "),
+                ("checkLastYearsAnswerColumn", " True "),
                 ("severityOverrides", "cross-year.answer-deviation=Warning")),
             withStability: true, out var result);
 
@@ -39,6 +40,7 @@ public sealed class ClqValidationTaskSettingsTests
         result!.AllowedAnswers.Should().Equal("1", "2", "3", "4");
         result.AllowedStabilityAnswers.Should().Equal("Yes", "No");
         result.DeviationThreshold.Should().Be(2);
+        result.CheckLastYearsAnswerColumn.Should().BeTrue();
         result.SeverityOverrides.Should().BeEquivalentTo(new Dictionary<string, FindingEvaluation>
         {
             ["cross-year.answer-deviation"] = FindingEvaluation.Warning,
@@ -54,6 +56,7 @@ public sealed class ClqValidationTaskSettingsTests
         result!.AllowedAnswers.Should().Equal("1", "2", "3", "4");
         result.AllowedStabilityAnswers.Should().BeEmpty();
         result.DeviationThreshold.Should().Be(2);
+        result.CheckLastYearsAnswerColumn.Should().BeTrue();
         result.SeverityOverrides.Should().BeEmpty();
     }
 
@@ -96,6 +99,33 @@ public sealed class ClqValidationTaskSettingsTests
     {
         var p = Valid(withStability: false);
         if (value is null) p.Remove("deviationThreshold"); else p["deviationThreshold"] = value;
+
+        Errors(p, withStability: false).Should().Equal(expected);
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("FALSE", false)]
+    public void CheckLastYearsAnswerColumn_IsParsed(string value, bool expected)
+    {
+        var p = Valid(withStability: false);
+        p["checkLastYearsAnswerColumn"] = value;
+
+        ClqValidationTaskSettings.TryParse(p, withStability: false, out var result).Should().BeEmpty();
+
+        result!.CheckLastYearsAnswerColumn.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(null,  "checkLastYearsAnswerColumn is required (true or false).")]
+    [InlineData(" ",   "checkLastYearsAnswerColumn is required (true or false).")]
+    [InlineData("yes", "checkLastYearsAnswerColumn 'yes' is not true or false.")]
+    [InlineData("0",   "checkLastYearsAnswerColumn '0' is not true or false.")]
+    public void BadCheckLastYearsAnswerColumn_IsReported(string? value, string expected)
+    {
+        var p = Valid(withStability: false);
+        if (value is null) p.Remove("checkLastYearsAnswerColumn"); else p["checkLastYearsAnswerColumn"] = value;
 
         Errors(p, withStability: false).Should().Equal(expected);
     }
@@ -144,6 +174,7 @@ public sealed class ClqValidationTaskSettingsTests
             "allowedAnswers is required.",
             "allowedStabilityAnswers is not used by this task; remove it.",
             "deviationThreshold is required.",
+            "checkLastYearsAnswerColumn is required (true or false).",
             "materialChangeExplanationTriggers is not used by this task; remove it.",
             "deviationMinimumValue is not used by this task; remove it.");
     }

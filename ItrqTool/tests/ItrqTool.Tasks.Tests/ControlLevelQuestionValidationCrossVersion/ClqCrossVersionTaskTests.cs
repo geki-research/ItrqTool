@@ -142,7 +142,20 @@ public sealed class ClqCrossVersionTaskTests
         s.SetCurrent(Rows(version, previousAnswer: "2"));
 
         (await s.RunToReport()).Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
-            f.Check == ValidationCheck.FrozenValue && f.Evaluation == FindingEvaluation.Warning && f.CellAddresses == "F5");
+            f.Check == ValidationCheck.FrozenValue && f.Evaluation == FindingEvaluation.Information && f.CellAddresses == "F5");
+
+        s.Settings["checkLastYearsAnswerColumn"] = "false";
+        (await s.RunToReport()).Findings.Should().BeEmpty();
+    });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task CheckLastYearsAnswerColumnMissing_Fails(string version) => InScenario(version, async s =>
+    {
+        s.Settings.Remove("checkLastYearsAnswerColumn");
+
+        (await s.RunToSingleError()).Should().Be("Invalid task parameter(s): checkLastYearsAnswerColumn is required (true or false).");
     });
 
     // The wording is last year's, the id is not: no lookalike finding, and the message claims no text comparison.

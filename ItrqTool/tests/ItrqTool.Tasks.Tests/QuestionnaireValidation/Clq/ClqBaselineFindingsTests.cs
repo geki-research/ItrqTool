@@ -17,7 +17,7 @@ public sealed class ClqBaselineFindingsTests
         Row(ClqBaselineFinding.QuestionRowShifted, "structure.question-row-shifted", FindingEvaluation.Error, ValidationCheck.Structure),
         Row(ClqBaselineFinding.NumberFormatUnrecognized, "structure.number-format-unrecognized", FindingEvaluation.Warning, ValidationCheck.Structure),
         Row(ClqBaselineFinding.ReferenceTextAltered, "static-cell.reference-text-altered", FindingEvaluation.Warning, ValidationCheck.FrozenValue),
-        Row(ClqBaselineFinding.PreviousAnswerAltered, "static-cell.previous-answer-altered", FindingEvaluation.Warning, ValidationCheck.FrozenValue),
+        Row(ClqBaselineFinding.PreviousAnswerAltered, "static-cell.previous-answer-altered", FindingEvaluation.Information, ValidationCheck.FrozenValue),
         Row(ClqBaselineFinding.AnswerValidationRuleChanged, "constraint.answer-validation-rule-changed", FindingEvaluation.Error, ValidationCheck.FrozenConstraint),
         Row(ClqBaselineFinding.AnswerMissing, "input-cell.answer-missing", FindingEvaluation.Error, ValidationCheck.MissingResponse),
         Row(ClqBaselineFinding.AnswerNotInAllowedSet, "input-cell.answer-not-in-allowed-set", FindingEvaluation.Fatal, ValidationCheck.MissingResponse),

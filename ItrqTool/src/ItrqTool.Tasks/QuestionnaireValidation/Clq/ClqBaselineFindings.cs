@@ -56,7 +56,7 @@ public static class ClqBaselineFindings
 
             [ClqBaselineFinding.PreviousAnswerAltered] = new(
                 "static-cell.previous-answer-altered",
-                FindingEvaluation.Warning,
+                FindingEvaluation.Information,   // user decision 2026-12-22 (was Warning)
                 ValidationCheck.FrozenValue,
                 "The injected previous-year answer in the response differs from the prior year's actual answer for the same question."),
 

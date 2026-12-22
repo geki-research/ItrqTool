@@ -31,7 +31,8 @@ namespace ItrqTool.Tasks;
 /// file, e.g. <c>configs/clq-v02.json</c>; governs the previous response). Each states its version's sheet,
 /// columns, chapters, sections and the headers the structure gate checks (see <see cref="ClqStructure"/>);
 /// both are absolute, or relative to the application directory (AppContext.BaseDirectory). Task settings:
-/// <c>allowedAnswers</c> and <c>deviationThreshold</c> (required) and <c>severityOverrides</c> (optional;
+/// <c>allowedAnswers</c>, <c>deviationThreshold</c> and
+/// <c>checkLastYearsAnswerColumn</c> (required) and <c>severityOverrides</c> (optional;
 /// <c>allowedStabilityAnswers</c> is v02's and rejected here) — see <see cref="ClqValidationTaskSettings"/>.
 /// Optional <c>allowedEmptyAnswersFullFilename</c>: an <see cref="AllowedEmptyAnswerList"/> file
 /// (questionnaire <c>clq</c>, version <c>v01</c> — the CURRENT structure file's) listing the questions, by

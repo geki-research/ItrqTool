@@ -49,8 +49,20 @@ public sealed class ClqCrossVersionPerturbationTests
         Edit(t.CurrentPath, ws => { ws.Cell(6, "F").Value = "3"; ws.Cell(7, "F").Value = Blank.Value; });
 
         GdV01Assert.Exactly((await t.Run()).Findings,
-            new GdV01ExpectedFinding(ValidationCheck.FrozenValue, FindingEvaluation.Warning, "F6", "('3')"),
-            new GdV01ExpectedFinding(ValidationCheck.FrozenValue, FindingEvaluation.Warning, "F7", "('')"));
+            new GdV01ExpectedFinding(ValidationCheck.FrozenValue, FindingEvaluation.Information, "F6", "('3')"),
+            new GdV01ExpectedFinding(ValidationCheck.FrozenValue, FindingEvaluation.Information, "F7", "('')"));
+    });
+
+    // Switched off, an empty and a different F are not reported; the deviation check does not read F and still runs.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task LastYearsAnswerCheckSwitchedOff_OnlyTheDeviationIsReported(string version) => With(version, async t =>
+    {
+        t.SetPreviousAnswer("4", 6);
+        Edit(t.CurrentPath, ws => { ws.Cell(6, "F").Value = Blank.Value; ws.Cell(7, "F").Value = "3"; });
+
+        GdV01Assert.Exactly((await t.Run(checkLastYearsAnswerColumn: false)).Findings, Deviation(6));
     });
 
     // Two questions swapped their wording since last year. The same-version tasks report two id conflicts and skip

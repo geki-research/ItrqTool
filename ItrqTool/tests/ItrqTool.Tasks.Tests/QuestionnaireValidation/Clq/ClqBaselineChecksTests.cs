@@ -468,9 +468,23 @@ public sealed class ClqBaselineChecksTests
 
         var f = OnlyFinding(findings);
         f.Check.Should().Be(ValidationCheck.FrozenValue);
-        f.Evaluation.Should().Be(FindingEvaluation.Warning);
+        f.Evaluation.Should().Be(FindingEvaluation.Information);
         f.CellAddresses.Should().Be("F10");
         f.CheckResult.Should().Contain("'3'").And.Contain("'2'");
+    }
+
+    // Switched off, only the F comparison is skipped: the answer (4) is still compared with last year's (1).
+    [Fact]
+    public void PreviousAnswerAltered_SwitchedOff_NoFinding_ButDeviationStillRuns()
+    {
+        var prev = Q(answer: "1");
+        var cur  = Q(rowNumber: 10, previousAnswer: "3", answer: "4", weaknesses: "w");
+        var alignment = Result(aligned: new[]
+            { Aligned(cur, crossYear: CrossYearOutcome.Agree, previousMatch: prev) });
+
+        Run(alignment).Select(f => f.CellAddresses).Should().BeEquivalentTo("F10", "H10");
+        OnlyFinding(Run(alignment, ClqBaselineTestHarness.Config(checkLastYearsAnswerColumn: false)))
+            .Check.Should().Be(ValidationCheck.Deviation);
     }
 
     [Fact]

@@ -14,7 +14,7 @@
     },
     {
       "check": "FrozenValue",
-      "evaluation": "Warning",
+      "evaluation": "Information",
       "cellAddresses": "F12",
       "questionNumber": "1.7",
       "questionText": "The supervised entity analyses existing and emerging technologies.",
@@ -54,7 +54,7 @@
     },
     {
       "check": "FrozenValue",
-      "evaluation": "Warning",
+      "evaluation": "Information",
       "cellAddresses": "F30",
       "questionNumber": "1.23",
       "questionText": "The supervised entity assigns the responsibility for managing and overseeing ICT risk to a control function and ensures an appropriate level of independence of such control function in order to avoid conflicts of interest. The supervised entity ensures appropriate segregation and independence of ICT risk management functions, control functions, and internal audit functions, according to the three lines of defence model, or an internal risk management and control model.",

@@ -94,7 +94,7 @@ public static class ClqV01TrialScenario
                 CurrentAnswerDvOverride: null,
                 ExpectedFindings:
                 [
-                    new(ValidationCheck.FrozenValue, FindingEvaluation.Warning, "F12",
+                    new(ValidationCheck.FrozenValue, FindingEvaluation.Information, "F12",
                         "('4') differs from the prior year's actual answer ('2')")
                 ]),
 
@@ -134,7 +134,7 @@ public static class ClqV01TrialScenario
                 [
                     new(ValidationCheck.MissingResponse, FindingEvaluation.Fatal, "H30",
                         "'9' at H30 is not in the allowed set"),
-                    new(ValidationCheck.FrozenValue, FindingEvaluation.Warning, "F30",
+                    new(ValidationCheck.FrozenValue, FindingEvaluation.Information, "F30",
                         "('1') differs from the prior year's actual answer ('3')")
                 ]),
 

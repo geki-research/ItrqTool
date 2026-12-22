@@ -174,7 +174,8 @@ and fail-loud (`UnmappedMemberHandling.Disallow`; all errors collected before th
 the **18 findings** (from `ClqBaselineFindings.All`, shared across CLQ versions) grouped as: malformed keys
 (`XrefIdEmptyOrDuplicated` Fatal); within-year structure (`QuestionRemoved`/`Added`/`RowShifted`
 Error, `NumberFormatUnrecognized` Warning); within-year frozen values
-(`ReferenceTextAltered`/`PreviousAnswerAltered` Warning); frozen constraint
+(`ReferenceTextAltered` Warning, `PreviousAnswerAltered` Information, the latter only with the mandatory parameter
+`checkLastYearsAnswerColumn` = `true`); frozen constraint
 (`AnswerValidationRuleChanged` Error); input validity (`AnswerMissing` Error,
 `AnswerNotInAllowedSet` Fatal, `StrengthsMissing`/`WeaknessesMissing` Error); cross-year identity
 (six outcomes: `XrefIdConflict` Error, `NewXrefIdResemblesPrevious`/`SameXrefIdTextDiverged`
@@ -195,7 +196,7 @@ texts (distinct, unambiguous), 23 seeded findings (10 local perturbations + 6 st
 exact-set test + end-to-end workflow test; trial artifacts at `trial-output/clq-v01/`. **Configured like GD/RLQ**
 (since 2026-12-17): structure files `configs/clq-v01.json` (`currentStructureFullFilename` +
 `previousStructureFullFilename`; previous read with its own geometry, malformed previous keys at the previous XrefId
-column) plus node settings `allowedAnswers`, `deviationThreshold` (absolute whole number), `severityOverrides`
+column) plus node settings `allowedAnswers`, `deviationThreshold` (absolute whole number), `checkLastYearsAnswerColumn`, `severityOverrides`
 (`ClqValidationTaskSettings`), optional `allowedEmptyAnswersFullFilename` (`AllowedEmptyAnswerList`, bare XrefIds: a listed
 question's blank answer — v02: and blank answer-stability rating — is not reported); the legacy `clq-v01-validation-config.json` is read by CLQ inject only;
 `ClqV01PreviousStructurePerturbationTests` pins the previous-year geometry. **Previous year of the other version:**
@@ -226,7 +227,7 @@ inserts answer-stability at **K**, shifting provided-by to **N** and xref-id to 
 `input-cell.answer-stability.missing` (Error, unconditional per row), `input-cell.answer-stability.not-in-allowed-set`
 (Fatal), `constraint.answer-stability.validation-rule-changed` (Error), all at `K{row}`. Production asset
 the structure file `configs/clq-v02.json` (current + previous year, like GD/RLQ; previous read with its own
-geometry) plus node settings `allowedAnswers`, `allowedStabilityAnswers`, `deviationThreshold` (absolute),
+geometry) plus node settings `allowedAnswers`, `allowedStabilityAnswers`, `deviationThreshold` (absolute), `checkLastYearsAnswerColumn`,
 `severityOverrides` (`ClqValidationTaskSettings`); the legacy `configs/clq-v02-validation-config.json` is CLQ
 inject's (pinned by `ClqV02ProductionConfigAssetTests`). Five-node trial workflow `clq-v02-validation-trial.json`. Synthetic trial under
 `tests/ItrqTool.Integration.Tests/ClqV02/`: `ClqV02BaselineFactory` (reuses the 193-question corpus,

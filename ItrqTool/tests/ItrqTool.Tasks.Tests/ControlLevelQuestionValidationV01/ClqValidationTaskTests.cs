@@ -44,6 +44,45 @@ public sealed class ClqValidationTaskTests
         ];
     }
 
+    // ── checkLastYearsAnswerColumn: "Last Year's Answer" (F) against the answer in the previous workbook ──
+
+    [Theory]
+    [InlineData("v01", "true", new[] { "F5" })]
+    [InlineData("v02", "true", new[] { "F5" })]
+    [InlineData("v01", "false", new string[0])]
+    [InlineData("v02", "false", new string[0])]
+    public Task ExecuteAsync_CheckLastYearsAnswerColumn_SwitchesTheComparison(string version, string value, string[] cells) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var reader = Reader(version, i.Previous, Rows(version));
+        reader.ReadRows(i.Current, Sheet).Returns(Rows(version, previousAnswer: "2"));
+        var settings = DefaultSettings(version);
+        settings["checkLastYearsAnswerColumn"] = value;
+
+        var result = await MakeTask(version, reader).ExecuteAsync(Ctx(dir, version, i, out var reportPath, settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeTrue(Messages(result));
+        var findings = (await Report(reportPath)).Findings;
+        findings.Select(f => f.CellAddresses).Should().Equal(cells);
+        findings.Should().NotContain(f => f.Evaluation != FindingEvaluation.Information);
+    });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task ExecuteAsync_CheckLastYearsAnswerColumnMissing_Fails(string version) => InTempDir(async dir =>
+    {
+        var i = WriteInputs(dir, version);
+        var settings = DefaultSettings(version);
+        settings.Remove("checkLastYearsAnswerColumn");
+
+        var result = await MakeTask(version, Reader(version)).ExecuteAsync(Ctx(dir, version, i, out _, settings), CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle().Which.Text.Should()
+            .Be("Invalid task parameter(s): checkLastYearsAnswerColumn is required (true or false).");
+    });
+
     // ── cross-year matching by XrefId only (PO decision 2026-12-21) ──
 
     // The wording differs from last year's AND from the template's, which used to be a text-diverged warning
@@ -254,7 +293,7 @@ public sealed class ClqValidationTaskTests
         result.Messages.Should().ContainSingle().Which.Text.Should().Be(
             "Invalid task parameter(s): allowedAnswers is required. " +
             "allowedStabilityAnswers is not used by this task; remove it. " +
-            "deviationThreshold is required. " +
+            "deviationThreshold is required. checkLastYearsAnswerColumn is required (true or false). " +
             "materialChangeExplanationTriggers is not used by this task; remove it.");
     });
 

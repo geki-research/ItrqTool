@@ -25,4 +25,7 @@ public interface IClqBaselineConfig
 
     IReadOnlyList<string> AllowedAnswers { get; }
     int DeviationThreshold { get; }
+
+    /// <summary>Whether "Last Year's Answer" (F) is compared with the answer in the previous workbook (H).</summary>
+    bool CheckLastYearsAnswerColumn { get; }
 }

@@ -62,6 +62,7 @@ internal static class ClqTaskTestSupport
         {
             ["allowedAnswers"] = "1;2;3;4;N/A",
             ["deviationThreshold"] = "2",
+            ["checkLastYearsAnswerColumn"] = "true",
         };
         if (version == "v02") settings["allowedStabilityAnswers"] = "Yes;No";
         return settings;

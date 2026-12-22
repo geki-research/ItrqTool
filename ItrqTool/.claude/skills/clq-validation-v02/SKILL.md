@@ -68,7 +68,7 @@ to help the reader understand a finding:
 | | |
 |---|---|
 | **TaskType** | `ControlLevelQuestionValidation_v02` |
-| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): CLQ v02 structure files (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `allowedAnswers`, `allowedStabilityAnswers` and `deviationThreshold` (required), `severityOverrides` (optional); optional `requestedDataNotApplicable`, `allowedEmptyAnswersFullFilename` (see `clq-validation`, "Allowed-empty answers"). Same model and rules as v01 — see `clq-validation` "Structure files and task settings" (`ClqValidationTaskSettings.TryParse(parameters, withStability: true)`) |
+| **Parameters** | `currentStructureFullFilename` (current response + template) and `previousStructureFullFilename` (previous response): CLQ v02 structure files (absolute, or relative to `AppContext.BaseDirectory` via `ConfigPathResolver`); task settings `allowedAnswers`, `allowedStabilityAnswers`, `deviationThreshold` and `checkLastYearsAnswerColumn` (required), `severityOverrides` (optional); optional `requestedDataNotApplicable`, `allowedEmptyAnswersFullFilename` (see `clq-validation`, "Allowed-empty answers"). Same model and rules as v01 — see `clq-validation` "Structure files and task settings" (`ClqValidationTaskSettings.TryParse(parameters, withStability: true)`) |
 | **Input** `currentResponse` | Current-year response workbook |
 | **Input** `emptyTemplate` | Empty auditor template workbook |
 | **Input** `previousResponse` | Previous-year response workbook |
@@ -111,7 +111,7 @@ legacy file; strict via `ConfigLoader.Load`). Override-key validation happens la
 
 `configs/clq-v02.json`: sheet `"IT Risk Control Self-Assessment"`; D/E/F/G/H/I/J + K/N/O; chapters at rows
 4/51/86/145/177/191/205; 30 sections. Trial workflow node settings: `allowedAnswers "1;2;3;4"`,
-`allowedStabilityAnswers "Yes;No"`, `deviationThreshold "2"`. Together they equal the legacy
+`allowedStabilityAnswers "Yes;No"`, `deviationThreshold "2"`, `checkLastYearsAnswerColumn "true"`. Together they equal the legacy
 `configs/clq-v02-validation-config.json` field for field (`StructureFileLegacyParityTests`); the legacy file itself
 (inject-only) stays pinned by `ClqV02ProductionConfigAssetTests`.
 

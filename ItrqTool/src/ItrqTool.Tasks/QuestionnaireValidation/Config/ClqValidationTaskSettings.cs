@@ -14,6 +14,9 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 /// <item><c>deviationThreshold</c> — required; the ABSOLUTE cross-year threshold, a whole number &gt; 0
 ///   (<c>"2"</c>: 1 → 3 is flagged, 1 → 2 is not). Unlike the relative fraction of GD/RLQ
 ///   (<see cref="ValidationTaskSettings"/>).</item>
+/// <item><c>checkLastYearsAnswerColumn</c> — required (user decision 2026-12-22); <c>true</c> or <c>false</c>, any letter
+///   case: whether "Last Year's Answer" in the current workbook (F) is compared with the answer in the previous
+///   workbook (H), finding <c>static-cell.previous-answer-altered</c>. The answer deviation check is separate.</item>
 /// <item><c>severityOverrides</c> — optional; <c>id=Severity</c> pairs (<see cref="SeverityOverridesParameter"/>).
 ///   Ids are checked against the finding catalogue later, by the pipeline.</item>
 /// </list>
@@ -24,11 +27,13 @@ public sealed record ClqValidationTaskSettings(
     IReadOnlyList<string> AllowedAnswers,
     IReadOnlyList<string> AllowedStabilityAnswers,
     int DeviationThreshold,
+    bool CheckLastYearsAnswerColumn,
     IReadOnlyDictionary<string, FindingEvaluation> SeverityOverrides)
 {
     public const string AllowedAnswersKey          = "allowedAnswers";
     public const string AllowedStabilityAnswersKey = "allowedStabilityAnswers";
     public const string DeviationThresholdKey      = ValidationTaskSettings.DeviationThresholdKey;
+    public const string CheckLastYearsAnswerColumnKey = "checkLastYearsAnswerColumn";
     public const string SeverityOverridesKey       = SeverityOverridesParameter.Key;
 
     /// <summary>
@@ -61,6 +66,12 @@ public sealed record ClqValidationTaskSettings(
         else if (threshold <= 0)
             errors.Add($"{DeviationThresholdKey} must be greater than 0 (found {rawThreshold.Trim()}).");
 
+        bool checkLastYearsAnswer = false;
+        if (!parameters.TryGetValue(CheckLastYearsAnswerColumnKey, out var rawCheck) || string.IsNullOrWhiteSpace(rawCheck))
+            errors.Add($"{CheckLastYearsAnswerColumnKey} is required (true or false).");
+        else if (!bool.TryParse(rawCheck, out checkLastYearsAnswer))
+            errors.Add($"{CheckLastYearsAnswerColumnKey} '{rawCheck}' is not true or false.");
+
         // GD/RLQ settings have no meaning here.
         if (parameters.ContainsKey(ValidationTaskSettings.TriggersKey))
             errors.Add(NotUsed(ValidationTaskSettings.TriggersKey));
@@ -71,7 +82,7 @@ public sealed record ClqValidationTaskSettings(
         var overrides = SeverityOverridesParameter.Parse(rawOverrides, errors);
 
         result = errors.Count == 0
-            ? new ClqValidationTaskSettings(allowedAnswers, allowedStability, threshold, overrides)
+            ? new ClqValidationTaskSettings(allowedAnswers, allowedStability, threshold, checkLastYearsAnswer, overrides)
             : null;
         return errors;
     }

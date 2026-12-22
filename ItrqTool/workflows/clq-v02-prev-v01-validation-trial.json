@@ -43,7 +43,8 @@
         "previousStructureFullFilename": "configs/clq-v01.json",
         "allowedAnswers": "1;2;3;4",
         "allowedStabilityAnswers": "Yes;No",
-        "deviationThreshold": "2"
+        "deviationThreshold": "2",
+        "checkLastYearsAnswerColumn": "true"
       }
     },
     {

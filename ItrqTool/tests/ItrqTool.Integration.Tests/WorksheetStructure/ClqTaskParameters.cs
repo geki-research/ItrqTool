@@ -31,6 +31,7 @@ public static class ClqTaskParameters
             ["previousStructureFullFilename"] = StructurePath(version),
             ["allowedAnswers"]                = "1;2;3;4",
             ["deviationThreshold"]            = "2",
+            ["checkLastYearsAnswerColumn"]    = "true",
         };
         if (version == "v02")
             parameters["allowedStabilityAnswers"] = "Yes;No";

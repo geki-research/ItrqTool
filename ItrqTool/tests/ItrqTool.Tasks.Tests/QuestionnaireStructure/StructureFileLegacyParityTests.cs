@@ -96,7 +96,8 @@ public sealed class StructureFileLegacyParityTests
         var legacy = ConfigLoader.Load<ClqV01Config>(Config("clq-v01-validation-config.json"), c => c.Validate());
 
         var mapped = ClqStructureLoader.Load(Config("clq-v01.json"), "v01").ToV01Config(
-            new ClqValidationTaskSettings(legacy.AllowedAnswers, [], legacy.DeviationThreshold, legacy.SeverityOverrides));
+            new ClqValidationTaskSettings(
+                legacy.AllowedAnswers, [], legacy.DeviationThreshold, CheckLastYearsAnswerColumn: true, legacy.SeverityOverrides));
 
         mapped.Should().BeEquivalentTo(legacy, o => o.WithStrictOrdering());
         mapped.Validate().Should().BeEmpty();
@@ -110,7 +111,8 @@ public sealed class StructureFileLegacyParityTests
 
         var mapped = ClqStructureLoader.Load(Config("clq-v02.json"), "v02").ToV02Config(
             new ClqValidationTaskSettings(
-                legacy.AllowedAnswers, legacy.AllowedStabilityAnswers, legacy.DeviationThreshold, legacy.SeverityOverrides));
+                legacy.AllowedAnswers, legacy.AllowedStabilityAnswers, legacy.DeviationThreshold,
+                CheckLastYearsAnswerColumn: true, legacy.SeverityOverrides));
 
         mapped.Should().BeEquivalentTo(legacy, o => o.WithStrictOrdering());
         mapped.Validate().Should().BeEmpty();
