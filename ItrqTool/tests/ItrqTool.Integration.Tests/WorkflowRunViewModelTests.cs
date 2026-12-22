@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.Input;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -167,6 +168,125 @@ public sealed class WorkflowRunViewModelTests
             if (workDir is not null)
                 try { Directory.Delete(workDir, recursive: true); } catch (IOException) { }
         }
+    }
+
+    private static IWorkflowTask StubWith(string taskType, bool succeeded, params MessageSeverity[] severities)
+    {
+        var task = Substitute.For<IWorkflowTask>();
+        task.TaskType.Returns(taskType);
+        task.ExecuteAsync(Arg.Any<TaskExecutionContext>(), Arg.Any<CancellationToken>())
+            .Returns(new TaskResult(
+                succeeded,
+                severities.Select(s => new TaskMessage(s, "msg", DateTimeOffset.Now)).ToArray(),
+                TimeSpan.FromMilliseconds(10)));
+        return task;
+    }
+
+    [Fact]
+    public async Task RunTask_SucceededWithWarning_FlagsRow_AndKeepsFlagAfterNextTask()
+    {
+        var nodeA = new TaskNode("taskA", "TypeA",
+            new Dictionary<string, TaskOutputRef>(),
+            new Dictionary<string, string> { ["out"] = "a.txt" });
+        var nodeB = new TaskNode("taskB", "TypeB",
+            new Dictionary<string, TaskOutputRef> { ["in"] = new TaskOutputRef("taskA", "out") },
+            new Dictionary<string, string>());
+        var warning = StubWith("TypeA", succeeded: true, MessageSeverity.Info, MessageSeverity.Warning);
+        var clean = StubNoOp("TypeB");
+        var registry = Substitute.For<ITaskRegistry>();
+        registry.FindTask("TypeA").Returns(warning);
+        registry.FindTask("TypeB").Returns(clean);
+
+        var vm = MakeVm(registry);
+        vm.InitializeFor(new WorkflowDefinition("wf", "Test Workflow", null, [nodeA, nodeB]));
+
+        try
+        {
+            await vm.RunTaskCommand.ExecuteAsync(null);
+            vm.Tasks[0].Status.Should().Be(TaskRowStatus.Completed);
+            vm.Tasks[0].HasWarnings.Should().BeTrue();
+
+            await vm.RunTaskCommand.ExecuteAsync(null);
+            vm.Tasks[0].HasWarnings.Should().BeTrue();
+            vm.Tasks[1].HasWarnings.Should().BeFalse("it reported information only");
+        }
+        finally
+        {
+            try { Directory.Delete(vm.SessionWorkingDirectory!, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [Theory]
+    [InlineData(true, MessageSeverity.Error, true)]
+    [InlineData(false, MessageSeverity.Warning, false)]
+    public async Task RunTask_HasWarnings_OnlyForSucceededTasks(bool succeeded, MessageSeverity severity, bool expected)
+    {
+        var node = new TaskNode("taskA", "TypeA",
+            new Dictionary<string, TaskOutputRef>(), new Dictionary<string, string>());
+        var task = StubWith("TypeA", succeeded, severity);
+        var registry = Substitute.For<ITaskRegistry>();
+        registry.FindTask("TypeA").Returns(task);
+
+        var vm = MakeVm(registry);
+        vm.InitializeFor(new WorkflowDefinition("wf", "Test Workflow", null, [node]));
+
+        try
+        {
+            await vm.RunTaskCommand.ExecuteAsync(null);
+            vm.Tasks[0].HasWarnings.Should().Be(expected);
+        }
+        finally
+        {
+            try { Directory.Delete(vm.SessionWorkingDirectory!, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>
+    /// Tasks run on the UI thread: the window must repaint (Render) before the task starts, or "Running" is never
+    /// seen — but no click (Input) may be handled in between.
+    /// </summary>
+    [Fact]
+    public void RunTask_OnUiThread_RepaintsBeforeTheTaskStarts_WithoutHandlingInput()
+    {
+        var node = new TaskNode("taskA", "TypeA",
+            new Dictionary<string, TaskOutputRef>(), new Dictionary<string, string>());
+        bool rendered = false, inputHandled = false;
+        (bool Rendered, bool InputHandled, TaskRowStatus Row)? atStart = null;
+        WorkflowRunViewModel? vm = null;
+
+        var task = Substitute.For<IWorkflowTask>();
+        task.TaskType.Returns("TypeA");
+        task.ExecuteAsync(Arg.Any<TaskExecutionContext>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            atStart = (rendered, inputHandled, vm!.Tasks[0].Status);
+            return new TaskResult(true, [], TimeSpan.Zero);
+        });
+        var registry = Substitute.For<ITaskRegistry>();
+        registry.FindTask("TypeA").Returns(task);
+
+        var thread = new Thread(() =>
+        {
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            dispatcher.BeginInvoke(DispatcherPriority.Send, async () =>
+            {
+                try
+                {
+                    vm = MakeVm(registry);
+                    vm.InitializeFor(new WorkflowDefinition("wf", "Test Workflow", null, [node]));
+                    _ = dispatcher.BeginInvoke(DispatcherPriority.Render, () => rendered = true);
+                    _ = dispatcher.BeginInvoke(DispatcherPriority.Input, () => inputHandled = true);
+                    await vm.RunTaskCommand.ExecuteAsync(null);
+                }
+                finally { dispatcher.InvokeShutdown(); }
+            });
+            Dispatcher.Run();
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join(TimeSpan.FromSeconds(30)).Should().BeTrue();
+
+        try { atStart.Should().Be((true, false, TaskRowStatus.Running)); }
+        finally { try { Directory.Delete(vm!.SessionWorkingDirectory!, recursive: true); } catch (IOException) { } }
     }
 
     [Fact]

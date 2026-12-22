@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ItrqTool.Application;
@@ -228,13 +229,15 @@ public partial class WorkflowRunViewModel : ObservableObject
         RunTaskCommand.NotifyCanExecuteChanged();
         RunButtonLabel = "Running…";
         BackCommand.NotifyCanExecuteChanged();
+        await LetWindowRepaintAsync();
 
         var result = await _session.RunCurrentTaskAsync(CancellationToken.None);
 
         Tasks[runningIndex] = Tasks[runningIndex] with
         {
             Status = result.Succeeded ? TaskRowStatus.Completed : TaskRowStatus.Failed,
-            Duration = FormatDuration(result.Duration)
+            Duration = FormatDuration(result.Duration),
+            HasWarnings = result.Succeeded && result.Messages.Any(m => m.Severity != MessageSeverity.Info)
         };
 
         AppendResultToLog(result);
@@ -244,6 +247,14 @@ public partial class WorkflowRunViewModel : ObservableObject
 
         SyncFromSession();
         BackCommand.NotifyCanExecuteChanged();
+    }
+
+    // Tasks run on the UI thread, so without this the window would freeze before it shows the running state.
+    // Loaded comes after Render but before Input: the window repaints, yet no click is handled in between.
+    private static async Task LetWindowRepaintAsync()
+    {
+        if (SynchronizationContext.Current is DispatcherSynchronizationContext)
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
     }
 
     private void AppendResultToLog(TaskResult result)

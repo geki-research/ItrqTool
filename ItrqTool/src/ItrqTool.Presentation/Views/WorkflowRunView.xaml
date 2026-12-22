@@ -5,7 +5,19 @@
     <UserControl.Resources>
         <converters:LogLevelShortConverter x:Key="LogLevelShortConverter"/>
         <converters:LogLevelColorConverter x:Key="LogLevelColorConverter"/>
+        <converters:TaskRowGlyphConverter x:Key="TaskRowGlyphConverter"/>
+        <converters:TaskRowColorConverter x:Key="TaskRowColorConverter"/>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <!-- Status glyph and status word of a task row -->
+        <Style x:Key="TaskStatusText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{Binding Converter={StaticResource TaskRowColorConverter}}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasWarnings}" Value="True">
+                    <Setter Property="ToolTip" Value="Completed with warnings. See the log."/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <DockPanel Margin="16">
@@ -71,18 +83,26 @@
                         <DataTemplate>
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="22"/>
+                                    <ColumnDefinition Width="78"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0"
-                                           Text="{Binding Status}"
-                                           FontWeight="SemiBold"/>
+                                           Text="{Binding Converter={StaticResource TaskRowGlyphConverter}}"
+                                           FontFamily="Segoe UI Symbol"
+                                           Style="{StaticResource TaskStatusText}"/>
                                 <TextBlock Grid.Column="1"
-                                           Text="{Binding DisplayName}"
-                                           TextTrimming="CharacterEllipsis"/>
+                                           Text="{Binding Status}"
+                                           FontWeight="SemiBold"
+                                           Style="{StaticResource TaskStatusText}"/>
                                 <TextBlock Grid.Column="2"
+                                           Text="{Binding DisplayName}"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="3"
                                            Text="{Binding Duration}"
+                                           VerticalAlignment="Center"
                                            Foreground="Gray"
                                            Margin="8,0,0,0"/>
                             </Grid>

@@ -32,7 +32,24 @@ Each `TaskRowItem` reflects a per-row status derived from the session:
 - `i == session.CurrentIndex`, Status = ReadyToRun/AwaitingReview → `Ready`
 - `i > session.CurrentIndex` → `Pending`
 
-`RunTaskCommand` awaits `session.RunCurrentTaskAsync(CancellationToken.None)`, then marks
+The row shows a status glyph, the status word, the task id and the duration. Glyph and word share one colour
+(`TaskRowGlyphConverter`, `TaskRowColorConverter`; both take the whole row):
+
+| State | Glyph | Colour |
+|---|---|---|
+| Pending | ○ | grey `#6E6E6E` |
+| Ready | ▶ | blue `#1565C0` |
+| Running | ⏳ | blue `#1565C0` |
+| Completed | ✔ | green `#2E7D32` |
+| Completed + `HasWarnings` | ⚠ | amber `#9A5B00` (tooltip points to the log) |
+| Failed | ✖ | red `#C53030` |
+
+The glyphs need the font `Segoe UI Symbol`; plain `Segoe UI` lacks most of them. `HasWarnings` = the task succeeded
+and reported a message above Info. Validation findings do not count: validators report their finding count as Info,
+so a validation with findings shows ✔ (user decision, 2026-12-22 — the glyph says how the task ran).
+
+`RunTaskCommand` marks the row `Running` and lets the window repaint once (`LetWindowRepaintAsync`: tasks run on
+the UI thread, which blocks until they finish), awaits `session.RunCurrentTaskAsync(CancellationToken.None)`, then marks
 the just-run row `Completed` or `Failed` with its formatted duration, appends the task's
 result messages to the live log (see "Result display" below), sets `SelectedTask` to that
 row, and re-syncs the remaining row statuses and the run button from the new session state.
