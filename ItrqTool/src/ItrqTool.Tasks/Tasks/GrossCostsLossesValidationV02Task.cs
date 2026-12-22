@@ -6,7 +6,7 @@ using ItrqTool.Tasks.WorksheetStructure;
 namespace ItrqTool.Tasks;
 
 /// <summary>
-/// GCL v02 validation ("Gross costs and losses" sheet; the 2025H2-2026H1 template: split incident reference, entity codes, totals at configured cells). The pipeline is
+/// GCL v02 validation ("Gross costs and losses" sheet, v02 layout: split incident reference, entity codes, totals at configured cells). The pipeline is
 /// <see cref="GclValidationRunner"/> with the v02 structure file and <see cref="GclV02Profile"/>.
 /// </summary>
 /// <remarks>

@@ -7,7 +7,7 @@ using static ItrqTool.Tasks.Tests.GrossCostsLossesValidation.GclTestData;
 namespace ItrqTool.Tasks.Tests.GrossCostsLossesValidation;
 
 /// <summary>
-/// Small in-memory GCL v02 fixtures: the v02 layout of the 2025H2-2026H1 template on a four-row table
+/// Small in-memory GCL v02 fixtures: the v02 layout on a four-row table
 /// (rows 10–13) — B number, C date, D financial entity's reference, E competent authority's reference,
 /// F gross costs, G recoveries, H submitting entity's code, I affected entity's LEI; totals at E7 (gross
 /// costs) and F7 (recoveries), i.e. NOT above their amount columns. Fields and cell builders come from

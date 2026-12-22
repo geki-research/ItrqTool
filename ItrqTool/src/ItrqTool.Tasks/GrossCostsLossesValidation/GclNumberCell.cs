@@ -58,7 +58,7 @@ public sealed class GclNumberCell : IExtensionCheck<GclRow>
                 continue;
 
             // The cell's own address: a v02 total may sit on another row than the totals label.
-            var address = cell?.Address ?? $"{_column}{cur.RowNumber}";
+            var address = cell.Address;
             var number = Number(cell);
             if (number is null)
                 findings.Add(emitter.Emit(_notNumericId,

@@ -4,9 +4,9 @@ using Xunit;
 
 namespace ItrqTool.Tasks.Tests.GrossCostsLossesValidation;
 
-// configs/gcl-v02.json describes the 2025H2-2026H1 template's "Gross costs and losses" sheet: title B2,
+// configs/gcl-v02.json describes the v02 layout of the "Gross costs and losses" sheet: title B2,
 // fields on rows 3–6 (labels B, values C; C5's label now reads "e.g."), totals label D7 with the totals at
-// E7/F7 (as the template ships them, although the amount columns moved to F/G), table header row 9 with
+// E7/F7 (although the amount columns are F/G), table header row 9 with
 // eight columns B–I and the 1,081 numbered rows 10–1090.
 public sealed class GclV02ProductionStructureAssetTests
 {
@@ -42,7 +42,7 @@ public sealed class GclV02ProductionStructureAssetTests
     }
 
     [Fact]
-    public void ProductionFile_DescribesTheIncidentTableOfThe2025H2Template()
+    public void ProductionFile_DescribesTheV02IncidentTable()
     {
         var s = Load();
 

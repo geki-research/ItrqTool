@@ -6,7 +6,7 @@ using ItrqTool.Tasks.WorksheetStructure;
 namespace ItrqTool.Tasks;
 
 /// <summary>
-/// GCL v01 validation ("Gross costs and losses" sheet; the 2025 template). The pipeline is
+/// GCL v01 validation ("Gross costs and losses" sheet, v01 layout). The pipeline is
 /// <see cref="GclValidationRunner"/> with the v01 structure file and <see cref="GclV01Profile"/>.
 /// </summary>
 /// <remarks>

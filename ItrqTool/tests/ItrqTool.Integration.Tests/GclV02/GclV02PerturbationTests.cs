@@ -11,8 +11,8 @@ namespace ItrqTool.Integration.Tests.GclV02;
 
 /// <summary>
 /// Exact-set proof of GCL v02 validation through the real task, reader and structure gate, on workbooks
-/// laid out by the production structure file (2025H2-2026H1 template). Each test perturbs the clean pair
-/// and asserts the complete finding set. The last test runs the auditor's 2025H2-2026H1 template itself
+/// laid out by the production structure file (v02 layout). Each test perturbs the clean pair
+/// and asserts the complete finding set. The last test runs a real auditor template in this layout itself
 /// (gitignored: it must be present in the checkout's <c>templates/</c> folder).
 /// </summary>
 public sealed class GclV02PerturbationTests
@@ -249,7 +249,7 @@ public sealed class GclV02PerturbationTests
     }
 
     [Fact]
-    public async Task The2025H2Template_PassesTheGates_AndOnlyItsPlaceholdersAreReported()
+    public async Task TheAuditorTemplate_PassesTheGates_AndOnlyItsPlaceholdersAreReported()
     {
         // The auditor's template, used as the response and as the template: the real headers and labels
         // pass both gates, the two DVs on C5 are no problem, and only the placeholders are left — the

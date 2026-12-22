@@ -15,7 +15,7 @@ namespace ItrqTool.Integration.Tests.GclV02;
 
 /// <summary>
 /// Builds GCL v02 workbooks laid out exactly as a structure file describes them — by default the
-/// PRODUCTION file <c>configs/gcl-v02.json</c> (the 2025H2-2026H1 template: title B2, field labels B3–B6,
+/// PRODUCTION file <c>configs/gcl-v02.json</c> (the v02 layout: title B2, field labels B3–B6,
 /// totals label D7 with the totals at E7/F7, table headers B9:I9, rows 10–1090 numbered 1..1081) — and runs
 /// the real task over them (real reader, real gate).
 /// <para>

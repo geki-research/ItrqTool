@@ -6,8 +6,8 @@ namespace ItrqTool.Tasks.GrossCostsLossesValidation;
 
 // ── GclStructure — the structure definition of one GCL ("Gross costs and losses") worksheet ──
 //
-// One file per reference year (configs/gcl-v01.json describes the 2025 template, configs/gcl-v02.json the
-// 2025H2-2026H1 template) states every worksheet fact once: the sheet name, the title cell, the
+// One file per reference year (configs/gcl-v01.json for the v01 layout, configs/gcl-v02.json for the v02
+// layout) states every worksheet fact once: the sheet name, the title cell, the
 // header-block fields (label in the label column, value in the value column), the totals row (label cell;
 // v01: the totals sit in the table's gross costs and recoveries columns on that row; v02: each total's
 // cell is named by its address) and the incident table (header row, first and last data row, role →
@@ -133,8 +133,8 @@ public sealed class GclStructure
         return errors;
     }
 
-    // v02: each total's cell is named by its address (user decision 2026-12-22: configurable, the 2025H2-2026H1
-    // template keeps them at E7/F7 although the amount columns moved to F/G). v01: not part of the file.
+    // v02: each total's cell is named by its address (user decision 2026-12-22: configurable; the production
+    // file puts them at E7/F7 although the amount columns are F/G). v01: not part of the file.
     private List<(string At, string Column, int Row)> ValidateTotalsCells(List<string> errors, string expectedVersion)
     {
         var cells = new List<(string At, string Column, int Row)>();
@@ -271,7 +271,7 @@ public sealed class GclStructure
             Questionnaire: Questionnaire!,
             QuestionnaireVersion: Version!,
             SheetName: SheetName!,
-            HeaderRow: Table.HeaderRow!.Value,
+            HeaderRow: Table!.HeaderRow!.Value,
             Columns: columns);
     }
 

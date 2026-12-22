@@ -1,11 +1,12 @@
 ---
 name: gcl-validation
-description: GCL validation tasks — GrossCostsLossesValidation_v01 (GrossCostsLossesValidationV01Task, 2025 template) and GrossCostsLossesValidation_v02 (GrossCostsLossesValidationV02Task, 2025H2-2026H1 template; configs/gcl-v02.json, GclV02Profile, 37 ids — split incident reference D/E, gross costs F, recoveries G, submitting entity code H, affected entity LEI I, totals at configured cells E7/F7, GclDuplicateIncidentEntityCheck reference+LEI pair, GclLeiFormatCheck ISO 17442 Warning; both tasks run GclValidationRunner) for the "Gross costs and losses" sheet. A table-shaped sheet, not a question list — header-block fields (C3 reference year, C4 accounting/calendar year List DV, C5 reference period List DV, C6 comments not checked), totals row 7 (E7/F7, must equal the sum of the used incident rows), incident table rows 10–1090 (B pre-numbered 1..1081, C final-report date Date DV, D incident reference, E gross costs, F recoveries). The structure file configs/gcl-v01.json (GclStructure / GclStructureLoader — sheet, title, fields, totals, table rows + columns; one file per reference year), the parameters (structureFullFilename only — NO previous response, no cross-year checks; severityOverrides, requestedDataNotApplicable), the placeholder rule (text starting with < or ending with > counts as missing), GclReader (one blank-safe ReadCells per workbook + ReadRows for rows below the table), the label gate (structure.label-mismatch, halts), GclAligner (row key, current ↔ template only), GclScoped (runs core DvConformanceCell / FrozenConstraintCell on one row kind), the GCL checks (GclRequiredCell, GclNumberCell, GclTotalSumCheck, GclDuplicateReferenceCheck, GclIncidentNumberFrozenCheck, GclRowGapCheck, GclRowOutsideTableCheck), the 33-id catalogue, the C5 double-DV template defect, the trial workflows and the GclV01/GclV02 integration fixtures. Load when working on GCL validation, its structure file, reader, checks or trial.
+description: GCL validation tasks — GrossCostsLossesValidation_v01 (GrossCostsLossesValidationV01Task) and GrossCostsLossesValidation_v02 (GrossCostsLossesValidationV02Task; configs/gcl-v02.json, GclV02Profile, 37 ids — split incident reference D/E, gross costs F, recoveries G, submitting entity code H, affected entity LEI I, totals at configured cells E7/F7, GclDuplicateIncidentEntityCheck reference+LEI pair, GclLeiFormatCheck ISO 17442 Warning; both tasks run GclValidationRunner) for the "Gross costs and losses" sheet. A table-shaped sheet, not a question list — header-block fields (C3 reference year, C4 accounting/calendar year List DV, C5 reference period List DV, C6 comments not checked), totals row 7 (E7/F7, must equal the sum of the used incident rows), incident table rows 10–1090 (B pre-numbered 1..1081, C final-report date Date DV, D incident reference, E gross costs, F recoveries). The structure file configs/gcl-v01.json (GclStructure / GclStructureLoader — sheet, title, fields, totals, table rows + columns; one file per reference year), the parameters (structureFullFilename only — NO previous response, no cross-year checks; severityOverrides, requestedDataNotApplicable), the placeholder rule (text starting with < or ending with > counts as missing), GclReader (one blank-safe ReadCells per workbook + ReadRows for rows below the table), the label gate (structure.label-mismatch, halts), GclAligner (row key, current ↔ template only), GclScoped (runs core DvConformanceCell / FrozenConstraintCell on one row kind), the GCL checks (GclRequiredCell, GclNumberCell, GclTotalSumCheck, GclDuplicateReferenceCheck, GclIncidentNumberFrozenCheck, GclRowGapCheck, GclRowOutsideTableCheck), the 33-id catalogue, the C5 double-DV template defect, the trial workflows and the GclV01/GclV02 integration fixtures. Load when working on GCL validation, its structure file, reader, checks or trial.
 ---
 
 # GCL — Gross costs and losses validation (v01, v02)
 
-v01 is described first; **"v02" at the end** lists what the 2025H2-2026H1 template changed. Both tasks are
+v01 is described first; **"v02" at the end** lists what the v02 layout changes. A version names a sheet layout, never a
+template or reference period (user decision 2026-12-22). Both tasks are
 thin: `GclValidationRunner` (moved unchanged from the v01 task, 2026-12-22) runs the pipeline below with the
 version's structure file and profile.
 
@@ -21,7 +22,7 @@ year, so there is no cross-year check); output `report`. `Succeeded:false` only 
 parameters, missing inputs/files, an invalid structure file, a schema asset error or an unexpected exception
 (e.g. a missing sheet). Findings — including Fatal and halts — are data.
 
-## Sheet model (2025 template)
+## Sheet model (v01 layout)
 
 - B2:F2 title (merged). Labels in B, values in C: C3 reference year (no DV), C4 accounting vs calendar year
   (List `"Calendar year, Accounting year"`), C5 reference period (List, see the defect below), B6/C6
@@ -132,13 +133,13 @@ recoveries ≤ gross costs, the date against the reference period, anything cros
   test `bin` — not committed.
 - A run reads ~5,400 cells per workbook; about 1–2 s per workbook pair in the integration tests.
 
-## v02 — `GrossCostsLossesValidation_v02` (2025H2-2026H1 template)
+## v02 — `GrossCostsLossesValidation_v02`
 
 `GrossCostsLossesValidationV02Task`, structure file `configs/gcl-v02.json` (loaded with `"v02"`), profile
 `GclV02Profile`. Same parameters, inputs, gates, placeholder rule, reader, aligner and runner as v01.
 User decisions 2026-12-22.
 
-| | v01 (2025) | v02 (2025H2-2026H1) |
+| | v01 | v02 |
 |---|---|---|
 | Title | B2 (merged B2:F2) | B2 (merged B2:I2), same text |
 | C5 label | `… (e.g Jan-Dec …)` | `… (e.g. Jan-Dec …)` — a v01 workbook halts on B5 |

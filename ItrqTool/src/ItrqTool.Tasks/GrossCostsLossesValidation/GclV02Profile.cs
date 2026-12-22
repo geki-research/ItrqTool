@@ -5,15 +5,14 @@ using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 namespace ItrqTool.Tasks.GrossCostsLossesValidation;
 
 /// <summary>
-/// Builds the GCL v02 <see cref="ValidationPipelineProfile{T}"/> from a v02 structure file (the
-/// 2025H2-2026H1 template). Same shape as <see cref="GclV01Profile"/>: the task reads, gates and aligns
+/// Builds the GCL v02 <see cref="ValidationPipelineProfile{T}"/> from a v02 structure file. Same shape as <see cref="GclV01Profile"/>: the task reads, gates and aligns
 /// itself and enters the pipeline at <see cref="ValidationPipeline.RunFromAlignedGated{T}"/>. Checks on the
 /// current response, in report order:
 /// <list type="bullet">
 /// <item>Fields: as v01.</item>
 /// <item>Totals: both required, a number, not below 0, and equal to the sum of the used incident rows.
-///   Each total sits at its configured cell (template: E7 / F7), the amounts it sums in the gross-costs and
-///   recoveries columns (template: F / G) — user decision 2026-12-22.</item>
+///   Each total sits at its configured cell (production file: E7 / F7), the amounts it sums in the
+///   gross-costs and recoveries columns (production file: F / G) — user decision 2026-12-22.</item>
 /// <item>Incident table: numbers unchanged (every row); used rows without gaps; DV of the submission
 ///   date unchanged (every row); in a used row the date, both incident references (financial entity,
 ///   competent authority), gross costs, recoveries, the submitting entity's code and the affected entity's
