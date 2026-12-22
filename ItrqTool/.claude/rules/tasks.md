@@ -105,7 +105,7 @@ inject still read their legacy pairs). See the `identity-check` skill.
 
 Every questionnaire validation and inject task first proves each input worksheet IS the expected
 version: `StructureGate.VerifyAll` → `IWorksheetStructureMediator` compares header cells against the
-shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD, RLQ, RLE, GCL, ISA and CLQ validation and the identity checks use the headers of their structure files (`configs/gd-vNN.json`, `configs/rlq-vNN.json`, `configs/rle-v01.json`, `configs/gcl-v01.json`, `configs/isa-v01.json`, `configs/clq-vNN.json`, …) instead. Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
+shipped `schemas/<q>-<vNN>.structure.json` (e.g. `rlq-ed-v01`); GD, RLQ, RLE, GCL, ISA and CLQ validation and the identity checks use the headers of their structure files (`configs/gd-vNN.json`, `configs/rlq-vNN.json`, `configs/rle-v01.json`, `configs/gcl-vNN.json`, `configs/isa-v01.json`, `configs/clq-vNN.json`, …) instead. Outcomes stay distinct: **Match**; **Mismatch** → one Fatal
 `structure.unexpected-worksheet-structure` finding per workbook (validation: prepended to the report,
 task still succeeds; inject: emitted as Errors, task fails, nothing written; identity check: listed in the report, comparison continues); **AssetError** (schema
 missing/unparseable/unsupported `schemaFormatVersion`) → `Succeeded:false`. A new shipped version

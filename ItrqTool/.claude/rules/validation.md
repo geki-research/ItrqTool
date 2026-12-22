@@ -76,7 +76,7 @@ version's skill:
 | `RiskLevelQuestionValidation_v01` / `_v02`; `RiskLevelQuestionValidation_v02_prev_v01` (v02 current/template, v01 previous) | `rlq-validation` |
 | `GeneralDataValidation_v01`; `GeneralDataValidation_v02_prev_v01` (v02 current/template, v01 previous) | `gd-validation` |
 | `RiskLevelExposureValidation_v01` (sheet "IT Risk Level Assessment") | `rle-validation` |
-| `GrossCostsLossesValidation_v01` (sheet "Gross costs and losses"; template only, no previous response) | `gcl-validation` |
+| `GrossCostsLossesValidation_v01` / `_v02` (sheet "Gross costs and losses"; template only, no previous response; v02 = 2025H2-2026H1 template) | `gcl-validation` |
 | `InformationSharingAgreementsValidation_v01` (sheet "Information sharing agreements") | `isa-validation` |
 
 ### Implementing an auditor-mandated column change

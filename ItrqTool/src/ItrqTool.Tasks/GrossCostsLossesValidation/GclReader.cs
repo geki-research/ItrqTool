@@ -22,8 +22,10 @@ public sealed record GclReadResult(
 /// <summary>
 /// Reads one "Gross costs and losses" workbook at the cells its structure file declares. A single
 /// blank-safe <see cref="IExcelStructureReader.ReadCells"/> call fetches the field labels and values,
-/// the totals label and totals, and every table cell (number, date, reference, gross costs,
-/// recoveries) of rows firstRow..lastRow; the cells carry their data validation. A List DV that
+/// the totals label and totals (v01: in the amount columns on the totals row; v02: at their configured
+/// cells), and every table cell of the version's columns (v01: number, date, reference, gross costs,
+/// recoveries; v02 adds the authority's reference and the entity codes) of rows firstRow..lastRow; the
+/// cells carry their data validation. A List DV that
 /// references cells or a defined name is resolved with <see cref="DvRangeRefResolver"/>.
 /// </summary>
 /// <remarks>
@@ -50,10 +52,9 @@ public static class GclReader
         var table  = structure.Table!;
         var t      = table.Columns!;
         var numberCol = t.Number!.Column!.ToUpperInvariant();
-        var dataCols  = new[] { t.SubmissionDate!, t.IncidentReference!, t.GrossCosts!, t.Recoveries! }
-            .Select(c => c.Column!.ToUpperInvariant()).ToArray();
-        var grossCol = t.GrossCosts!.Column!.ToUpperInvariant();
-        var recovCol = t.Recoveries!.Column!.ToUpperInvariant();
+        var dataCols  = structure.DataColumns();
+        var grossCell = structure.TotalsGrossCell();
+        var recovCell = structure.TotalsRecoveriesCell();
         int first = table.FirstRow!.Value, last = table.LastRow!.Value;
 
         // The checked fields: every field but comments (gated by its label only).
@@ -65,8 +66,8 @@ public static class GclReader
         foreach (var (_, spec) in checkedFields)
             addresses.Add($"{valueCol}{spec!.Row}");
         addresses.Add($"{totals.LabelColumn!.ToUpperInvariant()}{totals.Row}");
-        addresses.Add($"{grossCol}{totals.Row}");
-        addresses.Add($"{recovCol}{totals.Row}");
+        addresses.Add($"{grossCell.Column}{grossCell.Row}");
+        addresses.Add($"{recovCell.Column}{recovCell.Row}");
         foreach (var col in dataCols.Prepend(numberCol))
             addresses.Add($"{col}{first}:{col}{last}");
 
@@ -122,7 +123,9 @@ public static class GclReader
             RowNumber = totalsRow,
             Key       = TotalsRole,
             Text      = totals.Label!,
-            Cells     = Cells(CellAt(grossCol, totalsRow), CellAt(recovCol, totalsRow)),
+            // Keyed by column: the two totals sit in different columns (structure rule); each cell
+            // keeps its own row, which the checks address.
+            Cells     = Cells(CellAt(grossCell.Column, grossCell.Row), CellAt(recovCell.Column, recovCell.Row)),
         });
 
         for (var row = first; row <= last; row++)

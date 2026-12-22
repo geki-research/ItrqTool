@@ -947,6 +947,26 @@ file of that day.</p>
     "configs": ["gcl-v01.json"]
   },
   {
+    "type": "GrossCostsLossesValidation_v02",
+    "family": "Validation",
+    "title": "Validate a Gross costs and losses (GCL) v02 response",
+    "summary": "Checks the Gross costs and losses sheet of the 2025H2-2026H1 template: reference year, accounting/calendar year and reference period must be filled (a placeholder such as < Reference year > counts as empty) and match the template's lists; every incident row in use needs a date, the incident reference codes of the financial entity and of the competent authority, gross costs and recoveries (numbers, 0 or more), the code of the submitting entity and the LEI of the affected entity. The same incident may appear once per affected entity: the same incident reference with the same LEI twice is an error. An LEI that is not 20 letters and digits with valid check digits is a warning. The totals (at the cells the structure file names; the template keeps them in E7/F7) must equal the sum of the incident rows. Gaps between incident rows and content below the table are warnings. There is no comparison with the previous year.",
+    "suggestedId": "validate",
+    "inputs": [
+      { "key": "currentResponse", "description": "Current year's GCL v02 response.", "example": "load-current-response.output" },
+      { "key": "emptyTemplate", "description": "Empty GCL v02 auditor template.", "example": "load-empty-template.output" }
+    ],
+    "outputs": [
+      { "key": "report", "description": "Findings report (JSON).", "example": "gcl-v02-validation-report.json" }
+    ],
+    "parameters": [
+      { "key": "structureFullFilename", "required": true, "description": "GCL v02 structure file (response and template): sheet, title, field and totals labels, the cells of the two totals, incident table rows and columns.", "example": "configs/gcl-v02.json" },
+      { "key": "severityOverrides", "required": false, "description": "Change the severity of findings: id=Severity pairs separated by semicolons, e.g. input-cell.affected-entity-lei.invalid=Error. Severity is Information, Warning, Error or Fatal.", "example": "input-cell.affected-entity-lei.invalid=Error" },
+      { "key": "requestedDataNotApplicable", "required": false, "description": "Text shown in the checklist's Requested data column. This sheet has no requested-type column, so every finding shows it. Default: N/A.", "example": "N/A" }
+    ],
+    "configs": ["gcl-v02.json"]
+  },
+  {
     "type": "InformationSharingAgreementsValidation_v01",
     "family": "Validation",
     "title": "Validate an Information sharing agreements (ISA) v01 response",

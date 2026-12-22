@@ -6,12 +6,13 @@ namespace ItrqTool.Tasks.GrossCostsLossesValidation;
 
 // ── GclStructure — the structure definition of one GCL ("Gross costs and losses") worksheet ──
 //
-// One file per reference year (configs/gcl-v01.json describes the 2025 template) states every
-// worksheet fact once: the sheet name, the title cell, the header-block fields (label in the label
-// column, value in the value column), the totals row (label cell; the totals sit in the table's gross
-// costs and recoveries columns) and the incident table (header row, first and last data row, role →
-// column letter + header). It holds STRUCTURE ONLY — task settings (severity overrides) are node
-// parameters of the workflow task.
+// One file per reference year (configs/gcl-v01.json describes the 2025 template, configs/gcl-v02.json the
+// 2025H2-2026H1 template) states every worksheet fact once: the sheet name, the title cell, the
+// header-block fields (label in the label column, value in the value column), the totals row (label cell;
+// v01: the totals sit in the table's gross costs and recoveries columns on that row; v02: each total's
+// cell is named by its address) and the incident table (header row, first and last data row, role →
+// column letter + header; v02 splits the incident reference and adds the entity codes). It holds
+// STRUCTURE ONLY — task settings (severity overrides) are node parameters of the workflow task.
 //
 // The title and the table's header row feed the worksheet-structure gate (Fatal, the run continues);
 // the field labels and the totals label feed GclLabelGate (Fatal, halts): they say which row holds
@@ -32,6 +33,28 @@ public sealed class GclStructure
 
     public const string QuestionnaireId = "gcl";
     public const int SupportedFormatVersion = 1;
+    public static readonly IReadOnlyList<string> SupportedVersions = ["v01", "v02"];
+
+    /// <summary>True for a v02 file (the totals cells are named by address).</summary>
+    public bool IsV02 => string.Equals(Version, "v02", StringComparison.Ordinal);
+
+    /// <summary>The table roles of this file's version, in column order (see <see cref="GclTableColumns.Roles"/>).</summary>
+    public IEnumerable<(string Role, GclColumnSpec? Spec)> TableRoles() => Table!.Columns!.Roles(Version!);
+
+    /// <summary>The upper-case letters of every table column but the incident number (a row is used when one holds content).</summary>
+    public IReadOnlyList<string> DataColumns() =>
+        TableRoles().Where(r => r.Role != GclTableColumns.NumberRole)
+            .Select(r => r.Spec!.Column!.ToUpperInvariant()).ToList();
+
+    /// <summary>The cell of the total gross costs: v02 its configured address, v01 the gross-costs column on the totals row.</summary>
+    public (string Column, int Row) TotalsGrossCell() =>
+        IsV02 ? GclTotalsSpec.Parse(Totals!.GrossCostsCell!)!.Value
+              : (Table!.Columns!.GrossCosts!.Column!.ToUpperInvariant(), Totals!.Row!.Value);
+
+    /// <summary>The cell of the total recoveries: v02 its configured address, v01 the recoveries column on the totals row.</summary>
+    public (string Column, int Row) TotalsRecoveriesCell() =>
+        IsV02 ? GclTotalsSpec.Parse(Totals!.RecoveriesCell!)!.Value
+              : (Table!.Columns!.Recoveries!.Column!.ToUpperInvariant(), Totals!.Row!.Value);
 
     /// <summary>The worksheet-structure schema reference this file describes, e.g. ("gcl","v01").</summary>
     public WorksheetSchemaRef SchemaRef => new(Questionnaire!, Version!);
@@ -43,6 +66,8 @@ public sealed class GclStructure
 
         if (!string.Equals(Questionnaire, QuestionnaireId, StringComparison.Ordinal))
             errors.Add($"questionnaire must be '{QuestionnaireId}' (found {Show(Questionnaire)}).");
+        if (!SupportedVersions.Contains(expectedVersion, StringComparer.Ordinal))
+            throw new ArgumentException($"GCL version '{expectedVersion}' is not supported.", nameof(expectedVersion));
         if (!string.Equals(Version, expectedVersion, StringComparison.Ordinal))
             errors.Add($"version must be '{expectedVersion}' (found {Show(Version)}).");
         if (FormatVersion is null)
@@ -103,11 +128,63 @@ public sealed class GclStructure
         foreach (var g in duplicateRows)
             errors.Add($"{string.Join(", ", g.Select(r => r.At))} name the same row ({g.Key}); each must have its own row.");
 
-        ValidateTable(errors, rowsAbove);
+        var totalsCells = Totals is null ? [] : ValidateTotalsCells(errors, expectedVersion);
+        ValidateTable(errors, rowsAbove, expectedVersion, totalsCells);
         return errors;
     }
 
-    private void ValidateTable(List<string> errors, List<(string At, int Row)> rowsAbove)
+    // v02: each total's cell is named by its address (user decision 2026-12-22: configurable, the 2025H2-2026H1
+    // template keeps them at E7/F7 although the amount columns moved to F/G). v01: not part of the file.
+    private List<(string At, string Column, int Row)> ValidateTotalsCells(List<string> errors, string expectedVersion)
+    {
+        var cells = new List<(string At, string Column, int Row)>();
+        foreach (var (at, address) in new[] { ("totals.grossCostsCell", Totals!.GrossCostsCell), ("totals.recoveriesCell", Totals.RecoveriesCell) })
+        {
+            if (expectedVersion != "v02")
+            {
+                if (address is not null)
+                    errors.Add($"{at} is not part of GCL {expectedVersion}.");
+                continue;
+            }
+            if (string.IsNullOrWhiteSpace(address))
+            {
+                errors.Add($"{at} is required.");
+                continue;
+            }
+            if (GclTotalsSpec.Parse(address) is not { } cell)
+            {
+                errors.Add($"{at} '{address}' must be a single cell address (e.g. 'E7').");
+                continue;
+            }
+            cells.Add((at, cell.Column, cell.Row));
+        }
+        if (cells.Count == 2 && cells[0].Column == cells[1].Column)
+            errors.Add($"totals.grossCostsCell and totals.recoveriesCell must be in different columns.");
+
+        // Cells the totals must not take: the title, the field labels and values, the totals label.
+        var taken = new List<(string At, string Column, int Row)>();
+        if (Title is { Row: > 0 } && !string.IsNullOrWhiteSpace(Title.Column))
+            taken.Add(("title", Title.Column.ToUpperInvariant(), Title.Row.Value));
+        if (Fields is not null)
+            foreach (var (role, spec) in Fields.Roles())
+            {
+                if (spec?.Row is not > 0) continue;
+                if (!string.IsNullOrWhiteSpace(Fields.LabelColumn))
+                    taken.Add(($"fields.{role} label", Fields.LabelColumn.ToUpperInvariant(), spec.Row.Value));
+                if (!string.IsNullOrWhiteSpace(Fields.ValueColumn))
+                    taken.Add(($"fields.{role} value", Fields.ValueColumn.ToUpperInvariant(), spec.Row.Value));
+            }
+        if (Totals!.Row is > 0 && !string.IsNullOrWhiteSpace(Totals.LabelColumn))
+            taken.Add(("totals label", Totals.LabelColumn.ToUpperInvariant(), Totals.Row.Value));
+        foreach (var c in cells)
+            foreach (var t in taken.Where(t => t.Column == c.Column && t.Row == c.Row))
+                errors.Add($"{c.At} ({c.Column}{c.Row}) is the cell of the {t.At}.");
+        return cells;
+    }
+
+    private void ValidateTable(
+        List<string> errors, List<(string At, int Row)> rowsAbove, string expectedVersion,
+        List<(string At, string Column, int Row)> totalsCells)
     {
         if (Table is null)
         {
@@ -123,8 +200,12 @@ public sealed class GclStructure
         if (firstOk && lastOk && Table.LastRow < Table.FirstRow)
             errors.Add($"table.lastRow ({Table.LastRow}) must not be above table.firstRow ({Table.FirstRow}).");
         if (headerOk)
+        {
             foreach (var (at, row) in rowsAbove.Where(r => r.Row >= Table.HeaderRow))
                 errors.Add($"{at} ({row}) must be above table.headerRow ({Table.HeaderRow}).");
+            foreach (var (at, column, row) in totalsCells.Where(c => c.Row >= Table.HeaderRow))
+                errors.Add($"{at} ({column}{row}) must be above table.headerRow ({Table.HeaderRow}).");
+        }
 
         if (Table.Columns is null)
         {
@@ -133,7 +214,14 @@ public sealed class GclStructure
         }
 
         var columnsOk = true;
-        foreach (var (role, spec) in Table.Columns.Roles())
+        var versionRoles = Table.Columns.Roles(expectedVersion).Select(r => r.Role).ToHashSet(StringComparer.Ordinal);
+        foreach (var (role, spec) in Table.Columns.AllRoles().Where(r => !versionRoles.Contains(r.Role)))
+            if (spec is not null)
+            {
+                errors.Add($"table.columns.{role} is not part of GCL {expectedVersion}.");
+                columnsOk = false;
+            }
+        foreach (var (role, spec) in Table.Columns.Roles(expectedVersion))
         {
             var at = $"table.columns.{role}";
             if (spec is null)
@@ -152,7 +240,7 @@ public sealed class GclStructure
 
         if (columnsOk)
         {
-            var letters = Table.Columns.Roles().Select(r => r.Spec!.Column!.ToUpperInvariant()).ToList();
+            var letters = Table.Columns.Roles(expectedVersion).Select(r => r.Spec!.Column!.ToUpperInvariant()).ToList();
             if (letters.Distinct().Count() != letters.Count)
                 errors.Add("table.columns letters must be distinct.");
         }
@@ -168,7 +256,7 @@ public sealed class GclStructure
         {
             new(Title!.Column!.ToUpperInvariant(), Title.Row, Title.Text!, AcceptedVariants: null),
         };
-        columns.AddRange(Table!.Columns!.Roles()
+        columns.AddRange(TableRoles()
             .Select(r => r.Spec!)
             .OrderBy(s => s.Column!.Length)
             .ThenBy(s => s.Column!.ToUpperInvariant(), StringComparer.Ordinal)
@@ -270,14 +358,31 @@ public sealed class GclFieldSpec
 }
 
 /// <summary>
-/// The totals row: its label cell (<see cref="LabelColumn"/><see cref="Row"/>). The totals themselves
-/// sit in the table's gross-costs and recoveries columns on this row.
+/// The totals row: its label cell (<see cref="LabelColumn"/><see cref="Row"/>). v01: the totals themselves
+/// sit in the table's gross-costs and recoveries columns on this row. v02: <see cref="GrossCostsCell"/> and
+/// <see cref="RecoveriesCell"/> name each total's cell (e.g. <c>"E7"</c>), in different columns.
 /// </summary>
 public sealed class GclTotalsSpec
 {
     public int? Row { get; init; }
     public string? LabelColumn { get; init; }
     public string? Label { get; init; }
+    /// <summary>v02 only: the address of the total gross costs.</summary>
+    public string? GrossCostsCell { get; init; }
+    /// <summary>v02 only: the address of the total recoveries.</summary>
+    public string? RecoveriesCell { get; init; }
+
+    /// <summary>A single-cell A1 address (e.g. <c>E7</c>, case ignored) as (upper-case column, row); null otherwise.</summary>
+    public static (string Column, int Row)? Parse(string address)
+    {
+        var m = CellAddressPattern.Match(address);
+        if (!m.Success || !int.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var row) || row <= 0)
+            return null;
+        return (m.Groups[1].Value.ToUpperInvariant(), row);
+    }
+
+    private static readonly Regex CellAddressPattern = new(@"^([A-Za-z]{1,3})([0-9]{1,7})$", RegexOptions.Compiled);
 }
 
 /// <summary>The incident table: header row, data rows <see cref="FirstRow"/>..<see cref="LastRow"/>, columns.</summary>
@@ -291,25 +396,54 @@ public sealed class GclTableSpec
 
 /// <summary>
 /// The role → column declarations of the incident table. One property per role, so strict loading
-/// rejects an unknown role name. All five roles are required.
+/// rejects an unknown role name. Every role of the file's version is required; a role of the other
+/// version is rejected. v01: number, submissionDate, incidentReference, grossCosts, recoveries. v02:
+/// number, submissionDate, feIncidentReference, caIncidentReference, grossCosts, recoveries,
+/// submittingEntityCode, affectedEntityLei.
 /// </summary>
 public sealed class GclTableColumns
 {
+    public const string NumberRole = "number";
+
     public GclColumnSpec? Number { get; init; }
     public GclColumnSpec? SubmissionDate { get; init; }
+    /// <summary>v01 only: the incident reference number.</summary>
     public GclColumnSpec? IncidentReference { get; init; }
+    /// <summary>v02 only: the incident reference code provided by the financial entity (field 2.1).</summary>
+    public GclColumnSpec? FeIncidentReference { get; init; }
+    /// <summary>v02 only: the incident reference code provided by the competent authority (field 3.1).</summary>
+    public GclColumnSpec? CaIncidentReference { get; init; }
     public GclColumnSpec? GrossCosts { get; init; }
     public GclColumnSpec? Recoveries { get; init; }
+    /// <summary>v02 only: the identification code of the entity submitting the report (field 1.3).</summary>
+    public GclColumnSpec? SubmittingEntityCode { get; init; }
+    /// <summary>v02 only: the LEI of the financial entity affected (field 1.6).</summary>
+    public GclColumnSpec? AffectedEntityLei { get; init; }
 
-    /// <summary>Every role with its declaration (null when absent), in a fixed order.</summary>
-    public IEnumerable<(string Role, GclColumnSpec? Spec)> Roles()
+    /// <summary>The roles of <paramref name="version"/> with their declarations (null when absent), in a fixed order.</summary>
+    public IEnumerable<(string Role, GclColumnSpec? Spec)> Roles(string version = "v01")
     {
-        yield return ("number", Number);
+        yield return (NumberRole, Number);
         yield return ("submissionDate", SubmissionDate);
-        yield return ("incidentReference", IncidentReference);
+        if (version == "v02")
+        {
+            yield return ("feIncidentReference", FeIncidentReference);
+            yield return ("caIncidentReference", CaIncidentReference);
+        }
+        else
+            yield return ("incidentReference", IncidentReference);
         yield return ("grossCosts", GrossCosts);
         yield return ("recoveries", Recoveries);
+        if (version == "v02")
+        {
+            yield return ("submittingEntityCode", SubmittingEntityCode);
+            yield return ("affectedEntityLei", AffectedEntityLei);
+        }
     }
+
+    /// <summary>Every role of every version (to reject the roles of the other version).</summary>
+    public IEnumerable<(string Role, GclColumnSpec? Spec)> AllRoles() =>
+        Roles("v01").Concat(Roles("v02")).DistinctBy(r => r.Role);
 }
 
 /// <summary>

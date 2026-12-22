@@ -1,0 +1,31 @@
+{
+  "questionnaire": "gcl",
+  "version": "v02",
+  "formatVersion": 1,
+  "sheetName": "Gross costs and losses",
+  "title": { "column": "B", "row": 2, "text": "Gross costs and losses and financial recoveries in line with Regulation (EU) 2022/2554 (DORA) Article 11(10) and the EBA Joint Guidelines on estimation of aggregated annual costs and losses caused by major ICT-related incidents" },
+  "fields": {
+    "labelColumn": "B",
+    "valueColumn": "C",
+    "referenceYear":   { "row": 3, "label": "Reference year (e.g. 2025)" },
+    "yearType":        { "row": 4, "label": "Accounting vs Calendar year" },
+    "referencePeriod": { "row": 5, "label": "Reference period (e.g. Jan-Dec meaning 01/01-31/12)" },
+    "comments":        { "row": 6, "label": "Comments" }
+  },
+  "totals": { "row": 7, "labelColumn": "D", "label": "Total for the reference year", "grossCostsCell": "E7", "recoveriesCell": "F7" },
+  "table": {
+    "headerRow": 9,
+    "firstRow": 10,
+    "lastRow": 1090,
+    "columns": {
+      "number":               { "column": "B", "header": "Number of incident" },
+      "submissionDate":       { "column": "C", "header": "Date of the submission of the final incident report" },
+      "feIncidentReference":  { "column": "D", "header": "Incident reference code provided by the financial entity in line with field 2.1. as specified in the EBA Joint Technical Standards on major incident reporting" },
+      "caIncidentReference":  { "column": "E", "header": "Incident reference code provided by the competent authority in line with field 3.1. as specified in the EBA Joint Technical Standards on major incident reporting" },
+      "grossCosts":           { "column": "F", "header": "Gross costs and losses of the incident in the reference year (1000s of units)" },
+      "recoveries":           { "column": "G", "header": "Recoveries of the incident in the reference year (1000s of units)" },
+      "submittingEntityCode": { "column": "H", "header": "Identification code of the entity submitting the report in line with field 1.3. as specified in the EBA Joint Technical Standards on major incident reporting" },
+      "affectedEntityLei":    { "column": "I", "header": "LEI code of the financial entity affected in line with field 1.6. as specified in the EBA Joint Technical Standards on major incident reporting" }
+    }
+  }
+}

@@ -8,7 +8,8 @@ namespace ItrqTool.Tasks.GrossCostsLossesValidation;
 // ── GclTotalSumCheck — a total must equal the sum of the incident rows ──
 //
 // sanity.{role}.sum-mismatch (SanityCheck, Error; user decision 2026-12-18): the total in the totals row
-// (E7 / F7) differs from the sum of the same column over the USED incident rows by more than
+// (v01: E7 / F7, in the amount column; v02: the configured cell, E7 / F7 above the amount columns F / G)
+// differs from the sum of the amount column over the USED incident rows by more than
 // Tolerance (the amounts are shown with two decimals). An empty table sums to 0, so its totals must be
 // 0. Skipped when the total, or any used row's amount, is missing or not a number — those cells have
 // their own findings and the sum would be meaningless.
@@ -16,6 +17,7 @@ public sealed class GclTotalSumCheck : IExtensionCheck<GclRow>
 {
     public const double Tolerance = 0.005;
 
+    private readonly string _totalColumn;
     private readonly string _column;
     private readonly string _rangeText;
     private readonly string _id;
@@ -26,11 +28,23 @@ public sealed class GclTotalSumCheck : IExtensionCheck<GclRow>
     /// <param name="firstRow">The table's first row (for the message).</param>
     /// <param name="lastRow">The table's last row (for the message).</param>
     public GclTotalSumCheck(string role, string column, int firstRow, int lastRow)
+        : this(role, column, column, firstRow, lastRow)
     {
-        if (string.IsNullOrWhiteSpace(role))   throw new ArgumentException("role must be non-empty.",   nameof(role));
-        if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
-        _column = column;
-        _rangeText = $"{column}{firstRow}:{column}{lastRow}";
+    }
+
+    /// <param name="role">The total's role, e.g. <c>total-gross-costs</c>.</param>
+    /// <param name="totalColumn">The column of the total's cell in the totals row (v02: E or F).</param>
+    /// <param name="amountColumn">The incident amount column summed (v02: F or G).</param>
+    /// <param name="firstRow">The table's first row (for the message).</param>
+    /// <param name="lastRow">The table's last row (for the message).</param>
+    public GclTotalSumCheck(string role, string totalColumn, string amountColumn, int firstRow, int lastRow)
+    {
+        if (string.IsNullOrWhiteSpace(role))         throw new ArgumentException("role must be non-empty.",         nameof(role));
+        if (string.IsNullOrWhiteSpace(totalColumn))  throw new ArgumentException("totalColumn must be non-empty.",  nameof(totalColumn));
+        if (string.IsNullOrWhiteSpace(amountColumn)) throw new ArgumentException("amountColumn must be non-empty.", nameof(amountColumn));
+        _totalColumn = totalColumn;
+        _column = amountColumn;
+        _rangeText = $"{amountColumn}{firstRow}:{amountColumn}{lastRow}";
         _id = $"sanity.{role}.sum-mismatch";
         _descriptors =
         [
@@ -49,7 +63,8 @@ public sealed class GclTotalSumCheck : IExtensionCheck<GclRow>
         var totalsRow = alignment.Aligned.Select(a => a.Current).FirstOrDefault(r => r.Kind == GclRowKind.Totals);
         if (totalsRow is null)
             return [];
-        var total = GclNumberCell.Number(Valued(totalsRow.Cell(_column)));
+        var totalCell = totalsRow.Cell(_totalColumn);
+        var total = GclNumberCell.Number(Valued(totalCell));
         if (total is null)
             return [];
 
@@ -66,7 +81,7 @@ public sealed class GclTotalSumCheck : IExtensionCheck<GclRow>
         if (Math.Abs(total.Value - sum) <= Tolerance)
             return [];
 
-        var address = $"{_column}{totalsRow.RowNumber}";
+        var address = totalCell!.Address;
         return
         [
             emitter.Emit(_id,

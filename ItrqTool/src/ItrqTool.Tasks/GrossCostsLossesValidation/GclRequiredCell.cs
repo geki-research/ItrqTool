@@ -48,7 +48,8 @@ public sealed class GclRequiredCell : IExtensionCheck<GclRow>
             if (cell?.Value is not null)
                 continue;
 
-            var address = $"{_column}{cur.RowNumber}";
+            // The cell's own address: a v02 total may sit on another row than the totals label.
+            var address = cell?.Address ?? $"{_column}{cur.RowNumber}";
             findings.Add(emitter.Emit(_missingId,
                 address, cur.QuestionNumber, cur.QuestionText,
                 requestedData: emitter.RequestedDataNotApplicable, providedBy: null,

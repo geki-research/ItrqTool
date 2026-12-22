@@ -43,3 +43,4 @@ scratch-recon/
 # Proprietary auditor template — a REAL asset kept locally, NEVER committed.
 # Exact path so the tracked feedback-checklist-template.xlsx sibling is unaffected.
 templates/ITRQ_RefYear2025_CustomFormat_Template.xlsx
+templates/ITRQ_RefYear2025H2-2026H1_CustomFormat_Template.xlsx
