@@ -4,7 +4,7 @@ using Xunit;
 
 namespace ItrqTool.Tasks.Tests.RiskLevelExposureValidation;
 
-// configs/rle-v01.json describes the 2025 template's "IT Risk Level Assessment" sheet: headers copied
+// configs/rle-v01.json describes the v01 layout of the "IT Risk Level Assessment" sheet: headers copied
 // verbatim from row 2, four domains on rows 3/5/7/9 with their answers on rows 4/6/8/10.
 public sealed class RleV01ProductionStructureAssetTests
 {
@@ -35,7 +35,7 @@ public sealed class RleV01ProductionStructureAssetTests
     }
 
     [Fact]
-    public void ProductionFile_ListsTheFourDomainsOfThe2025Template()
+    public void ProductionFile_ListsTheFourV01Domains()
     {
         Load().DomainList.Select(d => (d.Row, d.Name, d.AnswerRow)).Should().Equal(
             (3, "IT security risk", 4),

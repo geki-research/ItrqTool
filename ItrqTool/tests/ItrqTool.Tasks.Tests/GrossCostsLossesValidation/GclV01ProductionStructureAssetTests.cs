@@ -4,7 +4,7 @@ using Xunit;
 
 namespace ItrqTool.Tasks.Tests.GrossCostsLossesValidation;
 
-// configs/gcl-v01.json describes the 2025 template's "Gross costs and losses" sheet: title B2, fields
+// configs/gcl-v01.json describes the v01 layout of the "Gross costs and losses" sheet: title B2, fields
 // on rows 3–6 (labels B, values C), totals row 7 (label D7, totals E7/F7), table header row 9 and the
 // 1,081 numbered rows 10–1090.
 public sealed class GclV01ProductionStructureAssetTests
@@ -39,7 +39,7 @@ public sealed class GclV01ProductionStructureAssetTests
     }
 
     [Fact]
-    public void ProductionFile_DescribesTheIncidentTableOfThe2025Template()
+    public void ProductionFile_DescribesTheV01IncidentTable()
     {
         var t = Load().Table!;
 

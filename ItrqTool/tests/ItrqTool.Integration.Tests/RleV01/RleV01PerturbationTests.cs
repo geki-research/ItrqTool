@@ -10,7 +10,7 @@ namespace ItrqTool.Integration.Tests.RleV01;
 
 /// <summary>
 /// Exact-set proof of RLE v01 validation through the real task, reader and structure gate, on workbooks
-/// laid out by the production structure file (2025 template: domains D3/D5/D7/D9, answers on 4/6/8/10).
+/// laid out by the production structure file (v01 layout: domains D3/D5/D7/D9, answers on 4/6/8/10).
 /// Each test perturbs the clean trio and asserts the complete finding set.
 /// </summary>
 public sealed class RleV01PerturbationTests

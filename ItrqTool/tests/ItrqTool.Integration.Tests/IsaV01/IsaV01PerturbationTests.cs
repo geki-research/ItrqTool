@@ -10,8 +10,9 @@ namespace ItrqTool.Integration.Tests.IsaV01;
 
 /// <summary>
 /// Exact-set proof of ISA v01 validation through the real task, reader and structure gate, on workbooks
-/// laid out by the production structure file (2025 template). Each test perturbs the clean trio and
-/// asserts the complete finding set. The last test runs the committed 2025 template itself.
+/// laid out by the production structure file (v01 layout). Each test perturbs the clean trio and
+/// asserts the complete finding set. The last test runs a real auditor template in this layout itself
+/// (gitignored: it must be present in the checkout's <c>templates/</c> folder).
 /// </summary>
 public sealed class IsaV01PerturbationTests
 {
@@ -205,7 +206,7 @@ public sealed class IsaV01PerturbationTests
     [Fact]
     public async Task PreviousWithAShiftedLayout_ReadWithThisYearsStructure_FailsItsGate()
     {
-        // Control for the test above: the same shifted workbook against the 2025 file. The header row
+        // Control for the test above: the same shifted workbook against the production file. The header row
         // does not match (gate Fatal, the run continues); row 4 then holds last year's headers, whose
         // "cessation" cell is filled, so no agreement is taken for a still-active one that is missing.
         var report = await Scenario(previousWorkbookStructureJson: ShiftedStructureJson());
@@ -237,9 +238,9 @@ public sealed class IsaV01PerturbationTests
     }
 
     [Fact]
-    public async Task The2025Template_PassesTheGate_AndIsClean()
+    public async Task TheAuditorTemplate_PassesTheGate_AndIsClean()
     {
-        // The committed auditor template as the response, the template and last year's response: the real
+        // The auditor template as the response, the template and last year's response: the real
         // title and headers pass the gate, its Date DV (C4:D1000) is the rule every row is checked against,
         // and the empty table gives no findings.
         var template = Path.Combine(SolutionRoot(), "templates", "ITRQ_RefYear2025_CustomFormat_Template.xlsx");

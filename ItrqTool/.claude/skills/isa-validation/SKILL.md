@@ -17,7 +17,7 @@ Inputs `currentResponse` / `emptyTemplate` / `previousResponse`; output `report`
 missing/invalid parameters, missing inputs/files, an invalid structure file, a schema asset error or an
 unexpected exception (e.g. a missing sheet). Findings — including Fatal — are data. Nothing halts.
 
-## Sheet model (2025 template)
+## Sheet model (v01 layout)
 
 - B2:E2 title (merged): "Information-sharing arrangements in line with Article 45 of Regulation (EU) 2022/2554".
 - Headers on row 3: B "Name", C "Date of validation of membership", D "Date of cessation of membership",
@@ -115,13 +115,13 @@ versions' findings (VCP).
   previous name, previous with its own columns, override), task tests (parameters, inputs, files, overrides,
   gate per file, previous with its own structure, finding order, cancellation). `IsaTestData` builds a
   four-row table (4–7).
-- Integration (`tests/ItrqTool.Integration.Tests/IsaV01/`): `IsaV01Fixture` writes 2025-layout workbooks from
+- Integration (`tests/ItrqTool.Integration.Tests/IsaV01/`): `IsaV01Fixture` writes v01-layout workbooks from
   the PRODUCTION structure file (clean trio: FS-ISAC, CERT-EU ceased 2025, ENISA this year; FS-ISAC, CERT-EU,
   Europol EC3 ceased 2024 last year). `IsaV01PerturbationTests` (exact sets): blank B/C/E, text date, changed
   DV on an unused row, cessation before validation, duplicate, gap, row 536, an active agreement missing,
   case/space-different name, empty table, changed header (gate, continues), previous with a shifted
-  structure file + its control (shifted workbook against the 2025 file → one gate Fatal), override, and the
-  committed `templates/ITRQ_RefYear2025_CustomFormat_Template.xlsx` as all three inputs (clean).
+  structure file + its control (shifted workbook against the production file → one gate Fatal), override, and the
+  auditor template `templates/ITRQ_RefYear2025_CustomFormat_Template.xlsx` (gitignored, kept locally) as all three inputs (clean).
 - End-to-end: `IsaV01EndToEndWorkflowTests` runs `workflows/isa-v01-validation-trial.json`, staging the
   workbooks and `configs/isa-v01-validation-trial-structure.json` (a copy of the production file) under the
   test `bin` — not committed.

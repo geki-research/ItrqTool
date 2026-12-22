@@ -10,8 +10,9 @@ namespace ItrqTool.Integration.Tests.GclV01;
 
 /// <summary>
 /// Exact-set proof of GCL v01 validation through the real task, reader and structure gate, on workbooks
-/// laid out by the production structure file (2025 template). Each test perturbs the clean pair and
-/// asserts the complete finding set. The last test runs the committed 2025 template itself.
+/// laid out by the production structure file (v01 layout). Each test perturbs the clean pair and
+/// asserts the complete finding set. The last test runs a real auditor template in this layout itself
+/// (gitignored: it must be present in the checkout's <c>templates/</c> folder).
 /// </summary>
 public sealed class GclV01PerturbationTests
 {
@@ -194,7 +195,7 @@ public sealed class GclV01PerturbationTests
     [Fact]
     public async Task ReferencePeriod_AcceptsTheTemplatesSpelling_AndRejectsTheCorrectOne()
     {
-        // The 2025 template's enforced list spells August–July "Auf-Jul" (template defect, for the auditor).
+        // The auditor template's enforced list spells August–July "Auf-Jul" (template defect, for the auditor).
         var accepted = await Scenario(editCurrent: ws => ws.Cell("C5").Value = "Auf-Jul");
         var rejected = await Scenario(editCurrent: ws => ws.Cell("C5").Value = "Aug-Jul");
 
@@ -259,9 +260,9 @@ public sealed class GclV01PerturbationTests
     }
 
     [Fact]
-    public async Task The2025Template_PassesTheGates_AndOnlyItsPlaceholdersAreReported()
+    public async Task TheAuditorTemplate_PassesTheGates_AndOnlyItsPlaceholdersAreReported()
     {
-        // The committed auditor template, used as the response and as the template: the real headers and
+        // The auditor template, used as the response and as the template: the real headers and
         // labels pass both gates, the two DVs on C5 are no problem, and only the placeholders are left.
         var template = Path.Combine(SolutionRoot(), "templates", "ITRQ_RefYear2025_CustomFormat_Template.xlsx");
         var dir = Path.Combine(Path.GetTempPath(), "ItrqTool-gclv01-template", Guid.NewGuid().ToString("N"));

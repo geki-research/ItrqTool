@@ -15,12 +15,12 @@ namespace ItrqTool.Integration.Tests.GclV01;
 
 /// <summary>
 /// Builds GCL v01 workbooks laid out exactly as a structure file describes them — by default the
-/// PRODUCTION file <c>configs/gcl-v01.json</c> (the 2025 template: title B2, field labels B3–B6, totals
+/// PRODUCTION file <c>configs/gcl-v01.json</c> (the v01 layout: title B2, field labels B3–B6, totals
 /// label D7, table headers B9:F9, rows 10–1090 numbered 1..1081) — and runs the real task over them
 /// (real reader, real gate).
 /// <para>
 /// Both workbooks carry the template's data validation: C4 List <c>"Calendar year, Accounting year"</c>,
-/// C5 List <see cref="PeriodList"/> (the list Excel enforces on the 2025 template), C10:C1090 Date &gt; 1.
+/// C5 List <see cref="PeriodList"/> (the list Excel enforces on the auditor template), C10:C1090 Date &gt; 1.
 /// The template holds the 2025 placeholders in C3–C5 and E7/F7. The clean response (zero findings) fills
 /// the fields (2025 / Calendar year / Jan-Dec) and three incidents in rows 10–12 (<see cref="Incidents"/>)
 /// with matching totals (E7 160.75, F7 25).

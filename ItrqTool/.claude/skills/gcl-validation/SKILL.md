@@ -33,7 +33,7 @@ parameters, missing inputs/files, an invalid structure file, a schema asset erro
   (Date DV `> 1` on C10:C1090); D incident reference; E gross costs, F recoveries (1000s of units, no DV).
 - The template ships **placeholders** in C3–C5 and E7/F7 (`< Reference year >`, `< Total recoveries > `, …).
 
-**Template defect (C5, 2025):** C5 carries two overlapping List DVs. The first (in file order) is
+**Template defect (C5):** C5 carries two overlapping List DVs. The first (in file order) is
 `Jan-Dec … Jul-Jun, Auf-Jul, Sep-Aug … Dec-Nov` (typo `Auf-Jul`); the second has `Aug-Jul` but ends `Dec-Jan`.
 Excel enforces only the first (user checked: `Aug-Jul` is rejected), and `ClosedXmlExcelStructureReader`
 also returns the first (probe 2026-12-18). The task applies the standard rule (template DV as read) and does
@@ -59,7 +59,7 @@ NOT handle the flaw: `Auf-Jul` conforms, `Aug-Jul` is not conformant. For the au
   distinct; label and value columns differ. Totals sit in the table's grossCosts/recoveries columns.
 - `ToWorksheetSchema()`: the title cell (own row) + the five table headers on headerRow → structure gate via
   `InMemoryWorksheetStructureMediator` (no `schemas/` file). Labels go to the label gate instead.
-- Per reference year by convention (like RLE), although the 2025 texts name no year.
+- Per reference year by convention (like RLE), although the texts name no year.
 
 Node parameters: `structureFullFilename` (required), optional `severityOverrides` (`id=Severity;…`, ids
 checked against the catalogue **before** any workbook is read), optional `requestedDataNotApplicable`
@@ -121,7 +121,7 @@ recoveries ≤ gross costs, the date against the reference period, anything cros
   used rows, labels, rows below, range-ref list), `GclChecksTests` (exact catalogue + exact sets through the
   profile over in-memory rows), task tests (parameters, inputs, files, overrides, gates, halt, rows below,
   cancellation). `GclTestData` builds a four-row table (10–13).
-- Integration (`tests/ItrqTool.Integration.Tests/GclV01/`): `GclV01Fixture` writes 2025-layout workbooks from
+- Integration (`tests/ItrqTool.Integration.Tests/GclV01/`): `GclV01Fixture` writes v01-layout workbooks from
   the PRODUCTION structure file (template with placeholders; clean response with three incidents, totals
   160.75 / 25). `GclV01PerturbationTests` (exact sets): placeholders, blank/non-numeric/negative/zero
   amounts, sum mismatch, duplicate, gap, renumbered B, changed date DV + text date, C4 outside list, C5

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace ItrqTool.Tasks.Tests.InformationSharingAgreementsValidation;
 
-// configs/isa-v01.json describes the 2025 template's "Information sharing agreements" sheet: title B2,
+// configs/isa-v01.json describes the v01 layout of the "Information sharing agreements" sheet: title B2,
 // header row 3 (B–E) and the agreement table on rows 4–535 (where the table formatting ends; user
 // decision 2026-12-18 — the template's Date DV on C/D runs on to row 1000).
 public sealed class IsaV01ProductionStructureAssetTests
@@ -32,7 +32,7 @@ public sealed class IsaV01ProductionStructureAssetTests
     }
 
     [Fact]
-    public void ProductionFile_DescribesTheAgreementTableOfThe2025Template()
+    public void ProductionFile_DescribesTheV01AgreementTable()
     {
         var t = Load().Table!;
 

@@ -1,7 +1,7 @@
 {
   "questionnaire": "rlq",
   "version": "v02",
-  "comment": "Rules between numeric answers (parameter consistencyRulesFullFilename). Cells in the comments: 2025 template. Drafted from its wording and reviewed 2026-12-21.",
+  "comment": "Rules between numeric answers (parameter consistencyRulesFullFilename). Cells in the comments: v01 layout. Drafted from the wording of a real v01 sheet and reviewed 2026-12-21.",
   "rules": [
     { "left": "[R-SY-07]", "relation": ">=", "right": "[R-SY-07-01]", "reason": "8a is part of 8.", "comment": "H19 / H20." },
     { "left": "[R-SY-03]", "relation": ">=", "right": "[R-SY-03-01] + [R-SY-03-02]", "reason": "3a and 3b are separate parts of 3.", "comment": "H7 / H9 + H10." },

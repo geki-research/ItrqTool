@@ -6,7 +6,7 @@ namespace ItrqTool.Tasks.RiskLevelExposureValidation;
 
 // ── RleStructure — the structure definition of one RLE ("IT Risk Level Assessment") worksheet ──
 //
-// One file per reference year (configs/rle-v01.json describes the 2025 template) states every
+// One file per reference year (configs/rle-v01.json for the v01 layout) states every
 // worksheet fact once: the sheet name, the header row, each role's column letter with the header
 // text expected above it, and the domains. It holds STRUCTURE ONLY — task settings (severity
 // overrides) are node parameters of the workflow task.

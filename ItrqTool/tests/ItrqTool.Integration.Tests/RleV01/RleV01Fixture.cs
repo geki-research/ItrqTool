@@ -15,7 +15,7 @@ namespace ItrqTool.Integration.Tests.RleV01;
 
 /// <summary>
 /// Builds RLE v01 workbooks laid out exactly as a structure file describes them — by default the
-/// PRODUCTION file <c>configs/rle-v01.json</c> (the 2025 template: four domains on rows 3/5/7/9, answers
+/// PRODUCTION file <c>configs/rle-v01.json</c> (the v01 layout: four domains on rows 3/5/7/9, answers
 /// on 4/6/8/10, row-2 headers verbatim) — and runs the real task over them (real reader, real gate).
 /// <para>
 /// Clean trio (zero findings): the current response answers G = 2/3/2/1 with an explanation in H and

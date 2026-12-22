@@ -137,8 +137,8 @@ by GD validation; GD inject still reads them (see `inject-tasks`) until it migra
 Semantic checks between numeric answers of the CURRENT response (PO decisions 2026-12-21; GD and RLQ, all five tasks).
 The optional parameter `consistencyRulesFullFilename` (`ConsistencyRuleParameter`; resolved like the structure files)
 names a `ConsistencyRuleList` file; without it nothing changes (no check, no new finding ids: catalogues stay 17 / 19
-and 15 / 18). Shipped files: `configs/{gd,rlq}-{v01,v02}-consistency-rules.json` (33 GD / 15 RLQ rules, drafted from the
-2025 template and reviewed by the user; v02 = v01 except the version), named by no workflow.
+and 15 / 18). Shipped files: `configs/{gd,rlq}-{v01,v02}-consistency-rules.json` (33 GD / 15 RLQ rules, drafted from a real
+v01 sheet and reviewed by the user; v02 = v01 except the version), named by no workflow.
 
 ```json
 { "questionnaire": "gd", "version": "v02", "comment": "for the maintainer",
@@ -173,8 +173,8 @@ check result)`; RequestedData = not applicable. Message: `H49 (50) + H50 (20) = 
 (60) + H57 (30) = 90. Reason: …`.
 
 Tests: `ConsistencyExpressionTests`, `ConsistencyRuleListTests`, `ConsistencyRuleCheckTests` (Tasks);
-`ConsistencyRules/ConsistencyRulesTaskTests` (Integration: all five tasks, and the shipped v01 files against the 2025
-template, which is not in git: copy it into `templates/` of a worktree). The v02 ids are unverified: no v02 template here.
+`ConsistencyRules/ConsistencyRulesTaskTests` (Integration: all five tasks, and the shipped v01 files against the auditor
+template `templates/ITRQ_RefYear2025_CustomFormat_Template.xlsx` (a v01-layout workbook), which is not in git: copy it into `templates/` of a worktree). The v02 ids are unverified: no v02 template here.
 
 ## Pipeline (task body)
 
@@ -226,7 +226,7 @@ answered with 'Yes'.` The second sentence quotes the answer's L and appears only
 (`materialChangeQuestionGate` = `SectionsIn(materialChangeSections)`); a blank L gives `… is not answered.`
 
 `static-cell.reference-text-altered` (user decision 2026-12-21; until then an edited question text was not reported):
-message and comparison as in RLQ (`rlq-validation`). A text cell may cover several qids (11 of 45 in the 2025 template), so
+message and comparison as in RLQ (`rlq-validation`). A text cell may cover several qids (11 of 45 in the production v01 sheet), so
 there is **one finding per text cell**, at its first affected question. The parsers carry the text above down to rows
 without one; `TextRow` (row of the cell the text came from, null = none) tells an emptied cell (`(empty)`, question named
 by the template's text) from a shared text.

@@ -316,7 +316,7 @@ public sealed class ConsistencyRulesTaskTests
         outcome.Messages.Should().Contain(@"consistencyRulesFullFilename: C:\does-not-exist\rules.json");
     }
 
-    // ── the shipped rule files on the 2025 template (v01 layout) ──
+    // ── the shipped rule files on the auditor template (a v01-layout workbook) ──
 
     private static string SolutionRoot()
     {
@@ -356,7 +356,7 @@ public sealed class ConsistencyRulesTaskTests
 
     // Succeeding proves every id of the file exists and is numeric in the template.
     [Fact]
-    public async Task ShippedRlqRules_The2025Template_RemediationActions()
+    public async Task ShippedRlqRules_TheAuditorTemplate_RemediationActions()
     {
         var outcome = await RunShippedRules("rlq", ("H19", 5), ("H20", 7));
 
@@ -368,7 +368,7 @@ public sealed class ConsistencyRulesTaskTests
     }
 
     [Fact]
-    public async Task ShippedGdRules_The2025Template_TotalAndForecast()
+    public async Task ShippedGdRules_TheAuditorTemplate_TotalAndForecast()
     {
         var outcome = await RunShippedRules("gd",
             ("H62", 100), ("H63", 60), ("H64", 30),      // total = intra + extra group: Error

@@ -8,7 +8,7 @@ namespace ItrqTool.Tasks.InformationSharingAgreementsValidation;
 //
 // structure.row-outside-table (Structure, Warning; conservative posture: populated rows outside the
 // declared range are surfaced): one finding per populated row of the CURRENT response below the table's
-// last row, naming its populated cells. Such content is not validated. In the 2025 template the table
+// last row, naming its populated cells. Such content is not validated. In the v01 layout the table
 // ends at row 535 (user decision 2026-12-18: where the formatting ends), although the Date DV runs on to
 // row 1000. Not an alignment check: IsaReader lists the rows, the task emits these findings after the
 // pipeline. The descriptor is registered in the profile catalogue so SeverityOverrides may target it.

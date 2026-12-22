@@ -1,7 +1,7 @@
 {
   "questionnaire": "gd",
   "version": "v02",
-  "comment": "Rules between numeric answers (parameter consistencyRulesFullFilename). Cells in the comments: 2025 template. Drafted from its wording and reviewed 2026-12-21.",
+  "comment": "Rules between numeric answers (parameter consistencyRulesFullFilename). Cells in the comments: v01 layout. Drafted from the wording of a real v01 sheet and reviewed 2026-12-21.",
   "rules": [
     { "left": "[G-ST-01:A-01]", "relation": ">=", "right": "[G-ST-01:A-02]", "reason": "The group includes the supervised entity.", "comment": "H11 / H12." },
     { "left": "[G-ST-01-01:A-01]", "relation": ">=", "right": "[G-ST-01-01:A-02]", "reason": "The group includes the supervised entity.", "comment": "H13 / H14." },

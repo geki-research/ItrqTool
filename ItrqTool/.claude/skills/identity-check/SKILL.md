@@ -81,7 +81,7 @@ validation (`ControlLevelQuestionValidation_v01`/`_v02`/`_v02_prev_v01`/`_v01_pr
 plus the node's task settings, allowed answers included; see `clq-validation`); chapter and section names are not
 checked there. The CLQ/RLQ diff and inject tasks still read their config + schema pairs.
 `StructureFileLegacyParityTests` pin that the files state the same letters, rows, sheet and headers (string for
-string). Chapter and section names are new facts, read from the 2025 template for CLQ v02 and RLQ v01 and
+string). Chapter and section names are new facts, read from a real CLQ v02 and RLQ v01 sheet and
 assumed equal for CLQ v01, RLQ v02 and ED. The headers name the reference year: for another year, use an
 adjusted copy.
 

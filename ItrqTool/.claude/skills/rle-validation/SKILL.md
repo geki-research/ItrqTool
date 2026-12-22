@@ -23,7 +23,7 @@ unexpected exception (e.g. a missing sheet). Findings — including Fatal and ha
 
 Header row 2. Each **domain** is two rows: row n holds its name in **D**; row n+1 holds **E** previous answer,
 **F** previous explanation, **G** current answer (template DV List `"1,2,3,4"`), **H** current explanation,
-**K** provided by. I (due date) and J (status) are not read. The 2025 template has four domains: IT security
+**K** provided by. I (due date) and J (status) are not read. The production structure file (`configs/rle-v01.json`) lists four domains: IT security
 risk (D3, answers row 4), IT availability and continuity risk (D5/6), IT change risk (D7/8), IT data integrity
 risk (D9/10). A new or moved domain is a structure-file edit, not code.
 
@@ -105,10 +105,10 @@ Not checked (user decision): E/F (carried forward), K (finding metadata only), I
   exact catalogue, task tests (parameters, files, overrides, gate per file, halt, previous with its own
   structure, cancellation); `QuestionnaireValidation/SeverityOverridesParameterTests`.
 - Integration (`tests/ItrqTool.Integration.Tests/RleV01/`): `RleV01Fixture` writes workbooks laid out by a
-  structure file — by default the PRODUCTION file, so the real 2025 headers go through the real gate
+  structure file — by default the PRODUCTION file, so the real production headers go through the real gate
   (clean trio: G = 2/3/2/1 both years). `RleV01PerturbationTests` (exact sets): blank G/H, G outside the list
   (+ change), DV changed, changed risk level, wrong domain name (halt), changed row-2 header, previous with a
-  2024 structure (one row lower, three domains), and its control (same workbook against the 2025 file →
+  shifted structure (one row lower, three domains), and its control (same workbook against the production file →
   gate + domain-name findings, halt).
 - End-to-end: `RleV01EndToEndWorkflowTests` runs `workflows/rle-v01-validation-trial.json`, staging the
   workbooks and `configs/rle-v01-validation-trial-structure.json` (a copy of the production file) under the

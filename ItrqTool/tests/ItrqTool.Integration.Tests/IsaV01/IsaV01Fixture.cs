@@ -15,7 +15,7 @@ namespace ItrqTool.Integration.Tests.IsaV01;
 
 /// <summary>
 /// Builds ISA v01 workbooks laid out exactly as a structure file describes them — by default the
-/// PRODUCTION file <c>configs/isa-v01.json</c> (the 2025 template: title B2, table headers B3:E3,
+/// PRODUCTION file <c>configs/isa-v01.json</c> (the v01 layout: title B2, table headers B3:E3,
 /// agreement rows 4–535) — and runs the real task over them (real reader, real gate).
 /// <para>
 /// Every workbook carries the template's data validation: Date &gt; 1 on C{first}:D1000 (the 2025 DV

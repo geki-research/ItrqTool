@@ -6,7 +6,7 @@ namespace ItrqTool.Tasks.InformationSharingAgreementsValidation;
 
 // ── IsaStructure — the structure definition of one ISA ("Information sharing agreements") worksheet ──
 //
-// One file per reference year (configs/isa-v01.json describes the 2025 template) states every
+// One file per reference year (configs/isa-v01.json for the v01 layout) states every
 // worksheet fact once: the sheet name, the title cell and the agreement table (header row, first and
 // last data row, role → column letter + header). It holds STRUCTURE ONLY — task settings (severity
 // overrides) are node parameters of the workflow task.
