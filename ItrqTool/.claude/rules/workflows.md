@@ -86,6 +86,11 @@ WorkflowSessionStatus values:
   Failed          → a task returned Succeeded = false; no further advancement possible
 ```
 
+**Task order** (`WorkflowGraph.GetTopologicalOrder`, used by the session and the task list): a task runs after
+every task whose output it uses; among the tasks that are ready, the one listed first in the file runs next. A
+file whose order respects its `inputs` therefore runs exactly as written. An effect outside `inputs` (a sink
+filling a folder that a later source reads) is not a dependency: file order alone keeps those two apart.
+
 **Execution sequence (per task):**
 1. Resolve `InputPaths` from the completed tasks' recorded `OutputPaths`.
 2. Resolve `OutputPaths` into the workflow's working directory (`<workflowDataRoot>/<IdentitySegments…>`),

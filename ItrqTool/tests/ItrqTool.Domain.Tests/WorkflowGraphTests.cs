@@ -109,6 +109,34 @@ public sealed class WorkflowGraphTests
         ids.IndexOf("c").Should().BeLessThan(ids.IndexOf("d"));
     }
 
+    // ── file order decides between ready tasks ─────────────────────────────────
+
+    private static IEnumerable<string> OrderOf(params TaskNode[] nodes) =>
+        new WorkflowGraph(new WorkflowDefinition("wf", "WF", null, nodes)).GetTopologicalOrder().Select(n => n.Id);
+
+    [Fact]
+    public void FileOrderRespectingInputs_IsKeptExactly()
+    {
+        // load-b has no inputs, but is listed after process-a and must not be moved ahead of it.
+        OrderOf(
+            Node("load-a", "a.csv"),
+            Node("process-a", "pa.csv", ("in", "load-a")),
+            Node("load-b", "b.csv"),
+            Node("process-b", "pb.csv", ("in", "load-b"), ("other", "process-a")),
+            Node("load-c", "c.csv"))
+            .Should().Equal("load-a", "process-a", "load-b", "process-b", "load-c");
+    }
+
+    [Fact]
+    public void TaskListedBeforeItsUpstream_RunsRightAfterIt_AheadOfLaterTasks()
+    {
+        OrderOf(
+            Node("process-a", "pa.csv", ("in", "load-a")),
+            Node("load-a", "a.csv"),
+            Node("load-b", "b.csv"))
+            .Should().Equal("load-a", "process-a", "load-b");
+    }
+
     // ── output-name placeholders ───────────────────────────────────────────────
 
     private static TaskNode Node(string id, string output, params (string Key, string TaskId)[] inputs) =>

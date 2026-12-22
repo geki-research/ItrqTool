@@ -31,7 +31,8 @@ public sealed class WorkflowGraph
             }
         }
 
-        // b. Kahn's algorithm — cycle detection and topological order
+        // b. Kahn's algorithm — cycle detection and topological order. Of the tasks that are ready, the one
+        // listed first in the file runs next, so a file whose order respects its inputs runs as written.
         var inDegree = definition.Nodes.ToDictionary(n => n.Id, _ => 0);
         var downstream = definition.Nodes.ToDictionary(n => n.Id, _ => new List<string>());
 
@@ -44,18 +45,21 @@ public sealed class WorkflowGraph
             }
         }
 
-        var queue = new Queue<string>(
-            definition.Nodes.Where(n => inDegree[n.Id] == 0).Select(n => n.Id));
+        var filePosition = definition.Nodes
+            .Select((n, index) => (n.Id, index))
+            .ToDictionary(x => x.Id, x => x.index);
+        var ready = new PriorityQueue<string, int>(
+            definition.Nodes.Where(n => inDegree[n.Id] == 0).Select(n => (n.Id, filePosition[n.Id])));
 
         var order = new List<TaskNode>(definition.Nodes.Count);
-        while (queue.Count > 0)
+        while (ready.Count > 0)
         {
-            var id = queue.Dequeue();
+            var id = ready.Dequeue();
             order.Add(nodeById[id]);
             foreach (var downId in downstream[id])
             {
                 if (--inDegree[downId] == 0)
-                    queue.Enqueue(downId);
+                    ready.Enqueue(downId, filePosition[downId]);
             }
         }
 

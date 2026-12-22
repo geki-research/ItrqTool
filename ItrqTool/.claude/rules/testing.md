@@ -14,7 +14,7 @@ Must cover all five dependency rules listed in the Non-negotiable rules section.
 Use `NetArchTest.Rules` with `FluentAssertions`.
 
 ### Domain tests (`ItrqTool.Domain.Tests`)
-- `WorkflowGraph`: topological sort correctness, cycle detection (must throw),
+- `WorkflowGraph`: topological sort correctness, file order kept among ready tasks, cycle detection (must throw),
   missing input reference detection (must throw), single-node graph,
   disconnected multi-root graph.
 - `ExcelCellValue.As<T>()`: type resolution for all supported CLR types.
