@@ -84,7 +84,7 @@ public sealed class RiskLevelQuestionInjectV01ToV02Task : IWorkflowTask
             RlqV01Config previousConfig;
             try
             {
-                var injectJson = await File.ReadAllTextAsync(injectConfigPath, ct);
+                var injectJson = await JsonTextFile.ReadAsync(injectConfigPath, ct);
                 injectConfig = ConfigLoader.Load<RlqInjectConfig>(injectJson, c => c.Validate());
 
                 var configDir = Path.GetDirectoryName(injectConfigPath) ?? "";
@@ -102,10 +102,10 @@ public sealed class RiskLevelQuestionInjectV01ToV02Task : IWorkflowTask
                     return new TaskResult(Succeeded: false, messages, sw.Elapsed);
                 }
 
-                var currentJson  = await File.ReadAllTextAsync(currentConfigPath,  ct);
+                var currentJson  = await JsonTextFile.ReadAsync(currentConfigPath,  ct);
                 currentConfig = ConfigLoader.Load<RlqV02Config>(currentJson, c => c.Validate());
 
-                var previousJson = await File.ReadAllTextAsync(previousConfigPath, ct);
+                var previousJson = await JsonTextFile.ReadAsync(previousConfigPath, ct);
                 previousConfig = ConfigLoader.Load<RlqV01Config>(previousJson, c => c.Validate());
             }
             catch (ConfigException ex)

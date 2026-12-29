@@ -84,7 +84,7 @@ public sealed class ControlLevelQuestionInjectV02ToV01Task : IWorkflowTask
             ControlLevelQuestionValidationV02Config previousConfig;
             try
             {
-                var injectJson = await File.ReadAllTextAsync(injectConfigPath, ct);
+                var injectJson = await JsonTextFile.ReadAsync(injectConfigPath, ct);
                 injectConfig = ConfigLoader.Load<ClqInjectConfig>(injectJson, c => c.Validate());
 
                 var configDir = Path.GetDirectoryName(injectConfigPath) ?? "";
@@ -102,10 +102,10 @@ public sealed class ControlLevelQuestionInjectV02ToV01Task : IWorkflowTask
                     return new TaskResult(Succeeded: false, messages, sw.Elapsed);
                 }
 
-                var currentJson = await File.ReadAllTextAsync(currentConfigPath, ct);
+                var currentJson = await JsonTextFile.ReadAsync(currentConfigPath, ct);
                 currentConfig = ConfigLoader.Load<ClqV01Config>(currentJson, c => c.Validate());
 
-                var previousJson = await File.ReadAllTextAsync(previousConfigPath, ct);
+                var previousJson = await JsonTextFile.ReadAsync(previousConfigPath, ct);
                 previousConfig = ConfigLoader.Load<ControlLevelQuestionValidationV02Config>(
                     previousJson, c => c.Validate());
             }

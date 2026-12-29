@@ -82,7 +82,7 @@ public static class GclValidationRunner
             GclStructure structure;
             try
             {
-                structure = GclStructureLoader.Load(await File.ReadAllTextAsync(structurePath, ct), version);
+                structure = GclStructureLoader.Load(await JsonTextFile.ReadAsync(structurePath, ct), version);
             }
             catch (ConfigException ex)
             {

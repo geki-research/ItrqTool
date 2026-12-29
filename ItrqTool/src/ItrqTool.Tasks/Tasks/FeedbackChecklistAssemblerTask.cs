@@ -83,7 +83,7 @@ public sealed class FeedbackChecklistAssemblerTask : IWorkflowTask
             ct.ThrowIfCancellationRequested();
 
             // 2. Load + deserialize config. Null (empty / literal 'null') or unparseable → Error.
-            var configJson = await File.ReadAllTextAsync(configPath, ct);
+            var configJson = await JsonTextFile.ReadAsync(configPath, ct);
             FeedbackChecklistConfig? config;
             try
             {
@@ -152,7 +152,7 @@ public sealed class FeedbackChecklistAssemblerTask : IWorkflowTask
                     return new TaskResult(Succeeded: false, messages, sw.Elapsed);
                 }
 
-                var json = await File.ReadAllTextAsync(path, ct);
+                var json = await JsonTextFile.ReadAsync(path, ct);
 
                 ValidationReport report;
                 try

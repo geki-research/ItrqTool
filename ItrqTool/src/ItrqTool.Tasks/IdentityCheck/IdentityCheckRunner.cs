@@ -96,9 +96,9 @@ public sealed class IdentityCheckRunner(
             ct.ThrowIfCancellationRequested();
 
             IIdentitySheet current, previous;
-            try { current = loadStructure(await File.ReadAllTextAsync(currentStructurePath, ct)); }
+            try { current = loadStructure(await JsonTextFile.ReadAsync(currentStructurePath, ct)); }
             catch (ConfigException ex) { return Fail($"Structure file error ({currentStructurePath}): {ex.Message}"); }
-            try { previous = loadStructure(await File.ReadAllTextAsync(previousStructurePath, ct)); }
+            try { previous = loadStructure(await JsonTextFile.ReadAsync(previousStructurePath, ct)); }
             catch (ConfigException ex) { return Fail($"Structure file error ({previousStructurePath}): {ex.Message}"); }
 
             ct.ThrowIfCancellationRequested();

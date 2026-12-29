@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ItrqTool.Domain;
 
 namespace ItrqTool.Tasks.WorksheetStructure;
 
@@ -46,7 +47,7 @@ public sealed class WorksheetStructureSchemaLoader
         string json;
         try
         {
-            json = File.ReadAllText(path);
+            json = JsonTextFile.Read(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {

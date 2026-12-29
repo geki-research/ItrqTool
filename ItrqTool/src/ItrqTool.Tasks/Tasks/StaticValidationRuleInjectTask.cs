@@ -60,7 +60,7 @@ public sealed class StaticValidationRuleInjectTask : IWorkflowTask
 
             // 2. Parse the rules file — fail before any workbook IO.
             _logger.LogInformation("rules file: {Path}", rulesPath);
-            var parsed = StaticValidationRuleFileParser.Parse(File.ReadAllText(rulesPath));
+            var parsed = StaticValidationRuleFileParser.Parse(JsonTextFile.Read(rulesPath));
             if (parsed.Errors.Count > 0)
             {
                 _logger.LogError("rules file '{Path}' has {Count} error(s)", rulesPath, parsed.Errors.Count);

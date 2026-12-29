@@ -161,7 +161,7 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
             {
                 try
                 {
-                    var allowedEmptyJson = await File.ReadAllTextAsync(allowedEmptyPath, ct);
+                    var allowedEmptyJson = await JsonTextFile.ReadAsync(allowedEmptyPath, ct);
                     allowedEmpty = AllowedEmptyAnswerList.Load(allowedEmptyJson, structure.SchemaRef);
                 }
                 catch (ConfigException ex)
@@ -292,7 +292,7 @@ public sealed class RiskLevelQuestionValidationV01Task : IWorkflowTask
     {
         try
         {
-            var json = await File.ReadAllTextAsync(path, ct);
+            var json = await JsonTextFile.ReadAsync(path, ct);
             return RlqStructureLoader.Load(json, Version, [RlqStructure.QuestionnaireId]);
         }
         catch (ConfigException ex)

@@ -63,7 +63,18 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
         {
             try
             {
-                var text = File.ReadAllText(filePath);
+                string text;
+                try
+                {
+                    text = JsonTextFile.Read(filePath);
+                }
+                catch (NotUtf8Exception)
+                {
+                    // Not loaded, but results of an earlier run still count.
+                    if (TryReadIdentity(File.ReadAllText(filePath)) is { } unreadable)
+                        allIdentities.Add((filePath, unreadable));
+                    throw;
+                }
                 if (TryReadIdentity(text) is { } segments)
                     allIdentities.Add((filePath, segments));
                 var definition = ParseText(text, filePath);

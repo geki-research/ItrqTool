@@ -90,7 +90,7 @@ public sealed class GeneralDataInjectV01ToV02Task : IWorkflowTask
             GdV01Config previousConfig;
             try
             {
-                var injectJson = await File.ReadAllTextAsync(injectConfigPath, ct);
+                var injectJson = await JsonTextFile.ReadAsync(injectConfigPath, ct);
                 injectConfig = ConfigLoader.Load<GdInjectConfig>(injectJson, c => c.Validate());
 
                 var configDir = Path.GetDirectoryName(injectConfigPath) ?? "";
@@ -108,10 +108,10 @@ public sealed class GeneralDataInjectV01ToV02Task : IWorkflowTask
                     return new TaskResult(Succeeded: false, messages, sw.Elapsed);
                 }
 
-                var currentJson  = await File.ReadAllTextAsync(currentConfigPath,  ct);
+                var currentJson  = await JsonTextFile.ReadAsync(currentConfigPath,  ct);
                 currentConfig = ConfigLoader.Load<GdV02Config>(currentJson, c => c.Validate());
 
-                var previousJson = await File.ReadAllTextAsync(previousConfigPath, ct);
+                var previousJson = await JsonTextFile.ReadAsync(previousConfigPath, ct);
                 previousConfig = ConfigLoader.Load<GdV01Config>(previousJson, c => c.Validate());
             }
             catch (ConfigException ex)

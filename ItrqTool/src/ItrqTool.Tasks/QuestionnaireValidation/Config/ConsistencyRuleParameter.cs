@@ -1,6 +1,8 @@
 using ItrqTool.Tasks.Configuration;
 using ItrqTool.Tasks.WorksheetStructure;
 
+using ItrqTool.Domain;
+
 namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 
 /// <summary>
@@ -29,7 +31,7 @@ public static class ConsistencyRuleParameter
             return (null, null);
         try
         {
-            return (ConsistencyRuleList.Load(await File.ReadAllTextAsync(path, ct), structure), null);
+            return (ConsistencyRuleList.Load(await JsonTextFile.ReadAsync(path, ct), structure), null);
         }
         catch (ConfigException ex)
         {

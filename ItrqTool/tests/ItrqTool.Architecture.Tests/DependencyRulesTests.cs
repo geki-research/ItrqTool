@@ -1,3 +1,4 @@
+using System.IO;
 using System.Reflection;
 using FluentAssertions;
 using NetArchTest.Rules;
@@ -189,5 +190,26 @@ public sealed class DependencyRulesTests
 
         result.IsSuccessful.Should().BeTrue(
             because: "Tasks must read Excel files through IExcelReader only; ClosedXML belongs in Infrastructure.");
+    }
+
+    // A JSON file in another encoding must be refused, not garbled: tasks and the workflow loader read text through
+    // JsonTextFile only.
+    [Fact]
+    public void JsonFiles_AreReadThroughJsonTextFile()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !root.EnumerateFiles("*.slnx").Any()) root = root.Parent;
+        root.Should().NotBeNull("the test runs below the solution folder");
+        var src = Path.Combine(root!.FullName, "src");
+
+        var direct = Directory.EnumerateFiles(Path.Combine(src, "ItrqTool.Tasks"), "*.cs", SearchOption.AllDirectories)
+            .Append(Path.Combine(src, "ItrqTool.Infrastructure", "JsonWorkflowLoader.cs"))
+            .SelectMany(f => File.ReadLines(f).Select((line, i) => (File: Path.GetFileName(f), Line: i + 1, Text: line)))
+            .Where(l => new[] { "File.ReadAllText", "File.ReadAllLines", "File.OpenText", "new StreamReader" }.Any(l.Text.Contains))
+            // Only the identity of a workflow file that was refused already.
+            .Where(l => !(l.File == "JsonWorkflowLoader.cs" && l.Text.Contains("TryReadIdentity(File.ReadAllText(filePath))")))
+            .Select(l => $"{l.File}:{l.Line}");
+
+        direct.Should().BeEmpty();
     }
 }

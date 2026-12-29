@@ -3,6 +3,7 @@ using System.Windows;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ItrqTool.Domain;
 using ItrqTool.Presentation.Services;
 using ItrqTool.Presentation.Views;
 using Serilog;
@@ -19,6 +20,19 @@ public partial class App : System.Windows.Application
 
         // The editor window has no owner; the application ends with the main window (MainWindow asks about unsaved tabs).
         ShutdownMode = ShutdownMode.OnMainWindowClose;
+
+        // The configuration reader would silently garble the umlauts of a path in a file that is not UTF-8.
+        var settingsPath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+        try
+        {
+            if (File.Exists(settingsPath)) JsonTextFile.Read(settingsPath);
+        }
+        catch (NotUtf8Exception ex)
+        {
+            MessageBox.Show(ex.Message, "ItrqTool", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
 
         var config = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)

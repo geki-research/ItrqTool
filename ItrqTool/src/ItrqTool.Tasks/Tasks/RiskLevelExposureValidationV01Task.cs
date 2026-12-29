@@ -106,7 +106,7 @@ public sealed class RiskLevelExposureValidationV01Task : IWorkflowTask
             RleStructure structure, previousStructure;
             try
             {
-                structure = RleStructureLoader.Load(await File.ReadAllTextAsync(currentStructurePath, ct), Version);
+                structure = RleStructureLoader.Load(await JsonTextFile.ReadAsync(currentStructurePath, ct), Version);
             }
             catch (ConfigException ex)
             {
@@ -114,7 +114,7 @@ public sealed class RiskLevelExposureValidationV01Task : IWorkflowTask
             }
             try
             {
-                previousStructure = RleStructureLoader.Load(await File.ReadAllTextAsync(previousStructurePath, ct), Version);
+                previousStructure = RleStructureLoader.Load(await JsonTextFile.ReadAsync(previousStructurePath, ct), Version);
             }
             catch (ConfigException ex)
             {

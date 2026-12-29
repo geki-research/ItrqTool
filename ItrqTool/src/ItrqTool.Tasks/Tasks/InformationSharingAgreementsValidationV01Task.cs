@@ -108,7 +108,7 @@ public sealed class InformationSharingAgreementsValidationV01Task : IWorkflowTas
             IsaStructure structure, previousStructure;
             try
             {
-                structure = IsaStructureLoader.Load(await File.ReadAllTextAsync(currentStructurePath, ct), Version);
+                structure = IsaStructureLoader.Load(await JsonTextFile.ReadAsync(currentStructurePath, ct), Version);
             }
             catch (ConfigException ex)
             {
@@ -116,7 +116,7 @@ public sealed class InformationSharingAgreementsValidationV01Task : IWorkflowTas
             }
             try
             {
-                previousStructure = IsaStructureLoader.Load(await File.ReadAllTextAsync(previousStructurePath, ct), Version);
+                previousStructure = IsaStructureLoader.Load(await JsonTextFile.ReadAsync(previousStructurePath, ct), Version);
             }
             catch (ConfigException ex)
             {

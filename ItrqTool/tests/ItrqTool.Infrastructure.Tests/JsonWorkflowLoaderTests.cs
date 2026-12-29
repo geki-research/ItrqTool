@@ -16,6 +16,31 @@ public sealed class JsonWorkflowLoaderTests
     private static JsonWorkflowLoader Loader(string path, string? workflowDataRoot = null) =>
         new(path, workflowDataRoot ?? DefaultWorkflowDataRoot, NullLogger<JsonWorkflowLoader>.Instance);
 
+    // ── Encoding ───────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void LoadAll_NotUtf8_IsAFailureWithTheReason_AndTheOtherFilesLoad()
+    {
+        var dir = TestWorkDir();
+        Directory.CreateDirectory(dir);
+        try
+        {
+            const string json = """{ "hierarchicalPath": "@", "name": "Prüfung", "tasks": [] }""";
+            File.WriteAllText(Path.Combine(dir, "bad.json"), json.Replace("@", "A:B"), System.Text.Encoding.Latin1);
+            File.WriteAllText(Path.Combine(dir, "good.json"), json.Replace("@", "C"));
+            // Its working folder contains the refused workflow's, whose results it would delete.
+            File.WriteAllText(Path.Combine(dir, "outer.json"), """{ "hierarchicalPath": "A", "name": "B", "tasks": [] }""");
+
+            var result = Loader(dir).LoadAll();
+
+            result.Workflows.Should().ContainSingle().Which.Name.Should().Be("Prüfung");
+            result.Failures.Should().HaveCount(2);
+            result.Failures.Single(f => f.FilePath.EndsWith("bad.json")).ErrorMessage.Should()
+                .EndWith("bad.json' is not saved as UTF-8. Save it as UTF-8 and try again.");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
     // ── Constructor validation ─────────────────────────────────────────────────
 
     [Fact]

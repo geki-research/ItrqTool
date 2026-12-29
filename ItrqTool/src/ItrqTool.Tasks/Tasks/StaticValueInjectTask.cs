@@ -65,7 +65,7 @@ public sealed class StaticValueInjectTask : IWorkflowTask
 
             // 3. Parse the values file — fail before any workbook IO.
             _logger.LogInformation("values file: {Path}", valuesPath);
-            var parsed = StaticValueFileParser.Parse(File.ReadAllText(valuesPath));
+            var parsed = StaticValueFileParser.Parse(JsonTextFile.Read(valuesPath));
             if (parsed.Errors.Count > 0)
             {
                 _logger.LogError("values file '{Path}' has {Count} error(s)", valuesPath, parsed.Errors.Count);

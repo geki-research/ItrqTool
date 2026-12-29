@@ -84,7 +84,7 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
             // Change 1: a config that deserializes to null (file empty or literal `null`) is a
             // hard error. Intercept it at the deserialization site, before the Change-2 branch,
             // so null never falls through to the zero-content Warning.
-            var previousConfigJson = await File.ReadAllTextAsync(previousConfigPath, ct);
+            var previousConfigJson = await JsonTextFile.ReadAsync(previousConfigPath, ct);
             var previousConfig = DiffLayoutFile.Parse<ControlLevelQuestionsConfig>(previousConfigJson, previousConfigPath);
             if (previousConfig is null)
             {
@@ -94,7 +94,7 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
-            var currentConfigJson = await File.ReadAllTextAsync(currentConfigPath, ct);
+            var currentConfigJson = await JsonTextFile.ReadAsync(currentConfigPath, ct);
             var currentConfig = DiffLayoutFile.Parse<ControlLevelQuestionsConfig>(currentConfigJson, currentConfigPath);
             if (currentConfig is null)
             {

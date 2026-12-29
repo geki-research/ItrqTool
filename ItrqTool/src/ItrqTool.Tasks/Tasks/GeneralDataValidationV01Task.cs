@@ -142,7 +142,7 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             GdStructure structure;
             try
             {
-                var structureJson = await File.ReadAllTextAsync(currentStructurePath, ct);
+                var structureJson = await JsonTextFile.ReadAsync(currentStructurePath, ct);
                 structure = GdStructureLoader.Load(structureJson, "v01");
             }
             catch (ConfigException ex)
@@ -157,7 +157,7 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             GdStructure previousStructure;
             try
             {
-                var json = await File.ReadAllTextAsync(previousStructurePath, ct);
+                var json = await JsonTextFile.ReadAsync(previousStructurePath, ct);
                 previousStructure = GdStructureLoader.Load(json, "v01");
             }
             catch (ConfigException ex)
@@ -178,7 +178,7 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             {
                 try
                 {
-                    var allowedEmptyJson = await File.ReadAllTextAsync(allowedEmptyPath, ct);
+                    var allowedEmptyJson = await JsonTextFile.ReadAsync(allowedEmptyPath, ct);
                     allowedEmpty = AllowedEmptyAnswerList.Load(allowedEmptyJson, structure.SchemaRef);
                 }
                 catch (ConfigException ex)
