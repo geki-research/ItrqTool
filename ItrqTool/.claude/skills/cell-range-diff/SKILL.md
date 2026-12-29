@@ -39,11 +39,10 @@ risk-level-exposure.json), filling in the parameters.
 - Value (always): cell text compared after Trim() — leading/trailing whitespace is not
   reported as a change (a documented relaxation of the conservative-input posture; internal
   differences still register).
-- DV + CF (only when compareScope == ValueAndDvCf): data-validation and conditional-
-  formatting compared via the Shared helpers (DvComparer.IsDvChangedFull,
-  CfComparer.IsCfChanged) and displayed via DvDisplayFormatter.FormatFull /
-  CfDisplayFormatter.Format (Excel-words display, "—" when none). A cell is changed iff
-  text, DV, or CF differs.
+- DV + CF (only when compareScope == ValueAndDvCf): compared and displayed via CellRules (see
+  diff-task-conventions), i.e. all conditional formats of a cell and the items behind a dropdown reference
+  (unreadable → Warning, only the reference is compared). A cell covered by a merged cell has no rules. A cell is
+  changed iff text, DV, or CF differs.
 - Reads cells through IExcelStructureReader.ReadCells(file, sheet, ranges) — the
   address-driven read added for this task, which (unlike ReadRows) returns every
   address in the range including blank cells and blank cells that carry only DV/CF (e.g. an

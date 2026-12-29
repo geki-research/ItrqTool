@@ -5,7 +5,7 @@ An overview of the on-demand skills defined under `.claude/skills/`. Each skill'
 names the skill explicitly. Sheet-specific specs and infrequent task guides live here, keeping
 `CLAUDE.md` to always-on governance; area conventions live in path-scoped rule files under `.claude/rules/`.
 
-Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill); updated 2026-12-14 (CLAUDE.md trimmed: pipeline entry points moved to `clq-validation-v02`; logging and workflow-grouping detail to `presentation-conventions`); updated 2026-12-15 (added `identity-check`); updated 2026-12-15 (`rlq-validation`: RLQ validation reads structure files + node parameters, like GD); updated 2026-12-17 (added `file-tasks`: SelectFileFromFolderSource, output-name placeholders, sink placeholder rename); updated 2026-12-17 (validation `RequestedData` convention and the `requestedDataNotApplicable` node parameter of every validation task, documented in `clq-validation-v02`); updated 2026-12-17 (GD/RLQ `cross-year.answer-deviation`: Information by default, new message quoting both values and the material-change answer — `rlq-validation`, `gd-validation`); updated 2026-12-17 (GD/RLQ optional `deviationMinimumValue` node parameter: the deviation is checked only when the larger absolute value reaches it); updated 2026-12-17 (GD/RLQ `input-cell.material-change.missing` message: `Material change of definition: No answer provided.`); updated 2026-12-17 (CLAUDE.md split: area conventions moved to path-scoped rule files in `.claude/rules/`); updated 2026-12-18 (RLQ validation: optional `allowedEmptyAnswersFullFilename`, the GD list now shared as `AllowedEmptyAnswerList` — `rlq-validation`, `gd-validation`); updated 2026-12-18 (CLQ validation: the same optional list — a listed question's blank answer, and on v02 its blank answer-stability rating, is not reported — `clq-validation`, `clq-validation-v02`).
+Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-validation-v02`, `auditor-change-runbook`); updated 2026-06-18 (added `presentation-conventions`, extracted from CLAUDE.md to keep it under the 40k always-on limit); updated 2026-06-25 (added `rlq-validation`); updated 2026-10-26 (added `inject-tasks`; drift fixes); updated 2026-12-07 (added `gd-validation`; GD validation moved to one structure file per version); updated 2026-12-09 (added `json-editor`; `presentation-conventions` covers the new run-view/list buttons and the error handler); updated 2026-12-10 (`deployment`: README.txt replaced by `publish-assets/README.html` with a task library); updated 2026-12-10 (added `rle-validation`; `CellRangeDiff` parameter detail left to its skill); updated 2026-12-14 (CLAUDE.md trimmed: pipeline entry points moved to `clq-validation-v02`; logging and workflow-grouping detail to `presentation-conventions`); updated 2026-12-15 (added `identity-check`); updated 2026-12-15 (`rlq-validation`: RLQ validation reads structure files + node parameters, like GD); updated 2026-12-17 (added `file-tasks`: SelectFileFromFolderSource, output-name placeholders, sink placeholder rename); updated 2026-12-17 (validation `RequestedData` convention and the `requestedDataNotApplicable` node parameter of every validation task, documented in `clq-validation-v02`); updated 2026-12-17 (GD/RLQ `cross-year.answer-deviation`: Information by default, new message quoting both values and the material-change answer — `rlq-validation`, `gd-validation`); updated 2026-12-17 (GD/RLQ optional `deviationMinimumValue` node parameter: the deviation is checked only when the larger absolute value reaches it); updated 2026-12-17 (GD/RLQ `input-cell.material-change.missing` message: `Material change of definition: No answer provided.`); updated 2026-12-17 (CLAUDE.md split: area conventions moved to path-scoped rule files in `.claude/rules/`); updated 2026-12-18 (RLQ validation: optional `allowedEmptyAnswersFullFilename`, the GD list now shared as `AllowedEmptyAnswerList` — `rlq-validation`, `gd-validation`); updated 2026-12-18 (CLQ validation: the same optional list — a listed question's blank answer, and on v02 its blank answer-stability rating, is not reported — `clq-validation`, `clq-validation-v02`); updated 2026-12-29 (diff skills: additional columns, exact text comparison, notices, shared matching and report parts — `diff-task-conventions`, `clq-diff`, `rlq-diff`, `gd-diff`, `cell-range-diff`).
 
 | Skill | Folder | One-line purpose |
 |---|---|---|
@@ -35,24 +35,16 @@ Generated: 2026-06-15; relocated to `docs/` and updated 2026-06-17 (added `clq-v
 Data). The "load when building or modifying any diff task" foundation that the three per-sheet
 skills defer to.
 
-**Summary:** Documents the shared **matching matrix**: base similarity computed on `QuestionText`
-only, plus contextual bonuses (+0.10 same section, +0.10 same number), Hungarian assignment for
-optimal one-to-one matching, and a 0.5 match threshold (below it, questions fall to Added/Removed).
-States the locked **base-vs-adjusted similarity invariant** (lesson 11): the reported
-`SimilarityScore`/`SecondBestSimilarity` is always the *base* score — bonuses disambiguate matching
-only and never leak into the user-visible number. Defines **DV (data validation) and CF (conditional
-formatting) capture, display, and comparison** rules read via `IExcelStructureReader`
-(`DataValidationType/Formula/Operator/Formula2`, `ConditionalFormattingType/Operator/Value/Value2`,
-with documented nulling rules — e.g. `DataValidationOperator` null for List/Custom/AnyValue).
-Display strings are computed in the task mapping layer via `DvDisplayFormatter.FormatFull` and
-`CfDisplayFormatter.Format` (Excel-words rendering, "—" when none). Comparison is
-**detect-everything with no muting** via `DvComparer.IsDvChangedFull` / `CfComparer.IsCfChanged`
-(the former List-CF mute has been removed). Inventories the `src/ItrqTool.Tasks/Shared/` helpers
-(extracted only after proving the per-sheet copies byte-identical) and explains the
-**duplicate-and-defer** philosophy: engines, parsers, Hungarian algorithm, `TextSimilarity`, and
-HTML scaffold stay duplicated per-sibling until proven convergent. Also covers the shared
-**sheet-order "Current sheet"/"Previous sheet" tabs** (derived in JS from existing arrays). The
-**abstraction-extraction trigger** is the 4th sheet (Risk Level Exposure).
+**Summary:** The configured sections are the boundaries: **everything inside is compared, nothing outside is**; rows
+outside, unnamed columns and sheets only one workbook has are named in one notice. Covers the **strict layout files**
+(unknown fields stop the task) with the optional `additionalColumns`, paired by name; the shared **matching**
+(`QuestionMatcher`: base similarity on `QuestionText` only, +0.10 section / +0.10 number bonuses, identical text always
+wins, 0.5 threshold) with the locked **base-vs-adjusted similarity invariant** (lesson 11); **exact text comparison**
+(only the line-break style is ignored); **moved questions vs renamed sections**; and **DV (data validation) and CF
+(conditional formatting) capture, display and comparison** with no muting, including the items behind dropdown
+references, all formats of a cell, and merged cells. Inventories the `src/ItrqTool.Tasks/Shared/` helpers and describes
+the shared report parts: cell table with addresses, visible spaces, filter by kind of change, notices, and the
+**sheet-order "Current sheet"/"Previous sheet" tabs**.
 
 ---
 
@@ -65,12 +57,12 @@ HTML scaffold stay duplicated per-sibling until proven convergent. Also covers t
 interactive HTML diff report. Takes **four required task parameters** plus an optional `reportTitle` (previous/current workbook full
 filenames + previous/current config JSON full filenames); each config is deserialized independently
 and applied only to its own workbook, so the two workbooks may differ structurally across audit
-years. Documents the **`AuditQuestion`** record (carries parsed question + captured DV/CF fields)
+years. Documents the **`AuditQuestion`** record (carries the parsed question + its compared cells)
 and its static prefix helpers — `ExtractNumber` returns the leading number token
 (`"1.2) text" → "1.2"`, null if none) and `StripPrefix` removes it (`→ "text"`); `QuestionText`
 holds stripped text, `OriginalText` the raw cell. A matched pair is **Changed or Unchanged only —
-no separate ValidationChange category**; `ChangedQuestion` carries `TextChanged` (true when
-similarity < 1.0), `NumberChanged`, `DvChanged`, `CfChanged` (no muting). Describes
+no separate ValidationChange category**; `ChangedQuestion` carries `TextChanged`,
+`NumberChanged`, `SectionChanged`, `ChapterChanged` and the changes per cell (no muting). Describes
 **`ControlLevelQuestionsConfig`** (defaults: SheetName `"Control Level Questions"`, TextColumn
 `"C"`, InputColumn `"D"`, plus `ChapterRows`, `SectionRows`, computed `ParsedSections`) and the
 **`sectionRows` format** `"<sectionRow>:<firstQuestionRow>-<lastQuestionRow>"` (1-based; sectionRow
@@ -87,16 +79,14 @@ tabs); the CLQ report has no explanation diff block.
 
 **Summary:** Structurally similar to CLQ but with deliberate divergences. The **`RiskLevelQuestion`**
 record has **no `ChapterName`** (RLQ has sections only) and **no `OriginalText`** (the number sits in
-its own column B, so there is no prefix to strip); it carries the same DV/CF fields as the other
-sheets. **`RiskLevelQuestionsConfig`** uses dedicated columns — `NumberColumn` (default `"B"`),
+its own column B, so there is no prefix to strip). **`RiskLevelQuestionsConfig`** uses dedicated columns — `NumberColumn` (default `"B"`),
 `TextColumn` (`"C"`), `AnswerColumn` (`"D"`), `ExplanationColumn` (`"E"`), `SectionRows`,
 `ParsedSections` — and has **no `ChapterRows`**; `sectionRows` uses the same format as CLQ. Parser
 reads the number directly from column B (no regex, trimmed, null if blank), text from C (no strip),
-explanation from E, DV/CF from column D, section name from C at the section row. The diff engine
-mirrors CLQ but adds an **`ExplanationChanged`** flag (computed post-match from a separate
-`TextSimilarity.Score` on the matched pair's explanations). **Locked design decision:**
+explanation from E, the answer cell from column D (`inputColumn` is accepted for `answerColumn`), section name from C at the section row. The diff engine
+mirrors CLQ but adds an **`ExplanationChanged`** flag (computed post-match). **Locked design decision:**
 `ExplanationPrompt` does **not** participate in the matching matrix (keeps "reported similarity is
-base question-text similarity" clean); an `ExplanationBonus` is a reserved one-line change if needed.
+base question-text similarity" clean).
 Takes **five parameters** (the four CLQ-style paths + optional `reportTitle`). Shares
 `HtmlQuestionDiffReportWriter` with CLQ, adding a per-changed-question **explanation diff block**.
 
@@ -117,13 +107,11 @@ explanation cells by `RowOffset`; a `ChangedQuestion` may flag `AnswerCellsChang
 **structure JSON** with its `sectionRows` **optional-rowspan shorthand**
 `"<sectionRow>:<startRow>(<rowspan>), ..."` where rowspan is inclusive and defaults to 1 (so `18(3)`
 spans 18–20, `21` ≡ `21(1)`). Covers `GeneralDataConfig` / `GeneralDataQuestionParser`, the
-**cell-inclusion rule** (a D/E/F or G cell joins iff its trimmed `TextValue` is non-empty — DV/CF on
-empty cells does not trigger inclusion; question text from column C of the first row only), the full
-record family (`AnswerCellChange`/`ExplanationCellChange` carrying old+new raw DV/CF;
-`AnswerCellChange` has a `Column`, explanation does not), and the diff engine's post-match
+**cell-inclusion rule** (a cell counts if it holds a text or a rule; number and text of further rows are
+compared as other cells), the full record family, and the diff engine's post-match
 `DiffAnswerCells`/`DiffExplanationCells` (cell present on one side only → add/remove with null
-old/new text). Uses its **own parallel writer** `HtmlGeneralDataDiffReportWriter` (own CSS/JS
-scaffold, duplicate-and-defer; six tabs). Five parameters, same shape as CLQ/RLQ. **Architectural
+old/new text). Uses its **own writer** `HtmlGeneralDataDiffReportWriter` (shared report parts;
+six tabs). Five parameters, same shape as CLQ/RLQ. **Architectural
 note:** GD exposes a *standalone* public parser (the "third-sibling trigger did not fire" — its
 multi-row model differs too much to safely share parser code; re-evaluate at the 4th sheet).
 

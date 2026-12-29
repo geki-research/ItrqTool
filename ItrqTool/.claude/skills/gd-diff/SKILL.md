@@ -1,6 +1,6 @@
 ---
 name: gd-diff
-description: General Data sheet diff task (GeneralDataDiffTask, TaskType "GeneralDataDiff"). The multi-row question model (a question spans multiple sheet rows with D/E/F answer cells and a G explanation cell), the structure-JSON format including the optional-rowspan shorthand, GeneralDataConfig / GeneralDataQuestionParser, the cell-inclusion rule, per-cell diffing (answer cells keyed by (RowOffset, Column), explanation cells by RowOffset), the full record family, the writer note (own parallel writer, duplicate-and-defer scaffold), the architectural note about GD exposing a standalone parser (the "third-sibling trigger did not fire" rationale), and the parameters. Load when working on the General Data diff, its config, parser, engine, per-cell diffing, or records. See also diff-task-conventions for the shared matching/DV/CF machinery.
+description: General Data sheet diff task (GeneralDataDiffTask, TaskType "GeneralDataDiff"). The multi-row question model (a question spans multiple sheet rows with D/E/F answer cells and a G explanation cell), the structure-JSON format including the optional-rowspan shorthand, GeneralDataConfig / GeneralDataQuestionParser, the cell-inclusion rule, per-cell diffing (answer cells keyed by (RowOffset, Column), explanation cells by RowOffset, other cells by role), the full record family, the writer note (own writer, shared report parts), the architectural note about GD exposing a standalone parser (the "third-sibling trigger did not fire" rationale), and the parameters. Load when working on the General Data diff, its config, parser, engine, per-cell diffing, or records. See also diff-task-conventions for the shared matching/DV/CF machinery.
 ---
 
 # General Data diff
@@ -19,27 +19,25 @@ column G. Shared matching/DV/CF machinery is in the `diff-task-conventions` skil
   formatter) and `ItrqTool.Tasks` (task orchestrator `GeneralDataDiffTask`)
 - **Default report title**: `"General Data Diff Report"`
 - **Default output filename**: `general-data-diff.html`
-- **Matching**: question-text-based with section (+0.10) and number (+0.10)
-  bonuses, match threshold 0.5 — mirrors RLQ engine. `QuestionText` only in the
-  matrix.
+- **Matching**: the shared `QuestionMatcher` on the question's first text cell.
 - **Per-cell diffing** (novel vs CLQ/RLQ): answer cells keyed by
-  `(RowOffset, Column)`; explanation cells keyed by `RowOffset`. A
+  `(RowOffset, Column)`; explanation cells keyed by `RowOffset`; `OtherCells` (number and question text of the
+  further rows, additional columns of every row) keyed by role and `RowOffset`. A
   `ChangedQuestion` may have `AnswerCellsChanged = true` and/or
-  `ExplanationCellsChanged = true` independently of `TextChanged` and
-  `NumberChanged`.
+  `ExplanationCellsChanged = true` and/or `OtherCellChanges` independently of
+  `TextChanged` and `NumberChanged`. Answer cells are paired by column **letter**: if an
+  answer column moves, its cells show up as gone and new.
 
 ## Writer
 
 `HtmlGeneralDataDiffReportWriter` (in `ItrqTool.Infrastructure.Reporting`) renders
 `HtmlDiffGeneralDataReportData` to a self-contained interactive HTML report — same
 JS-derives pattern and visual language as the CLQ/RLQ `HtmlQuestionDiffReportWriter`,
-with its **own copy of the CSS/JS scaffold (duplicate-and-defer; not shared)**. Six
+sharing `DiffReportParts` (see `diff-task-conventions`). Six
 tabs: added / removed / changed / unchanged / current-sheet / previous-sheet.
 Multi-row questions render their answer (D/E/F) and explanation (G) cells as a
-compact per-cell list; changed questions render a per-cell diff grid (cell coord,
-label old→new with word-diff, DV old→new, CF old→new). Registered in
-CompositionRoot. The Phase 2a `StubHtmlGeneralDataDiffReportWriter` has been
-removed.
+compact per-cell list; changed questions render a per-cell diff grid (cell address,
+text old→new with word-diff, DV old→new, CF old→new). Registered in CompositionRoot.
 
 The Domain reporting record family consumed by this writer
 (`HtmlDiffGeneralDataReportData` and its `HtmlDiffGeneralData*` members) lives in
@@ -82,7 +80,8 @@ for signatures.
   "sectionRows": [
     "13:14, 15, 16(1), 17(1), 18(3), 21(2)",
     "26:27(4), 31"
-  ]
+  ],
+  "additionalColumns": { "materialChange": "H" }
 }
 ```
 
@@ -96,23 +95,22 @@ is inclusive of the start row (so `18(3)` spans rows 18, 19, 20). The
 `GeneralDataAnswerCell`, `GeneralDataExplanationCell`, `GeneralDataQuestion` — see
 `src/ItrqTool.Tasks/GeneralDataDiff/GeneralDataQuestion.cs` (source authoritative for
 signatures). Each answer (D/E/F) and explanation (G) cell carries the captured DV/CF
-fields (`DvType`/`DvFormula`/`CfOperator` + `DvOperator`/`DvFormula2`/`CfType`/`CfValue`/`CfValue2`;
-semantics in `diff-task-conventions`). A `GeneralDataQuestion` spans multiple sheet
+fields, and `Rules` as the `CellRules` to compare. A `GeneralDataQuestion` spans multiple sheet
 rows: `RowNumberLabels` holds the per-row column-B values and the question owns its
-`AnswerCells` and `ExplanationCells`.
+`AnswerCells`, `ExplanationCells` and `OtherCells`.
 
 ## Config and parser
 
 `GeneralDataConfig` (in `ItrqTool.Tasks.GeneralDataDiff`) parses its `SectionRows`
 strings into `IReadOnlyList<SectionDefinition>` via the `ParsedSections` derived
-property. `GeneralDataQuestionParser.Parse(rows, config)` is a public static
+property. `GeneralDataQuestionParser.Parse(rows, config, messages, …)` is a public static
 method that walks each section's enumerated questions and produces the list of
 `GeneralDataQuestion`.
 
-**Cell inclusion rule**: a D/E/F or G cell joins its list iff `TextValue` is
-non-empty after trimming (DV/CF on otherwise empty cells does NOT trigger
-inclusion). Question text comes from column C of the question's first row only;
-continuation rows' column C is ignored.
+**Cell inclusion rule**: a cell joins its list if it holds a text **or a rule** (DV or CF) and is not covered by
+a merged cell: the input cells of an empty workbook can be blank and still carry the rule the auditor changed. Texts
+are kept as written. The question text comes from column C of the first row; a number or text in columns B/C of a
+further row is one of the `OtherCells`.
 
 ## Task-internal records (`ItrqTool.Tasks.GeneralDataDiff`)
 
@@ -121,33 +119,25 @@ continuation rows' column C is ignored.
 `src/ItrqTool.Tasks/GeneralDataDiff/GeneralDataDiffResult.cs` (source authoritative
 for signatures). Notes that the signatures alone don't make obvious:
 
-- `AnswerCellChange` / `ExplanationCellChange` carry the **old and new** captured
-  DV/CF fields in raw form (type, operator, both formulas/values) plus the
-  `TextChanged` / `DvChanged` / `CfChanged` flags; the mapping layer formats them to
-  display strings (see `diff-task-conventions` "Display"). `AnswerCellChange` also has
-  a `Column` field; `ExplanationCellChange` does not (always column G).
+- `AnswerCellChange` / `ExplanationCellChange` carry the **old and new cell** (null when only one year has it) plus
+  the `TextChanged` / `DvChanged` / `CfChanged` flags; the mapping layer formats the rules. `AnswerCellChange` also has
+  a `Column` field; the explanation column of each year is in the report data (`PreviousExplanationColumn`, …).
 - `ChangedQuestion` flags `AnswerCellsChanged` / `ExplanationCellsChanged`
   independently of `TextChanged` / `NumberChanged`.
 - `UnchangedQuestion.Question` is the **new-year** (current-side) question;
-  `PreviousRowNumber` is the matched **old-year** question's sheet row.
+  `PreviousQuestion` is the matched **old-year** one.
 
 ## Diff engine
 
 `GeneralDataDiffEngine.Diff(oldQuestions, newQuestions)` in
-`ItrqTool.Tasks.GeneralDataDiff`. Mirrors the RLQ engine: base similarity matrix
-on `QuestionText`, contextual bonuses (section +0.10, number +0.10), Hungarian
-assignment, match threshold 0.5. `SimilarityScore` in results is always the
-**base** score (no bonuses — see the base-vs-adjusted invariant in
-`diff-task-conventions`).
+`ItrqTool.Tasks.GeneralDataDiff`; matching, texts and moved/renamed sections as in `diff-task-conventions`.
 
 Per-cell diffing is invoked post-match via `DiffAnswerCells` and
 `DiffExplanationCells`:
 
 - Answer cells keyed by `(RowOffset, Column)`.
 - Explanation cells keyed by `RowOffset`.
-- DV and CF comparison mirror RLQ/CLQ: full detect-everything comparison via
-  `DvComparer.IsDvChangedFull` / `CfComparer.IsCfChanged`, no muting (the former
-  List DV → CF mute has been removed).
+- Other cells via `DiffCells.Compare`. DV and CF via `CellRules`, no muting.
 - A cell present on one side but absent on the other is reported as an add/remove
   change entry with a null `OldText` or `NewText`.
 
@@ -177,7 +167,4 @@ public static class (`GeneralDataQuestionParser`) rather than embedding it as a
 private static method on the task class. The "third-sibling abstraction trigger"
 did NOT fire: GD's multi-row question structure is sufficiently different from
 CLQ/RLQ's one-row-per-question model that sharing parser code would force
-accidental coupling. Re-evaluate at the fourth sheet (Risk Level Exposure).
-
-The cross-sheet "Shared DV helpers" / duplicate-and-defer material lives in
-`diff-task-conventions`.
+accidental coupling.

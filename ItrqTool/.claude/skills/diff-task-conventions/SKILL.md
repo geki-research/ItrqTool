@@ -1,6 +1,6 @@
 ---
 name: diff-task-conventions
-description: Cross-sheet diff machinery shared by all questionnaire diff tasks (CLQ, RLQ, General Data). The matching-matrix design (QuestionText-only base similarity, +0.10 section and +0.10 number contextual bonuses, Hungarian assignment, base-vs-adjusted similarity invariant, match threshold 0.5); DV (data validation) and CF (conditional formatting) capture, display, and comparison rules; the src/ItrqTool.Tasks/Shared helper inventory (DvDisplayFormatter, DvComparer); the duplicate-and-defer implementation philosophy and the 4th-sheet (Risk Level Exposure) abstraction-extraction trigger. Load when building or modifying any diff task, its diff engine, similarity matrix, or DV/CF handling.
+description: Cross-sheet diff machinery shared by all questionnaire diff tasks (CLQ, RLQ, General Data). What is compared inside the configured sections and what is only named in a notice; the strict layout files with additionalColumns; the matching (QuestionMatcher, identical text always wins, +0.10 section and +0.10 number bonuses, base similarity only is reported, threshold 0.5); exact text comparison; moved questions vs renamed sections; DV (data validation) and CF (conditional formatting) capture, display and comparison incl. items behind dropdown references, several formats per cell and merged cells; the src/ItrqTool.Tasks/Shared helper inventory; the shared report parts (cell table, filter, notices, sheet-order tabs). Load when building or modifying any diff task, its layout file, engine, matching, DV/CF handling or report.
 ---
 
 # Diff task conventions (cross-sheet)
@@ -8,48 +8,77 @@ description: Cross-sheet diff machinery shared by all questionnaire diff tasks (
 This skill documents the machinery shared by every questionnaire diff task —
 `ControlLevelQuestionDiffTask` (CLQ), `RiskLevelQuestionDiffTask` (RLQ), and
 `GeneralDataDiffTask` (GD). Per-sheet specifics live in `clq-diff`, `rlq-diff`,
-and `gd-diff`. This is the home that Phase B.2 will extend with the full DV+CF
-capture rules.
+and `gd-diff`.
+
+The diffs are step 2 of the yearly audit work: this year's empty auditor workbook against last year's, to find
+**visible and invisible** changes. Input cells there hold placeholders or are blank with a rule on them.
 
 The Domain reporting record families consumed by the HTML writers live under
 `src/ItrqTool.Domain/Reporting/` (authoritative for signatures):
 `HtmlDiffReportData.cs` (CLQ/RLQ report shape), `IHtmlReportWriter.cs`,
 `HtmlDiffGeneralDataReportData.cs` (GD report shape),
-`IHtmlGeneralDataDiffReportWriter.cs`.
+`IHtmlGeneralDataDiffReportWriter.cs`, and `HtmlDiffCells.cs` (cells, cell changes, renames of both).
 
 ---
 
-## The matching matrix (shared by all three diff engines)
+## What is compared, and what is only named
 
-Each diff engine builds a similarity matrix between previous-year and
-current-year questions, then runs Hungarian assignment to pick the optimal
-one-to-one matching.
+The configured sections are the boundaries. **Everything inside is compared; nothing outside is.** What is left
+out is named once, as Info in the messages and in the report ("Not covered by this comparison"):
+`DiffSheetReader.FindUncovered` lists per workbook the rows with text outside the sections, texts next to a
+section or chapter name, and columns with content or a rule that the layout file does not name, plus the
+sheets only one workbook has. `PairAdditionalColumns` adds the column names only one layout file has.
 
-- **Base similarity is computed on `QuestionText` only.** No other text field
-  participates in the matrix.
-- **Contextual bonuses** are added on top of the base score during matrix
-  construction:
-  - **+0.10** when the two questions share the same section.
-  - **+0.10** when the two questions share the same question number.
-- **Hungarian assignment** selects the optimal matching from the bonused matrix.
-- **Match threshold 0.5**: a candidate pair below this (bonused) score is not
-  matched — the questions fall into Added / Removed instead.
+Per question: number, text, section (CLQ also chapter), and per cell text, DV and CF of the answer cell(s), the
+requested explanation and the additional columns. A row that the layout declares and the sheet does not have is
+an Error in the messages; the task still succeeds.
+
+`DiffSheetReader.ReadRows` completes `ReadRows` by one `ReadCells` block over the question rows, because the row
+read leaves out blank cells that only hold a rule.
+
+**Cells covered by a merged cell are not compared** (`ExcelCellStructure.IsCoveredByMerge`): text and rules left
+there have no effect.
+
+## Layout files
+
+One JSON file per workbook, read by `DiffLayoutFile.Parse<T>`; the config classes implement `IDiffLayout`.
+
+- `additionalColumns` (optional): `{ "<name>": "<column letter>" }`. The names are free, except the four roles
+  the diffs use themselves (`DiffCells.OwnRoles`). The years are paired **by name**, so a column may move.
+- An unknown or repeated field, a column named twice, or something that is no column letter stops the task
+  (`Succeeded: false`); all problems of a kind are named. A silently ignored field would leave a column uncompared.
+- A new config property with a setter is automatically a known field.
+
+---
+
+## Matching and changes (shared by all three diff engines)
+
+`QuestionMatcher.Match` pairs the questions one to one: text similarity per pair (computed in parallel), then
+Hungarian assignment.
+
+- **Base similarity is computed on `QuestionText` only.** No other text field takes part.
+- **Bonuses** only help the assignment: **+0.10** for the same section, **+0.10** for the same question number.
+- **Identical text always wins**: a pair with exactly the same text outweighs any combination of other pairs; next
+  come texts that are the same apart from case and spacing.
+- **Match threshold 0.5** on the score with bonuses; below it the questions are Added / Removed.
 
 ### The base-vs-adjusted similarity invariant (lesson 11)
 
-**The `SimilarityScore` reported in every result record is always the BASE
-score — never the bonused/adjusted score used for assignment.** The bonuses
-exist only to disambiguate the matching; they must not leak into the number the
-user sees. `SecondBestSimilarity` likewise reports a base score. Keeping the
-reported similarity equal to base text similarity is a locked invariant: it
-keeps "reported similarity is base question-text similarity" true across all
-sheets. Symmetric extensions (e.g. an `ExplanationBonus`) are reserved for the
-matrix-construction step only; they never change the reported score.
+**The `SimilarityScore` reported in every result record is always the BASE score, never the one with bonuses.**
+`SecondBestSimilarity` likewise.
 
-Per-sibling the engines are duplicated: CLQ's `QuestionDiffEngine`, RLQ's
-`QuestionDiffEngine`, and `GeneralDataDiffEngine`. The Hungarian-algorithm
-helper and `TextSimilarity` are likewise duplicated per-sibling (see
-duplicate-and-defer below).
+### Texts
+
+`DiffText.Same`: exact, including case and spacing. Only the line-break style (CR LF, CR, LF) is ignored. The
+similarity never decides whether a text changed: it ignores case and spacing, so it is 1.0 for such changes.
+Question numbers are compared trimmed.
+
+### Moved or renamed
+
+`HeaderRenames`: a section (or chapter) is **renamed** when its old name is gone, the new name did not exist
+before, and all its matched questions went from the one to the other. That is reported once above the tabs, the
+questions are not flagged. In every other case a question under another name has **moved** (`SectionChanged`,
+`ChapterChanged`), and the report shows both names.
 
 ---
 
@@ -63,6 +92,10 @@ Diff tasks read raw cell content and Excel structural metadata via
 - `DataValidationFormula` — raw DV formula string (`dv.Value` == `dv.MinValue`
   from ClosedXML). Inline lists look like `"\"Yes,No,N/A\""`; range refs look
   like `"Sheet!$A$1:$A$5"`. Null if no DV rule applies.
+- `ConditionalFormats` — **all** conditional formats that apply to the cell, in priority order (type, operator, two
+  values each); null when none applies. The diffs use this list; the four single members below describe its first
+  entry and serve the other tasks.
+- `IsCoveredByMerge` — true for a cell of a merged range other than its first one.
 - `ConditionalFormattingOperator` — name of the ClosedXML `XLCFOperator` enum
   value for the first matching conditional format, or null if none applies.
 - `DataValidationOperator` — `dv.Operator.ToString()`; **null for `List`,
@@ -83,12 +116,14 @@ Diff tasks read raw cell content and Excel structural metadata via
 
 ### Display
 
-Display strings are computed in the task-class mapping layer and stored in the
-`*Display` fields of the reporting records (the writers render those strings
+`CellRules` holds the rules of one cell and offers `DvDisplay` / `CfDisplay`. The task-class mapping layer
+(`DiffReportMapping` and per task) stores them in the `*Display` fields of the reporting records (the writers render those strings
 verbatim; no raw operator/type survives in a reporting record).
 
 - **DV** — `DvDisplayFormatter.FormatFull(dvType, dvOperator, dvFormula, dvFormula2)`:
-  - `null` type or `AnyValue` → `"—"`.
+  - `null` type or `AnyValue` → `"—"`. The overload with `listItems`, which the diffs use, shows `AnyValue` as
+    `"Any value"` (a rule that only has an input message) and appends the items behind a reference:
+    `"List: Lists!$A$1:$A$2 (A | B)"`.
   - `List` → `"List"`, `"List: A | B | C"` (inline list parsed out), or
     `"List: <ref>"` (range reference).
   - `Custom` → `"Custom: <formula>"`.
@@ -103,7 +138,9 @@ verbatim; no raw operator/type survives in a reporting record).
   - `CellIs` → `"{operator} {value}"` (e.g. `"greater than 5"`); for
     `Between`/`NotBetween`, `"{value} and {value2}"`.
   - `Expression` → `"Formula: <value>"`.
-  - any other CF type → the type name (non-throwing fallback).
+  - text conditions → `text contains "<"` etc.; blank, error and duplicate conditions in words.
+  - any other CF type → the type name, with its values if it has any (non-throwing fallback).
+  - `FormatAll` joins all formats of a cell with `"; "`.
 
 (`FormatDv`, the old 2-arg type-name-only DV formatter, was retired in favour of
 `FormatFull`.)
@@ -116,10 +153,13 @@ Comparison is on the **raw** captured fields, via the shared comparers:
 - **DV** (`DvComparer.IsDvChangedFull`): changed if **any** of type, operator,
   first value (`DvFormula`), or second value (`DvFormula2`) differs. For `List`
   DV, members are compared by **parsed-member value equality** (order- and
-  formatting-insensitive), not raw-formula string equality. Date/Time DV detection
+  formatting-insensitive), not raw-formula string equality. **Items behind a reference** (range or defined name)
+  are read by `DiffSheetReader.ReadLists` and count as part of the rule: the reference can stay the same while the
+  list changes. If they cannot be read, a Warning says that only the reference was compared. Date/Time DV detection
   runs on the **raw Excel serial** — display conversion does not affect detection.
 - **CF** (`CfComparer.IsCfChanged`): changed if **any** of type, operator, first
-  value (`CfValue`), or second value (`CfValue2`) differs.
+  value (`CfValue`), or second value (`CfValue2`) differs, in any format of the cell; one more, one less or another
+  order counts too. How a format looks (colours) is not compared.
 - **No muting whatsoever.** The former List-CF mute (CF ignored when the old DV
   type was `"List"`) has been **removed**. CF on List/dropdown cells is compared
   like any other cell. This applies uniformly to CLQ, RLQ, and GD.
@@ -128,29 +168,31 @@ Comparison is on the **raw** captured fields, via the shared comparers:
 
 ## Shared helpers — `src/ItrqTool.Tasks/Shared/`
 
-These were extracted from the three per-sheet copies into `ItrqTool.Tasks.Shared`
-**only after proving the three copies were byte-identical**:
+| Helper | Purpose |
+|---|---|
+| `DiffLayoutFile`, `IDiffLayout` | strict reading of the layout files |
+| `DiffSheetReader` | rows incl. blank cells with a rule, dropdown items, notices, additional columns |
+| `DiffCells`, `DiffCell`, `DiffCellChange` | one cell of a question by role and row offset, and its comparison |
+| `CellRules` | DV rule with items plus all CFs of a cell: comparison and display |
+| `DiffText` | text equality |
+| `QuestionMatcher`, `TextSimilarity`, `HungarianAlgorithm` | matching (`QuestionnaireValidation.Alignment` has its own copy for the validators) |
+| `HeaderRenames` | renamed vs moved |
+| `DiffReportMapping` | shared mapping to the report records and messages |
+| `DvComparer`, `CfComparer`, `DvDisplayFormatter`, `CfDisplayFormatter` | field-level comparison and display; also used outside the diffs, so extend by overload |
 
-- `DvDisplayFormatter` — DV display formatting via `FormatFull` (the Excel-words
-  rendering described under "Display"). The old 2-arg `FormatDv` was retired.
-- `DvComparer` — comparison logic: `IsDvChangedFull`, list equality, inline-list
-  detection. The old 2-field `IsDvChanged` was retired.
-- `CfDisplayFormatter` — CF display formatting via `Format` (see "Display").
-- `CfComparer` — CF comparison via `IsCfChanged` (type/operator/both values; no
-  muting).
-
-All four are wired: the engines compare via `IsDvChangedFull`/`IsCfChanged`
-(B.2b), and the task-class mappings format via `FormatFull`/`CfDisplayFormatter.Format`
-(B.2c).
-
-The remaining per-sibling helpers — the Hungarian algorithm, `TextSimilarity`,
-the question parser, and the diff engine — **remain duplicated per-sibling**.
-Their structures diverge too much for safe shared extraction. The CSS/JS
-scaffold in the HTML writers also remains duplicate-and-defer (not shared).
+Records, parsers and the post-match comparison stay per sheet.
 
 ---
 
-## Sheet-order tabs (shared HTML writer behaviour)
+## Reports (shared HTML writer behaviour)
+
+`DiffReportParts` (Infrastructure) holds the CSS and JavaScript both writers use: the word diff, the cell table with
+real addresses, the notes above the tabs, the badges and the **filter by kind of change** in the Changed tab. If two
+texts have the same words, the spaces are compared and shown (`·`, `⍽` no-break space, `⇥`, `↵`, `[U+200B]`). Each
+page defines `cellsOf` and `cellChangesOf` for its data. All texts pass `escPlain` / `esc`.
+
+### Sheet-order tabs
+
 
 The CLQ/RLQ writer (`HtmlQuestionDiffReportWriter`) and the GD writer each render
 two additional tabs, **"Current sheet"** and **"Previous sheet"**, that show
@@ -164,16 +206,8 @@ track their parent entry's filter state.
 
 ---
 
-## Duplicate-and-defer philosophy & the abstraction-extraction trigger
+## Duplicate-and-defer
 
-The codebase deliberately tolerates duplication across the sibling diff tasks
-rather than abstracting prematurely. Shared code is extracted **only** after a
-duplication is proven identical and stable (as with `DvDisplayFormatter` /
-`DvComparer`). Divergent structures (engines, parsers, Hungarian, TextSimilarity,
-HTML scaffold) stay duplicated.
-
-**Abstraction-extraction trigger: the 4th sheet (Risk Level Exposure).** When the
-fourth diff sheet arrives, re-evaluate which per-sibling helpers have converged
-enough to share. The "third-sibling trigger" did NOT fire for General Data's
-parser (its multi-row model differs too much from the one-row-per-question model
-of CLQ/RLQ — see `gd-diff`); the fourth sheet is the next decision point.
+Shared code is extracted only after a duplication has proven identical and stable. That was the case for the matching,
+similarity, layout reading and report scripts of the three question diffs (package 2 of the bug hunt, 2026-12-29).
+What differs stays per sheet: records, parsers, and the General Data cell model (see `gd-diff`).

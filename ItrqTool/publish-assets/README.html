@@ -272,6 +272,14 @@ may use different layouts. Click <strong>Show JSON</strong> on the task's card f
       <code>"&lt;section header row&gt;:&lt;question start row&gt;(&lt;rows&gt;), &hellip;"</code>, e.g. <code>"4:5(2), 7"</code>.
       <code>5(2)</code> is a question on rows 5&ndash;6; a row without <code>(&hellip;)</code> is a one-row question.</li>
 </ul>
+<p>Everything inside the sections is compared: text, data validation (including the items of a dropdown list on
+another sheet) and conditional formatting of every column the file names. To compare more columns, list them in the
+optional field <code>additionalColumns</code> with a name of your choice, e.g.
+<code>"additionalColumns": { "materialChange": "F", "overallRiskLevel": "G" }</code>. The two years are paired by these
+names, so use the same names in both files; the letters may differ.</p>
+<p>What the comparison leaves out is listed at the top of the report under &ldquo;Not covered by this comparison&rdquo;: rows
+outside the sections, columns with content that the file does not name, and sheets that only one workbook has.
+A field the task does not know (for example a misspelt one) stops the task with an error.</p>
 
 <h2 id="editing">Editing in the app</h2>
 <ul>
@@ -362,7 +370,7 @@ file of that day.</p>
     "type": "ControlLevelQuestionDiff",
     "family": "Diff",
     "title": "Control Level Questions: previous year vs current year",
-    "summary": "Matches the questions of two Control Level Questions sheets by text and reports added, removed, changed and unchanged questions, including changes to numbering, data validation and conditional formatting. Produces an interactive HTML report.",
+    "summary": "Matches the questions of two Control Level Questions sheets by text and reports added, removed, changed and unchanged questions, including changes to numbering, sections, answer cells, data validation and conditional formatting. Produces an interactive HTML report.",
     "suggestedId": "clq-diff",
     "inputs": [],
     "outputs": [
@@ -380,13 +388,14 @@ file of that day.</p>
       {
         "parameters": ["previousConfigurationFullFilename", "currentConfigurationFullFilename"],
         "title": "Sheet layout",
-        "notes": "Both parameters take this format; use one file per year, or the same file twice if the layout did not change. The section 'Diff layout files' explains sectionRows.",
+        "notes": "Both parameters take this format; use one file per year, or the same file twice if the layout did not change. The section 'Diff layout files' explains sectionRows and additionalColumns.",
         "json": {
           "sheetName": "Control Level Questions",
           "textColumn": "C",
           "inputColumn": "D",
           "chapterRows": [3, 20, 35],
-          "sectionRows": ["4:5-7", "8:9-11"]
+          "sectionRows": ["4:5-7", "8:9-11"],
+          "additionalColumns": { "strengths": "E", "weaknesses": "F" }
         }
       }
     ]
@@ -413,14 +422,15 @@ file of that day.</p>
       {
         "parameters": ["previousConfigurationFullFilename", "currentConfigurationFullFilename"],
         "title": "Sheet layout",
-        "notes": "Both parameters take this format; use one file per year, or the same file twice if the layout did not change. The section 'Diff layout files' explains sectionRows.",
+        "notes": "Both parameters take this format; use one file per year, or the same file twice if the layout did not change. The section 'Diff layout files' explains sectionRows and additionalColumns.",
         "json": {
           "sheetName": "Risk Level Questions",
           "numberColumn": "B",
           "textColumn": "C",
           "answerColumn": "D",
           "explanationColumn": "E",
-          "sectionRows": ["4:5-12", "13:14-20"]
+          "sectionRows": ["4:5-12", "13:14-20"],
+          "additionalColumns": { "materialChange": "F", "overallRiskLevel": "G" }
         }
       }
     ]
@@ -447,14 +457,15 @@ file of that day.</p>
       {
         "parameters": ["previousConfigurationFullFilename", "currentConfigurationFullFilename"],
         "title": "Sheet layout",
-        "notes": "Both parameters take this format; use one file per year, or the same file twice if the layout did not change. The section 'Diff layout files' explains sectionRows.",
+        "notes": "Both parameters take this format; use one file per year, or the same file twice if the layout did not change. The section 'Diff layout files' explains sectionRows and additionalColumns.",
         "json": {
           "sheetName": "General Data",
           "numberColumn": "B",
           "textColumn": "C",
           "answerColumns": ["D", "E", "F"],
           "explanationColumn": "G",
-          "sectionRows": ["4:5(2), 7, 8(3)", "12:13, 14(2)"]
+          "sectionRows": ["4:5(2), 7, 8(3)", "12:13, 14(2)"],
+          "additionalColumns": { "materialChange": "H" }
         }
       }
     ]

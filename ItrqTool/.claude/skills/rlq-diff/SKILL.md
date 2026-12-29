@@ -21,13 +21,12 @@ Shared matching/DV/CF machinery is in the `diff-task-conventions` skill.
   `src/ItrqTool.Tasks/RiskLevelQuestionDiff/RiskLevelQuestion.cs` (source
   authoritative for signatures). Distinct from CLQ's `AuditQuestion`: **no**
   `ChapterName` (RLQ has sections only) and **no** `OriginalText` (the number is in
-  its own column, so there is no prefix to strip). It carries the same captured DV/CF
-  fields (`DvType`/`DvFormula`/`CfOperator` + `DvOperator`/`DvFormula2`/`CfType`/`CfValue`/`CfValue2`)
-  as the other sheets; semantics in `diff-task-conventions`.
+  its own column, so there is no prefix to strip). `Cells` holds the answer cell, the
+  rules of the explanation cell (its text is `ExplanationPrompt`) and the additional columns.
 - `RiskLevelQuestionsConfig` — see
   `src/ItrqTool.Tasks/RiskLevelQuestionDiff/RiskLevelQuestionsConfig.cs` (source
   authoritative for signatures). Fields and defaults: `SheetName`, `NumberColumn`
-  (default `"B"`), `TextColumn` (`"C"`), `AnswerColumn` (`"D"`), `ExplanationColumn`
+  (default `"B"`), `TextColumn` (`"C"`), `AnswerColumn` (`"D"`; the layout file may call it `inputColumn`, but not both), `ExplanationColumn`
   (`"E"`), `SectionRows`, and the computed `ParsedSections`. **No** `ChapterRows`.
 - Result records `AddedQuestion`, `RemovedQuestion`, `ChangedQuestion`,
   `UnchangedQuestion`, `DiffResult` — see
@@ -44,7 +43,8 @@ Shared matching/DV/CF machinery is in the `diff-task-conventions` skill.
   "textColumn": "C",
   "answerColumn": "D",
   "explanationColumn": "E",
-  "sectionRows": ["3:4-15", "16:17-42"]
+  "sectionRows": ["3:4-15", "16:17-42"],
+  "additionalColumns": { "materialChange": "F", "overallRiskLevel": "G" }
 }
 ```
 
@@ -58,32 +58,27 @@ format as CLQ. Throws `FormatException` on invalid entries (propagates through
   as-is; `null` if cell missing or whitespace.
 - Question text from column C (no prefix strip).
 - Explanation prompt from column E.
-- DV/CF metadata from column D, same `IExcelStructureReader` contract as CLQ.
+- Text, DV and CF of the answer cell and of the additional columns, and DV/CF of the explanation cell.
 - Section name read from column C on the row indicated by
   `SectionDefinition.SectionRow`.
 
 ## Diff engine
 
 `ItrqTool.Tasks.RiskLevelQuestionDiff.QuestionDiffEngine.Diff(prev, cur)`.
-Mirrors CLQ's engine with one structural difference: an `explanationChanged`
-flag is computed alongside `textChanged`, `numberChanged`, `dvChanged`,
-`cfChanged`, and flows into the result's `ChangedQuestion`.
+Mirrors CLQ's engine with one structural difference: an `ExplanationChanged` flag, and no chapter.
 
 The matching matrix uses `QuestionText` only with the existing +0.10
 section-match and +0.10 number-match contextual bonuses.
 **`ExplanationPrompt` does NOT participate in the matching matrix.** This is a
 deliberate decision: keeping the matching surface narrow preserves the "reported
-similarity is base text similarity" invariant. If a future failure mode shows
-that explanation similarity would have disambiguated text-similar questions,
-adding an `ExplanationBonus` is a one-line matrix-construction change.
+similarity is base text similarity" invariant.
 
 ### Matching surface narrowness — `ExplanationPrompt` in RLQ (locked design note)
 
 The RLQ diff engine's matching matrix uses `QuestionText` only, with the same
 section/number contextual bonuses as CLQ. `ExplanationPrompt` (the second text
 field per row in the RLQ schema) does NOT participate in matching; the
-`ExplanationChanged` flag is computed post-match from a separate
-`TextSimilarity.Score` call on the matched pair's explanation strings.
+`ExplanationChanged` flag is computed post-match (`DiffText.Same`).
 Rationale: keeps the "reported similarity is base question-text similarity"
 invariant clean, and avoids the question of whether explanation similarity should
 affect the reported `SimilarityScore` (it should not). Symmetric extensions are
@@ -105,7 +100,8 @@ RLQ produces the same interactive HTML report shape as CLQ (shares
 `HtmlQuestionDiffReportWriter`), with the addition of an **explanation diff block
 per changed question** (rendered inline in two columns on the Changed tab, driven
 by the `ExplanationChanged` flag and the `OldExplanation` / `NewExplanation`
-fields on the report's `HtmlDiffChangedQuestion`). The sheet-order tabs behave as
+fields on the report's `HtmlDiffChangedQuestion`). Added and removed questions show their
+requested explanation too. The sheet-order tabs behave as
 described in `diff-task-conventions`.
 
 ## Workflow JSON

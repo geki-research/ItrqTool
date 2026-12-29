@@ -31,17 +31,17 @@ Questions" sheet in a workbook.
 ## AuditQuestion
 
 `AuditQuestion` — see `src/ItrqTool.Tasks/ControlLevelQuestionDiff/AuditQuestion.cs`
-(source authoritative for signatures). Carries the parsed question plus the captured
-DV/CF fields (`DvType`/`DvFormula`/`CfOperator` and
-`DvOperator`/`DvFormula2`/`CfType`/`CfValue`/`CfValue2`); the DV/CF field semantics
-(e.g. `DvOperator` null for List/Custom/AnyValue, `DvFormula2` the Between/NotBetween
-upper bound) are documented in `diff-task-conventions`.
+(source authoritative for signatures). Carries the parsed question plus `Cells`: the
+answer cell and the additional columns (`DiffCell`, see `diff-task-conventions`).
 
 The question number is parsed out of the cell text prefix by the static helpers on
 `AuditQuestion`: `ExtractNumber` returns the leading number token
 (`ExtractNumber("1.2) text") → "1.2"`; no prefix → `null`) and `StripPrefix` returns
 the text with that prefix removed (`StripPrefix("1.2) text") → "text"`).
-`QuestionText` holds the stripped text; `OriginalText` holds the raw cell content.
+`QuestionText` holds the stripped text; `OriginalText` holds the raw cell content. A text
+change is decided on `TextAroundNumber` (the raw text without the digits of the number), so
+that spacing around the number and its ")" count as well; if only that part differs, the
+report shows the raw texts.
 
 ## DiffResult / ChangedQuestion / UnchangedQuestion
 
@@ -51,11 +51,11 @@ no muting (the former List-CF mute has been removed — see `diff-task-conventio
 
 `AddedQuestion`, `RemovedQuestion`, `ChangedQuestion`, `UnchangedQuestion`,
 `DiffResult` — see `src/ItrqTool.Tasks/ControlLevelQuestionDiff/QuestionDiffResult.cs`
-(source authoritative for signatures). `ChangedQuestion` carries the four change
-flags: `TextChanged` (true when `SimilarityScore < 1.0`), `NumberChanged`,
-`DvChanged`, and `CfChanged` (set on any CF type/operator/value difference — no
-muting). The reported `SimilarityScore` / `SecondBestSimilarity` are base
-text-similarity scores (see `diff-task-conventions`).
+(source authoritative for signatures). `ChangedQuestion` carries `TextChanged`,
+`NumberChanged`, `SectionChanged`, `ChapterChanged` and the `CellChanges` (text, DV and CF
+per cell; `DvChanged` / `CfChanged` are true if any cell has such a change). The reported
+`SimilarityScore` / `SecondBestSimilarity` are base text-similarity scores (see
+`diff-task-conventions`).
 
 ## ControlLevelQuestionsConfig
 
@@ -63,7 +63,7 @@ text-similarity scores (see `diff-task-conventions`).
 `src/ItrqTool.Tasks/ControlLevelQuestionDiff/ControlLevelQuestionsConfig.cs` (source
 authoritative for signatures). Config fields and defaults: `SheetName` (default
 `"Control Level Questions"`), `TextColumn` (`"C"`), `InputColumn` (`"D"`),
-`ChapterRows`, `SectionRows`, and the computed `ParsedSections` (parses `SectionRows`
+`ChapterRows`, `SectionRows`, `AdditionalColumns`, and the computed `ParsedSections` (parses `SectionRows`
 into `SectionDefinition`s; throws `FormatException` on the first invalid entry).
 
 ### SectionRows format
@@ -75,8 +75,8 @@ are 1-based Excel row numbers. Constraints:
 - `firstQuestionRow` must be greater than `sectionRow`.
 - `lastQuestionRow` must be ≥ `firstQuestionRow`.
 
-Rows not covered by any section range or chapter row are silently skipped during
-parsing. `ParsedSections` throws `FormatException` on the first invalid entry;
+Rows not covered by any section range or chapter row are not compared; the notice names
+them. `ParsedSections` throws `FormatException` on the first invalid entry;
 `ControlLevelQuestionDiffTask` catches it and returns `Succeeded: false` with the
 error message.
 
@@ -88,7 +88,8 @@ error message.
   "textColumn": "C",
   "inputColumn": "D",
   "chapterRows": [1, 15, 30],
-  "sectionRows": ["2:3-14", "16:17-29", "31:32-50"]
+  "sectionRows": ["2:3-14", "16:17-29", "31:32-50"],
+  "additionalColumns": { "strengths": "E", "weaknesses": "F" }
 }
 ```
 

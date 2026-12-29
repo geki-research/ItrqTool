@@ -23,14 +23,14 @@ the file. Index of type family → location:
 | Template writing (inject tasks): `IExcelTemplateWriter` (`Populate`, multi-sheet `PopulateSheets`, DV rules `ApplyValidationRules`), `CellWriteEntry`, `SheetWriteBatch`, `DvRuleSpec`, `DvWriteEntry`, `SheetRuleBatch` | `IExcelTemplateWriter.cs` |
 | JSON editor file port: `IEditableTextFileStore` (+ `EditableTextFile`, `FileStamp`, …) | `IEditableTextFileStore.cs` |
 | Validation output: `ValidationReport`, `ValidationFinding`, `ValidationCheck`, `FindingEvaluation`; checklist: `IFeedbackChecklistWriter`, `FeedbackChecklistRow`, `FeedbackChecklistWriterOptions`, `ChecklistColumn` | `Validation/*.cs` |
-| CLQ/RLQ reporting: `HtmlDiffReportData`, `HtmlDiffQuestion`, `HtmlDiffChangedQuestion`, `HtmlDiffUnchangedQuestion`, `IHtmlReportWriter` | `Reporting/HtmlDiffReportData.cs`, `Reporting/IHtmlReportWriter.cs` |
+| CLQ/RLQ reporting: `HtmlDiffReportData`, `HtmlDiffQuestion`, `HtmlDiffChangedQuestion`, `HtmlDiffUnchangedQuestion`, `IHtmlReportWriter`; shared with General Data: `HtmlDiffCell`, `HtmlDiffCellChange`, `HtmlDiffRename` | `Reporting/HtmlDiffReportData.cs`, `Reporting/HtmlDiffCells.cs`, `Reporting/IHtmlReportWriter.cs` |
 | General Data reporting: `HtmlDiffGeneralDataReportData` + `HtmlDiffGeneralData*` members, `IHtmlGeneralDataDiffReportWriter` | `Reporting/HtmlDiffGeneralDataReportData.cs`, `Reporting/IHtmlGeneralDataDiffReportWriter.cs` |
 | Cell-range reporting: `HtmlDiffCellRangeReportData`, `HtmlDiffCellRangeChangedCell`, `HtmlDiffCellRangeUnchangedCell`, `IHtmlCellRangeDiffReportWriter` | `Reporting/HtmlDiffCellRangeReportData.cs`, `Reporting/IHtmlCellRangeDiffReportWriter.cs` |
 | Identity check reporting: `HtmlIdentityCheckReportData` + `HtmlIdentity*` members, `IHtmlIdentityCheckReportWriter` | `Reporting/HtmlIdentityCheckReportData.cs`, `Reporting/IHtmlIdentityCheckReportWriter.cs` |
 
 Non-obvious semantics live where they apply: workflow identity/group derivation under "Workflow
 definition format" (`.claude/rules/workflows.md`); DV/CF capture, display and comparison (no muting — the old List-CF mute is
-gone, despite stale `CfChanged` comments in `HtmlDiffReportData.cs`/`RiskLevelQuestionDiffResult.cs`) and sheet-order tabs in the diff skills.
+gone) and sheet-order tabs in the diff skills.
 
 ### Changing a domain type signature
 1. Update the source in `src/ItrqTool.Domain/` (authoritative for signatures).

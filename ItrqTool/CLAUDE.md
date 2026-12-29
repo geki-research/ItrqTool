@@ -109,12 +109,12 @@ Severity model for input deviations:
 
 **Detect-everything (diff tasks).** The questionnaire diff tasks are *maximal
 change-detectors, not noise-reducers.* Every detected delta is surfaced:
-question-text and number changes, the full data-validation rule (type, operator,
-and both values), and the full conditional-formatting rule (type, operator, and
-both values). Blanket CF additions, wholesale renumbering, operator-only changes,
-second-value changes — all are reported. Muting "presentational noise" is
-explicitly **not** a goal; CF on List/dropdown cells is compared like any other
-(the former List-CF mute has been removed). When a delta is ambiguous, surface it.
+question text (exact, only the line-break style is ignored), number, section and chapter; and for every cell the
+layout file names its text, the full data-validation rule (type, operator, both values, the items behind a dropdown
+reference) and all its conditional formats. Blanket CF additions, wholesale renumbering, operator-only changes,
+case or spacing changes — all are reported. Muting "presentational noise" is explicitly **not** a goal. When a
+delta is ambiguous, surface it. The configured sections are the boundaries: what lies outside, and columns the
+layout file does not name, is not compared but named in one notice.
 
 This posture is upstream of all task design. New tasks default to
 strict validation; relaxations require justification documented
