@@ -78,6 +78,15 @@ public sealed partial class StaticFileSinkTask : IWorkflowTask
 
             var destination = Path.Combine(resolvedFolder, fileName);
 
+            // Only possible when the destination is the workflow's own working folder.
+            if (ctx.TakenOutputPaths.TryGetValue(Path.GetFullPath(destination), out var otherTask))
+            {
+                messages.Add(new(MessageSeverity.Error,
+                    $"The destination {destination} is the file of task '{otherTask}' in the workflow's working folder; it " +
+                    "would be replaced. Choose another destinationFolder or destinationFileName.", DateTimeOffset.Now));
+                return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+            }
+
             Directory.CreateDirectory(resolvedFolder);
 
             await using var src = new FileStream(

@@ -58,7 +58,7 @@ placeholders and the sink's `destinationFileName` placeholders: `file-tasks` ski
 **Output names** (`WorkflowGraph.ValidateOutputNames`, so the loader, the editor's live check and the `WorkflowSession`
 constructor all apply it): each is a plain Windows file name (`FileNameRule`; a placeholder counts as ordinary text), and
 no two outputs of a workflow have the same fixed name, ignoring case. Names known only during the run are compared by the
-session and, for a name the task picks itself, by the task: `file-tasks` skill. No task ever replaces another one's file.
+session and, for a name the task picks itself, by the task: `file-tasks` skill. No task replaces another one's file.
 
 **Input reference syntax:** `"taskId.outputKey"` — the loader splits on the first `.`.
 A task with no inputs declares `"inputs": {}`.
@@ -75,7 +75,7 @@ budget for output file names) is a load failure. Two checks compare files with e
 not `Check`: a duplicate identity (ignoring case, because Windows folder names do; the later file fails), and a workflow
 whose working folder contains another one's (path `A`, name `B` beside path `A:B`, name `C`): the first task of a run
 empties the folder including subfolders, so the **outer** workflow is not loaded; the inner ones are. An inner file with
-an error of its own counts too.
+an error of its own counts too, unless it is no valid JSON or its path or name is missing.
 
 **Grouping:** an explicit `"group"` field wins; otherwise a `hierarchicalPath` containing `:` becomes the group
 hierarchy in the list, and one without `:` appears under "Ungrouped". The leaf label is `name`. Exact rules:

@@ -69,6 +69,36 @@ public sealed class StaticFileSinkTaskTests
         }
     }
 
+    [Fact]
+    public async Task ExecuteAsync_DestinationIsAnEarlierTasksFile_FailsAndLeavesItAlone()
+    {
+        var workDir = TestWorkDir();
+        Directory.CreateDirectory(workDir);
+        try
+        {
+            var inputFile = Path.Combine(workDir, "b.txt");
+            var taken = Path.Combine(workDir, "a.txt");
+            File.WriteAllText(inputFile, "b");
+            File.WriteAllText(taken, "a");
+            var ctx = MakeCtx(workDir, inputFile, workDir, "A.txt") with
+            {
+                TakenOutputPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    { [taken] = "load-a", [inputFile] = "load-b" },
+            };
+
+            var result = await MakeTask().ExecuteAsync(ctx, CancellationToken.None);
+
+            result.Succeeded.Should().BeFalse();
+            result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error)
+                .Which.Text.Should().Contain("'load-a'");
+            File.ReadAllText(taken).Should().Be("a");
+        }
+        finally
+        {
+            try { Directory.Delete(workDir, recursive: true); } catch (IOException) { }
+        }
+    }
+
     // ── creates missing destination folder ───────────────────────────────────────
 
     [Fact]

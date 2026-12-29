@@ -63,8 +63,10 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
         {
             try
             {
-                var definition = ParseFile(filePath);
-                allIdentities.Add((filePath, definition.IdentitySegments));
+                var text = File.ReadAllText(filePath);
+                if (TryReadIdentity(text) is { } segments)
+                    allIdentities.Add((filePath, segments));
+                var definition = ParseText(text, filePath);
                 _ = new WorkflowGraph(definition);
                 ValidateResolvedPathLength(definition, _workflowDataRoot);
 
@@ -140,8 +142,22 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
         }
     }
 
-    private static WorkflowDefinition ParseFile(string filePath)
-        => ParseText(File.ReadAllText(filePath), filePath);
+    // Path and name alone, so that a mistake elsewhere in the file doesn't hide them. Null when they are missing or
+    // unusable, or when the text is no valid JSON.
+    private static IReadOnlyList<string>? TryReadIdentity(string json)
+    {
+        try
+        {
+            var dto = JsonSerializer.Deserialize<IdentityDto>(json, JsonOptions);
+            if (string.IsNullOrEmpty(dto?.HierarchicalPath) || string.IsNullOrEmpty(dto.Name))
+                return null;
+            return [.. dto.HierarchicalPath.Split(':'), dto.Name];
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     private static WorkflowDefinition ParseText(string json, string filePath)
     {
@@ -257,6 +273,13 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
         public string? Name { get; set; }
         public string? Group { get; set; }
         public List<TaskDto>? Tasks { get; set; }
+    }
+
+    private sealed class IdentityDto
+    {
+        public IdentityDto() { }
+        public string? HierarchicalPath { get; set; }
+        public string? Name { get; set; }
     }
 
     private sealed class TaskDto

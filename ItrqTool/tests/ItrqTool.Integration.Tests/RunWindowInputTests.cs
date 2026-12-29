@@ -54,7 +54,7 @@ public sealed class RunWindowInputTests : IDisposable
     [DllImport("kernel32")] private static extern bool CloseHandle(IntPtr handle);
     [DllImport("ole32")] private static extern int OleInitialize(IntPtr reserved);
 
-    private const uint LButtonDown = 0x201, LButtonUp = 0x202, MouseMove = 0x200, KeyDown = 0x100, KeyUp = 0x101, Close = 0x10, Timer = 0x113;
+    private const uint LButtonDown = 0x201, LButtonUp = 0x202, MouseMove = 0x200, KeyDown = 0x100, KeyUp = 0x101, SysKeyDown = 0x104, Close = 0x10, Timer = 0x113;
 
     // ── harness ────────────────────────────────────────────────────────────────
 
@@ -85,7 +85,9 @@ public sealed class RunWindowInputTests : IDisposable
             PostMessageW(_hwnd, LButtonUp, 0, at);
         }
 
-        public void PostEnterDown() => PostMessageW(_hwnd, KeyDown, 0x0D, 0x001C0001);
+        /// <param name="repeat">Windows sets this flag when the key was already down, i.e. when it is held.</param>
+        public void PostEnterDown(bool repeat = false)
+            => PostMessageW(_hwnd, KeyDown, 0x0D, repeat ? 0x401C0001 : 0x001C0001);
 
         public void PostEnterUp() => PostMessageW(_hwnd, KeyUp, 0x0D, unchecked((IntPtr)(int)0xC01C0001));
 
@@ -94,6 +96,8 @@ public sealed class RunWindowInputTests : IDisposable
             PostEnterDown();
             PostEnterUp();
         }
+
+        public void PostAltF4() => PostMessageW(_hwnd, SysKeyDown, 0x73, 0x203E0001);
 
         public void PostClose() => PostMessageW(_hwnd, Close, 0, 0);
 
@@ -124,11 +128,12 @@ public sealed class RunWindowInputTests : IDisposable
             while (Environment.TickCount64 < end && done?.Invoke() != true)
             {
                 if (!NextMessage(out var m)) { Thread.Sleep(1); continue; }
-                if (m.Id is LButtonDown or LButtonUp or KeyDown or KeyUp)
+                if (m.Id is LButtonDown or LButtonUp or KeyDown or KeyUp or SysKeyDown)
                 {
                     var keys = new byte[256];
                     GetKeyboardState(keys);
-                    keys[m.Id is LButtonDown or LButtonUp ? 1 : (int)m.W] = (byte)(m.Id is LButtonDown or KeyDown ? 0x80 : 0);
+                    keys[m.Id is LButtonDown or LButtonUp ? 1 : (int)m.W] = (byte)(m.Id is LButtonDown or KeyDown or SysKeyDown ? 0x80 : 0);
+                    keys[0x12] = (byte)(m.Id is SysKeyDown ? 0x80 : 0); // Alt
                     SetKeyboardState(keys);
                 }
                 var raw = new MSG { hwnd = m.Hwnd, message = (int)m.Id, wParam = m.W, lParam = m.L, time = (int)m.Time };
@@ -267,7 +272,8 @@ public sealed class RunWindowInputTests : IDisposable
         WithWindow(h =>
         {
             Input(h);
-            h.PumpUntil(() => h.Vm.Tasks[0].Status == TaskRowStatus.Completed, "the task takes no time");
+            // The window accepts input again, only Run is still locked: that lock is what this test is about.
+            h.PumpUntil(() => h.Vm.Tasks[0].Status == TaskRowStatus.Completed && !h.Vm.IsTaskRunning, "the task takes no time");
             Input(h);
             h.Pump(600);
             started.Should().Equal(["First"], "this was the second click of a double click");
@@ -288,7 +294,7 @@ public sealed class RunWindowInputTests : IDisposable
         {
             for (var i = 0; i < 40; i++)
             {
-                h.PostEnterDown();
+                h.PostEnterDown(repeat: i > 0);
                 h.Pump(30);
             }
             h.PostEnterUp();
@@ -297,6 +303,23 @@ public sealed class RunWindowInputTests : IDisposable
 
             h.PostEnter();
             h.PumpUntil(() => started.Count == 2, "a new key press starts the next task");
+        },
+        _ => [("First", () => { started.Add("First"); return Ok(); }), ("Second", () => { started.Add("Second"); return Ok(); })]);
+    }
+
+    // The key-up went to another window, e.g. a message box that opened meanwhile. The next press is a real one.
+    [Fact]
+    public void EnterAfterALostKeyUp_StartsTheNextTask()
+    {
+        var started = new List<string>();
+
+        WithWindow(h =>
+        {
+            h.PostEnterDown();
+            h.PumpUntil(() => started.Count == 1 && h.RunButton.IsEnabled, "the first task is over");
+
+            h.PostEnterDown();
+            h.PumpUntil(() => started.Count == 2, "the key was released in between");
         },
         _ => [("First", () => { started.Add("First"); return Ok(); }), ("Second", () => { started.Add("Second"); return Ok(); })]);
     }
@@ -362,14 +385,18 @@ public sealed class RunWindowInputTests : IDisposable
         _ => [("Slow copy", () => pending.Task)]);
     }
 
-    // The click waited while the window was frozen: closing now would hide the result.
-    [Fact]
-    public void CloseClickedWhileATaskBlocksTheWindow_IsDiscarded()
+    // The click waited while the window was frozen: closing now would hide the result. A task that ends with a file
+    // write hands the click over while it is, for a moment, still running.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CloseClickedWhileATaskBlocksTheWindow_IsDiscarded(bool endsWithFileWrite)
     {
         WithWindow(h =>
         {
             h.PostClick(h.RunButton);
-            h.Pump(500);
+            h.PumpUntil(() => h.Vm.Tasks[0].Status == TaskRowStatus.Completed && !h.Vm.IsTaskRunning, "the task ends");
+            h.Pump(100);
             h.Closed.Should().BeFalse();
             h.Dialogs.Confirms.Should().BeEmpty("the task is over, there is nothing to ask");
             h.Vm.Tasks[0].Status.Should().Be(TaskRowStatus.Completed);
@@ -378,7 +405,60 @@ public sealed class RunWindowInputTests : IDisposable
             h.Pump(100);
             h.Closed.Should().BeTrue();
         },
-        h => [("First", () => { h.PostClose(); Thread.Sleep(100); return Ok(); })]);
+        h => [("First", async () =>
+        {
+            h.PostClose();
+            Thread.Sleep(700);
+            if (endsWithFileWrite) await Task.Delay(100);
+            return await Ok();
+        })]);
+    }
+
+    [Fact]
+    public void AltF4WhileATaskRuns_AsksLikeTheCloseButton()
+    {
+        var pending = new TaskCompletionSource<TaskResult>();
+
+        WithWindow(h =>
+        {
+            h.Dialogs.ConfirmAnswer = false;
+            h.PostClick(h.RunButton);
+            h.PumpUntil(() => h.Vm.RunningTaskName is not null, "the task runs");
+
+            h.PostAltF4();
+            h.PumpUntil(() => h.Dialogs.Confirms.Count > 0, "the user is asked");
+            h.Closed.Should().BeFalse();
+            pending.SetResult(new TaskResult(true, [], TimeSpan.Zero));
+        },
+        _ => [("Slow copy", () => pending.Task)]);
+    }
+
+    // The session can be continued after a cancelled task, so the window must let the user do it.
+    [Fact]
+    public void TaskThatCancelsItself_CanBeRunAgain()
+    {
+        var runs = 0;
+
+        WithWindow(h =>
+        {
+            Dispatcher.CurrentDispatcher.UnhandledException += (_, e) => e.Handled = true;
+            h.PostClick(h.RunButton);
+            h.PumpUntil(() => runs == 1 && h.RunButton.IsEnabled, "Run is available again");
+            h.Vm.RunButtonLabel.Should().Be("Run next task", "the first task is done");
+
+            h.PostClick(h.RunButton);
+            h.PumpUntil(() => runs == 2 && h.RunButton.IsEnabled, "Run is available again");
+            h.Vm.RunButtonLabel.Should().Be("Run next task", "the second task has not run yet");
+            h.Vm.Tasks[1].Status.Should().Be(TaskRowStatus.Ready);
+
+            h.PostClick(h.RunButton);
+            h.PumpUntil(() => h.Vm.Tasks[1].Status == TaskRowStatus.Completed, "it runs this time");
+        },
+        _ =>
+        [
+            ("First", () => { runs++; return Ok(); }),
+            ("Second", () => ++runs == 2 ? throw new OperationCanceledException() : Ok()),
+        ]);
     }
 
     // An error outside the task itself must not leave the window locked.
@@ -391,7 +471,7 @@ public sealed class RunWindowInputTests : IDisposable
             Dispatcher.CurrentDispatcher.UnhandledException += (_, e) => { shown = e.Exception; e.Handled = true; };
 
             h.PostClick(h.RunButton);
-            h.Pump(300);
+            h.PumpUntil(() => shown is not null, "the error is reported");
 
             shown.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Be("no clock");
             h.Vm.Tasks[0].Status.Should().Be(TaskRowStatus.Failed);

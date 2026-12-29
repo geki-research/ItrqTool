@@ -753,8 +753,12 @@ public sealed class JsonWorkflowLoaderTests
         result.Failures.Select(f => Path.GetFileName(f.FilePath)).Should().BeEquivalentTo("a.json", "b.json");
     }
 
-    [Fact]
-    public void LoadAll_InnerWorkflowHasAnErrorOfItsOwn_OuterOneStillFails()
+    [Theory]
+    [InlineData("""[{"id": "a", "type": "T", "inputs": {"in": "ghost.out"}, "outputs": {}}]""")]
+    [InlineData("""[{"id": "a", "type": "T", "inputs": {"in": "nodot"}, "outputs": {}}]""")]
+    [InlineData("""[{"id": "a", "inputs": {}, "outputs": {}}]""")]
+    [InlineData("""[{"id": "a", "type": "T", "inputs": {}, "outputs": {}, "parameters": {"rank": 1}}]""")]
+    public void LoadAll_InnerWorkflowHasAnErrorOfItsOwn_OuterOneStillFails(string tasks)
     {
         var dir = TestWorkDir();
         Directory.CreateDirectory(dir);
@@ -763,7 +767,7 @@ public sealed class JsonWorkflowLoaderTests
             File.WriteAllText(Path.Combine(dir, "outer.json"),
                 """{"hierarchicalPath": "ITRQ", "name": "Stage 0", "tasks": []}""");
             File.WriteAllText(Path.Combine(dir, "inner.json"),
-                """{"hierarchicalPath": "ITRQ:Stage 0", "name": "RLQ", "tasks": [{"id": "a", "type": "T", "inputs": {"in": "ghost.out"}, "outputs": {}}]}""");
+                $$"""{"hierarchicalPath": "ITRQ:Stage 0", "name": "RLQ", "tasks": {{tasks}}}""");
 
             var result = Loader(dir).LoadAll();
 

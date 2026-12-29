@@ -629,7 +629,8 @@ public sealed class WorkflowSessionTests
         status.Should().Be(WorkflowSessionStatus.Failed);
         contexts.Should().NotContainKey("check", "it would replace the file of the first task");
         last!.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error)
-            .Which.Text.Should().Contain("'load'").And.Contain("'check'").And.ContainEquivalentOf("\"report.json\"");
+            .Which.Text.Should().Contain("'load'").And.Contain("'check'").And.ContainEquivalentOf("\"report.json\"")
+            .And.NotContain("[[fileNameExclExt]]", "only a task that picks its own file can fill that in");
     }
 
     [Fact]

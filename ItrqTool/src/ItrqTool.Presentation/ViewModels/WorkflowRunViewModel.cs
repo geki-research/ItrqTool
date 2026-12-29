@@ -281,11 +281,11 @@ public partial class WorkflowRunViewModel : ObservableObject
             RunningTaskName = null;
             await DrawAndHandleWaitingInputAsync();
             IsTaskRunning = false;
-        }
 
-        await WaitForTheSecondClickAsync(sinceClick.Elapsed);
-        // The user may have gone back and opened a workflow meanwhile; that one has set the button already.
-        if (ReferenceEquals(session, _session)) EnableRunIfReady();
+            await WaitForTheSecondClickAsync(sinceClick.Elapsed);
+            // The user may have gone back and opened a workflow meanwhile; that one has set the button already.
+            if (ReferenceEquals(session, _session)) EnableRunIfReady();
+        }
     }
 
     // The second click of a double click (or of a double tap on Enter) comes up to this long after the first one.
@@ -366,7 +366,8 @@ public partial class WorkflowRunViewModel : ObservableObject
 
         RunButtonLabel = _session.Status switch
         {
-            WorkflowSessionStatus.ReadyToRun => "Run first task",
+            WorkflowSessionStatus.ReadyToRun when _session.CurrentIndex == 0 => "Run first task",
+            WorkflowSessionStatus.ReadyToRun => "Run next task", // a later task was cancelled and can run again
             WorkflowSessionStatus.AwaitingReview => "Run next task",
             WorkflowSessionStatus.Running => "Running…",
             WorkflowSessionStatus.Completed => "Workflow completed",

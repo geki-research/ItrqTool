@@ -109,12 +109,14 @@ thread, so clicks and keys made meanwhile wait in the message queue and arrive w
   (`Dispatcher.Yield(ContextIdle)`: WPF empties the input queue before it runs something of that priority). A `finally`
   resets it, so an unexpected error cannot lock the window.
 - `MainWindow.OnPreviewMouseDown` / `OnPreviewKeyDown` discard clicks and keys while it is true, and a repeated Enter
-  (key held down) always. The JSON editor window is not affected.
+  (key held down: the flag in the key message, not `KeyEventArgs.IsRepeat`) always. Alt+F4 passes and is treated like the
+  close button. The JSON editor window is not affected.
 - Run becomes available after that, at the earliest 500 ms after the click (`DoubleClickTime`): the second click of a
   double click on a very fast task must not start the next one.
 - Back, Open working folder, Edit workflow file and the parameter buttons are disabled (`IsIdle`).
 - `MainWindow.OnClosing`: a task is working (`RunningTaskName` set) → asks, default No; the task is over but the window
-  has not caught up → the close click is discarded; otherwise only the editor's question about unsaved tabs.
+  has not caught up, or the close message waited 500 ms or longer (the window was frozen) → the close click is discarded;
+  otherwise only the editor's question about unsaved tabs.
 
 `OpenWorkingFolderCommand` launches the workflow's working directory in Windows Explorer
 (via `explorer.exe <path>`). It is enabled iff a session has been initialized (`_session

@@ -123,14 +123,17 @@ public static partial class OutputNamePlaceholders
               "folder; to put a file elsewhere, add a StaticFileSink task.";
     }
 
-    /// <summary>The message for two outputs of one run with the same file name (upper and lower case count as equal).</summary>
-    public static string DescribeClash(string fileName, string taskId, string otherTaskId) =>
+    /// <summary>
+    /// The message for two outputs of one run with the same file name (upper and lower case count as equal).
+    /// <paramref name="taskPicksFile"/>: the task fills in <c>[[fileNameExclExt]]</c>, so the advice can use it.
+    /// </summary>
+    public static string DescribeClash(string fileName, string taskId, string otherTaskId, bool taskPicksFile = false) =>
         (taskId == otherTaskId
             ? $"Two outputs of task '{taskId}' have the file name \"{fileName}\"; one would replace the other. "
             : $"Task '{taskId}' would write \"{fileName}\", but task '{otherTaskId}' already uses this file name; " +
               "its file would be replaced. ") +
-        "Give each output its own name in the workflow file, for example by adding text to a placeholder: " +
-        "[[fileNameExclExt]]_prev.xlsx.";
+        "Give each output its own name in the workflow file, for example by adding text before or after a placeholder" +
+        (taskPicksFile ? ": [[fileNameExclExt]]_prev.xlsx." : ".");
 
     /// <summary>The <see cref="OutputNamePlaceholderKind.TaskFileName"/> placeholders still in <paramref name="name"/>.</summary>
     public static IReadOnlyList<string> TaskFileNamePlaceholders(string name) =>

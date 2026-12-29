@@ -130,7 +130,7 @@ public sealed class SelectFileFromFolderSourceTask : IWorkflowTask
 
             // The session can't know the picked name beforehand, so an earlier task's file is protected here.
             if (ctx.TakenOutputPaths.TryGetValue(Path.GetFullPath(outputPath), out var otherTask))
-                return Fail(OutputNamePlaceholders.DescribeClash(outputName, ctx.TaskId, otherTask));
+                return Fail(OutputNamePlaceholders.DescribeClash(outputName, ctx.TaskId, otherTask, taskPicksFile: true));
 
             ct.ThrowIfCancellationRequested();
 
