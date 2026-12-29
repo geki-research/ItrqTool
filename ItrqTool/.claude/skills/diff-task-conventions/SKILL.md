@@ -40,6 +40,9 @@ read leaves out blank cells that only hold a rule.
 **Cells covered by a merged cell are not compared** (`ExcelCellStructure.IsCoveredByMerge`): text and rules left
 there have no effect.
 
+**A question cell with two DV rules** (`DiffSheetReader.FindOverlappingRules`) is compared by the rule Excel enforces and
+gives a Warning in the messages and in the report's notices, once per workbook and rule pair (user decision 2026-12-28).
+
 **A merged cell that spans several questions** (one overall rating per section) belongs to all of them.
 `QuestionCellsComparer` compares it once, at the first matched question it spans in both years; comparing it in its
 top row only would report it as gone as soon as the section gets a new first question.
@@ -105,7 +108,9 @@ Diff tasks read raw cell content and Excel structural metadata via
 - `ConditionalFormats` — **all** conditional formats that apply to the cell, in priority order (type, operator, two
   values each); null when none applies. The diffs use this list; the four single members below describe its first
   entry and serve the other tasks.
-- `IsCoveredByMerge` — true for a cell of a merged range other than its first one.
+- `IsCoveredByMerge` — true for a cell of a merged range other than its first one; `CoveringRange` names that range.
+- `IgnoredDataValidation` — a second, different DV rule on the cell, which Excel ignores; the `DataValidation*` members
+  hold the enforced one.
 - `ConditionalFormattingOperator` — name of the ClosedXML `XLCFOperator` enum
   value for the first matching conditional format, or null if none applies.
 - `DataValidationOperator` — `dv.Operator.ToString()`; **null for `List`,

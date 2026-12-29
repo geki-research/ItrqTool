@@ -37,7 +37,9 @@ parameters, missing inputs/files, an invalid structure file, a schema asset erro
 `Jan-Dec … Jul-Jun, Auf-Jul, Sep-Aug … Dec-Nov` (typo `Auf-Jul`); the second has `Aug-Jul` but ends `Dec-Jan`.
 Excel enforces only the first (user checked: `Aug-Jul` is rejected), and `ClosedXmlExcelStructureReader`
 also returns the first (probe 2026-12-18). The task applies the standard rule (template DV as read) and does
-NOT handle the flaw: `Auf-Jul` conforms, `Aug-Jul` is not conformant. For the auditor to fix. Pinned by
+NOT handle the flaw: `Auf-Jul` conforms, `Aug-Jul` is not conformant. For the auditor to fix. Until then every run gives
+one Warning about the empty template in its messages (not in the report). Since 2026-12-29 the injects keep the first rule
+when they save; an output written before has only the second one, so its C5 is reported as a changed rule. Pinned by
 `GclV01PerturbationTests.ReferencePeriod_AcceptsTheTemplatesSpelling_AndRejectsTheCorrectOne`.
 
 ## Structure file

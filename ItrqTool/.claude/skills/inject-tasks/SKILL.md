@@ -45,6 +45,9 @@ findings are emitted as Error messages and nothing is written — unlike validat
 a report finding), a parse Error, or an unexpected exception (e.g. a missing worksheet). Skips, drift
 and ambiguity are **messages**, never failures — a partial deliverable still ships.
 
+**All seven injects:** a cell of the target with two data-validation rules, on any sheet, gives a Warning; the output keeps
+the rule Excel enforces (`OverlappingRules`, see `.claude/rules/tasks.md`). In a chain only the first inject warns.
+
 Trial workflows (all `StaticFileSource ×2 → inject → StaticFileSink`): `workflows/clq-inject-trial.json`,
 `rlq-inject-trial.json`, `rlq-ed-inject-trial.json`, `gd-inject-trial.json`, `cell-range-inject-trial.json`;
 `static-value-inject-trial.json` has one source (`StaticFileSource → StaticValueInject → StaticFileSink`; its
@@ -215,7 +218,9 @@ The `sourceDvType` engages the guard's category pre-gate (a `number` into a Date
 into a WholeNumber/Decimal cell → Skip, Error). Task-local addition (strict posture): a `text` value
 into a WholeNumber/Decimal/Date/Time cell → Skip, Error `text value not injected into a numeric/date
 cell; use type "number" or "date"` — the guard alone would accept `"42"` and leave text in a number
-cell. A target with no DV / AnyValue takes any value. Skips are `'<sheet>'!<A1>: <reason>` and never
+cell. A target with no DV / AnyValue takes any value. An entry for a cell hidden in a merged area, `empty` included, is
+not written and not counted: Warning `'<sheet>'!G3: not written, because the merged area G2:G4 hides this cell; use G2.`
+(CellRangeInject does the same; there a blank source cell gives no Warning). Skips are `'<sheet>'!<A1>: <reason>` and never
 fail the task.
 
 ## StaticValidationRuleInject (data-validation rules from a JSON file)
@@ -261,6 +266,7 @@ Stop alert and no messages, and replaces the old rule completely (messages inclu
 once; every named sheet **and every sheet a list `source` range ref names** must exist (all listed in one Error,
 nothing read or written) → per sheet one `ReadCells` over the rule ranges →
 - clear item: Warning `'<sheet>'!<range>: no data-validation rule to clear` when no cell had a rule;
+- set item whose cells are all hidden in merged areas → Warning that the rule has no effect; the rule is still written;
 - set item: log old → new (`DvDisplayFormatter.FormatFull`); the new rule's vocabulary is resolved through
   `TargetCellDvResolver` (a synthesised cell — inline parsed, range-ref/named resolved **from the template as it
   is**); a list that resolves to no values → one Warning, rule still written; every non-blank existing value is

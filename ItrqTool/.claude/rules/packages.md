@@ -26,7 +26,7 @@ Moved from CLAUDE.md; loads when Claude reads or edits a matching file. The hard
 | Logging abstraction | Microsoft.Extensions.Logging.Abstractions | 10.0.8 | Domain, Application, Tasks |
 | Excel I/O | ClosedXML | 0.104.2 | Infrastructure only (Tasks.Tests for fixtures) |
 | OPC/OOXML packaging (ClosedXML dependency) | System.IO.Packaging | 10.0.7 | Infrastructure (Tasks.Tests for fixtures) |
-| OOXML SDK (LibreOffice load sanitization) | DocumentFormat.OpenXml | 3.1.1 | Infrastructure only |
+| OOXML SDK (LibreOffice load sanitization) | DocumentFormat.OpenXml | 3.1.1 | Infrastructure only (test fixtures use it through that reference) |
 | Testing framework | xUnit | 2.9.2 | all test projects |
 | Mocking | NSubstitute | 5.3.0 | Application.Tests, Tasks.Tests |
 | Assertions | FluentAssertions | 6.12.2 | all test projects |

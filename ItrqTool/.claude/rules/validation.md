@@ -65,6 +65,11 @@ parameter must be added to that list.
 `…dv-vocabulary-unresolvable` finding; the task doesn't fail (a locked or missing workbook still fails it). `DvRangeRefResolver` reads each distinct source once per
 workbook, and only for cells with a conformance check. The previous response's lists are not resolved.
 
+**Standard rule — two rules on one cell** (user decisions 2026-12-28 and 2026-12-29, all validators): a cell inside the
+sections with two different data-validation rules gives a Warning in the task's messages, never a finding; the checks use
+the rule Excel enforces. Construct the reader field as `OverlappingRuleCollector` and call its `Note` where a sheet
+reader reads the cells it evaluates. Details: "Two data-validation rules on one cell" in `.claude/rules/tasks.md`.
+
 **Consistency rules** (PO decisions 2026-12-21; GD and RLQ validation): semantic checks between numeric answers of the
 current response come from an optional rule file (`consistencyRulesFullFilename`), never from code, so a shipped version's
 findings do not change without it. A finding about several answers lists cells, question numbers and providers with `; `

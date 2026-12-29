@@ -222,6 +222,8 @@ made, and places the checklist in a delivery folder under the same name:</p>
       apart, such as <code>[[fileNameExclExt]]_prev.xlsx</code>.</li>
   <li>In JSON, a backslash in a Windows path must be doubled (<code>C:\\ITRQ\\file.xlsx</code>), or use forward
       slashes (<code>C:/ITRQ/file.xlsx</code>).</li>
+  <li>Save every JSON file as UTF-8, also the configuration files and the files you supply. In another encoding,
+      umlauts and other special characters would be lost, so the app refuses the file and names it.</li>
 </ul>
 
 <h2 id="paths">Paths</h2>
@@ -250,6 +252,9 @@ made, and places the checklist in a delivery folder under the same name:</p>
 <p class="note">Validation and inject tasks first check that every workbook has the expected layout for its
 questionnaire version (header cells on the expected sheet). A validation task reports a mismatch as a finding
 and still writes its report; an inject task stops and writes nothing.</p>
+<p class="note">If a cell has two data-validation rules, Excel enforces the first and ignores the second. The app does the
+same and shows a warning that names the cell and both rules. A task that writes a workbook keeps only the enforced rule.
+The warning is not part of the feedback checklist, because the cause is the template, not the organisational unit.</p>
 
 <div class="library-tools">
   <input id="filter" type="search" placeholder="Filter tasks, e.g. GD, inject, sourcePath" aria-label="Filter tasks">
@@ -1121,7 +1126,7 @@ file of that day.</p>
     "parameters": [
       { "key": "sourceSheetName", "required": true, "description": "Sheet to read from.", "example": "<sheet name in the source workbook>" },
       { "key": "targetSheetName", "required": true, "description": "Sheet to write to.", "example": "<sheet name in the target workbook>" },
-      { "key": "mappings", "required": true, "description": "source->target pairs separated by semicolons. Each side is a cell (D2) or a range (B2:B4); a range must have the same shape on both sides, e.g. B2:B4->G2:G4; D2->I2.", "example": "<mappings, e.g. B2:B4->G2:G4; D2->I2>" }
+      { "key": "mappings", "required": true, "description": "source->target pairs separated by semicolons. Each side is a cell (D2) or a range (B2:B4); a range must have the same shape on both sides, e.g. B2:B4->G2:G4; D2->I2. A value for a cell hidden in a merged area is not written, and a warning names the cell.", "example": "<mappings, e.g. B2:B4->G2:G4; D2->I2>" }
     ],
     "configs": []
   },
@@ -1183,7 +1188,7 @@ file of that day.</p>
       {
         "parameters": ["valuesFullFilename"],
         "title": "Values to write",
-        "notes": "One group per sheet; each entry is one cell (G2, no ranges) with a type and a value. type number takes a JSON number, text a non-empty string, boolean true or false, date a string yyyy-MM-dd, and empty takes null and clears the cell. In a text value [[↵]] (or \\n) is a line break; it shows only if the template cell has Wrap Text on. comment is optional and ignored. Any mistake in the file fails the task before the workbook is opened, and every mistake is listed. A value that does not fit the cell's data validation (for example text in a number cell) is left out with an error, and the other cells are still written.",
+        "notes": "One group per sheet; each entry is one cell (G2, no ranges) with a type and a value. type number takes a JSON number, text a non-empty string, boolean true or false, date a string yyyy-MM-dd, and empty takes null and clears the cell. In a text value [[↵]] (or \\n) is a line break; it shows only if the template cell has Wrap Text on. comment is optional and ignored. Any mistake in the file fails the task before the workbook is opened, and every mistake is listed. A value that does not fit the cell's data validation (for example text in a number cell) is left out with an error, and the other cells are still written. Of merged cells, only the first can be filled; a value for another one is left out with a warning.",
         "json": {
           "sheets": [
             {

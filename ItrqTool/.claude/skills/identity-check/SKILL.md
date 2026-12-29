@@ -65,6 +65,8 @@ questions ≤ 0.74 similar, distinct RLQ questions up to 0.995 ("number 1/2/3 ma
   → listed at the top of the report and as Error messages; the comparison still runs.
 - Chapter/section name mismatch (`QuestionnaireStructure/StructureNameCheck`, whitespace-collapsed Ordinal; GD:
   the parser's section-header mismatches, an empty header row included) → the comparison stops (`Halted`), the report lists only the problems.
+- Cells with two data-validation rules inside the sections of either template (`IIdentitySheet.SectionRows`, blank answer
+  cells included) → one Warning each in the messages; the report doesn't list them. Not when the comparison stops.
 - Result messages: one count line (Warning when anything is flagged or unusable), "Report written to …".
 
 ## CLQ / RLQ structure files (`QuestionnaireStructure/`)

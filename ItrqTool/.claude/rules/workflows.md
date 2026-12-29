@@ -24,7 +24,9 @@ Moved from CLAUDE.md; loads when Claude reads or edits a matching file. The hard
 
 ## Workflow definition format (JSON)
 
-Files live in `/workflows/*.json`. The loader reads all files in that directory at startup.
+Files live in `/workflows/*.json`. The loader reads all files in that directory at startup. A file that isn't saved as
+UTF-8 is a load failure (`JsonTextFile`, see "JSON files" in `.claude/rules/tasks.md`); its working folder still counts in
+the check for folders inside another one's.
 
 ```json
 {

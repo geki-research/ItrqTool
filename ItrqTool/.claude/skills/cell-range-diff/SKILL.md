@@ -43,6 +43,8 @@ risk-level-exposure.json), filling in the parameters.
   diff-task-conventions), i.e. all conditional formats of a cell and the items behind a dropdown reference
   (unreadable → Warning, only the reference is compared). A cell covered by a merged cell has no rules. A cell is
   changed iff text, DV, or CF differs.
+- Cells with two DV rules: a Warning in the messages and above the cards of the report (`Notices`), in both scopes; the
+  comparison uses the rule Excel enforces.
 - Reads cells through IExcelStructureReader.ReadCells(file, sheet, ranges) — the
   address-driven read added for this task, which (unlike ReadRows) returns every
   address in the range including blank cells and blank cells that carry only DV/CF (e.g. an
