@@ -132,7 +132,7 @@ public static class GeneralDataQuestionParser
                                 cell.ConditionalFormattingType,
                                 cell.ConditionalFormattingValue,
                                 cell.ConditionalFormattingValue2,
-                                CellRules.Of(cell, lists)));
+                                RulesOrNull(CellRules.Of(cell, lists))));
 
                     if (Included(row, explanationCol) is { } expCell)
                         explanationCells.Add(new GeneralDataExplanationCell(
@@ -145,7 +145,7 @@ public static class GeneralDataQuestionParser
                             expCell.ConditionalFormattingType,
                             expCell.ConditionalFormattingValue,
                             expCell.ConditionalFormattingValue2,
-                            CellRules.Of(expCell, lists)));
+                            RulesOrNull(CellRules.Of(expCell, lists))));
 
                     // A further row can have a number and a question text of its own.
                     if (offset > 0)
@@ -183,6 +183,9 @@ public static class GeneralDataQuestionParser
 
         return questions;
     }
+
+    // Null for a cell without rules, so that it equals a cell that was built from its text alone.
+    private static CellRules? RulesOrNull(CellRules rules) => rules.HasAny ? rules : null;
 
     private static ExcelCellStructure? Included(ExcelRowStructure row, string column)
         => row.CellsByColumn.TryGetValue(column, out var cell) && !cell.IsCoveredByMerge
