@@ -1,6 +1,6 @@
 ---
 name: rlq-validation
-description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02") and RiskLevelQuestionValidationV02PrevV01Task (TaskType "RiskLevelQuestionValidation_v02_prev_v01": v02 current/template, v01 previous lifted by RlqV01ToV02Lift), all matching questions across years by XrefId only (XrefIdOnlyAligner) and all on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 15 (v01) / 18 (v02), including the changed question text (QuestionTextAlteredCell); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters. Configured like GD: structure files configs/rlq-v01.json / rlq-v02.json (RlqStructure, currentStructureFullFilename + previousStructureFullFilename, in-memory structure gate, previous read with its own geometry, malformed previous keys at the previous xref column) plus node parameters deviationThreshold (relative fraction), materialChangeExplanationTriggers (v02), severityOverrides (ValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose H/L may be blank), the optional consistency rules between numeric answers (consistencyRulesFullFilename; configs/rlq-v0x-consistency-rules.json; format in gd-validation); the legacy rlq-v0x-validation-config.json files are read by RLQ inject only. Load when working on the RLQ validation tasks, their structure files or parameters, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
+description: RLQ validation tasks — RiskLevelQuestionValidationV01Task (TaskType "RiskLevelQuestionValidation_v01") and RiskLevelQuestionValidationV02Task (TaskType "RiskLevelQuestionValidation_v02") and RiskLevelQuestionValidationV02PrevV01Task (TaskType "RiskLevelQuestionValidation_v02_prev_v01": v02 current/template, v01 previous lifted by RlqV01ToV02Lift), all matching questions across years by XrefId only (XrefIdOnlyAligner) and all on the version-neutral QuestionnaireValidation core but with a BESPOKE multi-row parser (XrefId-grouped, merged once-per-question cells) run via ValidationPipeline.RunFromParsedGated (identity-integrity gate, HaltOnMalformedKeys). Within-year checks (structure, frozen constraints, input presence, DV conformance) plus cross-year answer deviation and per-row explanation completeness. Finding catalogue is 16 (v01) / 19 (v02), including the section header stop (SectionHeaderGate) and the changed auditor texts (QuestionTextAlteredCell: question text, number, guidance, requested format, requested explanation); v02 adds Rule 1 ConditionalRequirement on column M (trigger = L material-change) and Rule 2 ConfiguredTriggerInDvList on L. Column maps: v01 C/D/E/F/G/H/I/J/K/L + ProvidedBy O / XrefId Q; v02 same C–L + HowExplanation M + ProvidedBy P / XrefId R. DvRoles answer→H, material-change→L. Sections only, no chapters. Configured like GD: structure files configs/rlq-v01.json / rlq-v02.json (RlqStructure, currentStructureFullFilename + previousStructureFullFilename, in-memory structure gate, previous read with its own geometry, malformed previous keys at the previous xref column) plus node parameters deviationThreshold (relative fraction), materialChangeExplanationTriggers (v02), severityOverrides (ValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose H/L may be blank), the optional consistency rules between numeric answers (consistencyRulesFullFilename; configs/rlq-v0x-consistency-rules.json; format in gd-validation); the legacy rlq-v0x-validation-config.json files are read by RLQ inject only. Load when working on the RLQ validation tasks, their structure files or parameters, the multi-row parser, the finding catalogue, the two v02 checks, or the trial scenarios. See the RLQ inject pointer section (and the inject-tasks skill) for the VCP-frozen v01→v02 injectors, incl. the ED variant.
 ---
 
 # RLQ — Risk-Level-Question validation (v01, v02, and v02 with a v01 previous year)
@@ -104,7 +104,7 @@ disagreed (`XrefIdConflict`: similar questions reworded or swapped, one wording 
 ## v02 with a v01 previous year — `RiskLevelQuestionValidation_v02_prev_v01`
 
 `RiskLevelQuestionValidationV02PrevV01Task` (cf. GD's `_v02_prev_v01`): current response + empty template v02,
-previous response v01. Same parameters, inputs, output, profile (`RlqV02Profile`), 18 finding ids and messages
+previous response v01. Same parameters, inputs, output, profile (`RlqV02Profile`), 19 finding ids and messages
 as the v02 task. Differences:
 
 - `previousStructureFullFilename` must be a **v01** file (`configs/rlq-v01.json`); a v02 file is refused. The
@@ -183,7 +183,10 @@ parameter `consistencyRulesFullFilename`, all three RLQ tasks. Format, findings 
 messages)`) are **bespoke multi-row** parsers:
 
 - **Grouping key = XrefId** (col Q for v01, col R for v02), repeated identically on every row of a question.
-  A maximal run of contiguous rows with the same non-blank XrefId is one question.
+  A maximal run of contiguous rows with the same non-blank XrefId is one question, unless a row has a question number or
+  text of its own: it then starts a new question, and the identity gate reports the duplicated id (user decision
+  2026-12-28; before, two neighbouring questions with one id were read as one). A continuation row has neither. The
+  identity check and the RLQ injects share the parsers.
 - **Once-per-question fields are merged cells** — their value sits on the group's FIRST (top) row and reads
   blank on continuation rows, so they are read from the first row.
 - **The explanation triplet (I / J / K)** is per-row and accumulated across the group in row order.
@@ -200,17 +203,24 @@ Both profiles declare **two `DvRoles`: answer → H and material-change → L**.
 each role's four DV fields via `DvPatcher.Patch` (address-driven `IExcelStructureReader.ReadCells`, so
 blank-but-DV'd cells are captured). The profile's `ApplyDv` resolves **inline** List DVs into
 `…DvListValues`; a post-patch **`DvRangeRefResolver.Resolve`** pass then resolves **range-ref / named-range**
-List DVs for both H and L (without it, a non-inline L DV stays null and Rule 2's `dv-list-unresolvable`
+List DVs for both H and L, for the current response and the template only (without it, a non-inline L DV stays null and Rule 2's `dv-list-unresolvable`
 Fatal would fire spuriously). This is what lets the DV-conformance and Rule-2 checks see the resolved
 controlled vocabulary.
 
-## Findings (v01: 15 / v02: 18)
+## Section header stop
 
-Authority for the counts and the exact-set: `RlqV02ProfileCatalogueTests` (v01 = 15 ids, v02 = 15 + 3 = 18;
+Before parsing, every declared section row of the three workbooks is compared with its `expectedName`, each workbook with
+its own structure file (`SectionHeaderGate`; an empty row counts, extra spaces don't). A mismatch gives Fatal
+`structure.section-header-mismatch` per header and `Halted=true`; nothing else runs, the allowed-empty and consistency files
+aren't checked against the template (user decision 2026-12-28; not checked before). An override changes the severity only.
+
+## Findings (v01: 16 / v02: 19)
+
+Authority for the counts and the exact-set: `RlqV02ProfileCatalogueTests` (v01 = 16 ids, v02 = 16 + 3 = 19;
 v02 ⊇ v01; exactly three new ids). Each finding is identified by a finding-id string; default severities are
 config-overridable via `SeverityOverrides`.
 
-**Baseline / shared (the 15 v01 ids — all carried into v02 unchanged):**
+**Baseline / shared (the 16 v01 ids — all carried into v02 unchanged):**
 
 | # | Finding id | Check | Default | Emitting primitive |
 |---|---|---|---|---|
@@ -228,7 +238,8 @@ config-overridable via `SeverityOverrides`.
 | 12 | `input-cell.material-change.dv-vocabulary-unresolvable` | InputConformance | Error | `DvConformanceCell` (material-change) |
 | 13 | `cross-year.answer-deviation` | Deviation | Information | `CrossYearDeviationCell` (answer, `materialChangeSelector` = L); every question whose XrefId the previous year has, whatever its wording |
 | 14 | `input-cell.explanation.incomplete` | MissingResponse | Error | `ExplanationCompletenessCell<T>` (both versions) |
-| 18 | `static-cell.reference-text-altered` | FrozenValue | Warning | `QuestionTextAlteredCell` at the text cell `D` (both versions, since 2026-12-21) |
+| 18 | `static-cell.reference-text-altered` | FrozenValue | Warning | `QuestionTextAlteredCell` at the changed cell: `D` (since 2026-12-21), `C`, `E`, `F`, `I` (since 2026-12-28), both versions |
+| 19 | `structure.section-header-mismatch` | Structure | **Fatal** | `SectionHeaderGate` (before parsing, halts) |
 
 `cross-year.answer-deviation` (PO decision 2026-12-17: Information by default, was Warning; message from
 `QuestionnaireValidation/Messages/DeviationMessages`): `The value in cell H13 (6) indicates a significant relative
@@ -240,7 +251,15 @@ value is below `deviationMinimumValue` are not checked.
 the response's question text differs from the empty template's (exact, so a trailing space counts). CLQ's id, severity
 and sentence, plus both texts with whitespace as glyphs (`WhitespaceGlyphs`): `Frozen reference text differs from the
 template in: question text.` / `Expected (template): …` / `Actual (response): …`; an emptied cell reads `(empty)` and the
-finding names the question by the template's text. Guidance, section names and question numbers are not compared.
+finding names the question by the template's text.
+
+**All auditor texts** (user decision 2026-12-28; until then only the question text): question number (C), guidance (E),
+requested format (F) and requested explanation (I) are compared the same way, row by row, one finding per changed cell
+(`… differs from the template in: guidance.`). The parsers keep each row's raw cells (`AuditorCells` on
+`RlqExplanationRow` / `GdExplanationRow`), so an emptied cell counts although a merged value is carried down. RLQ pairs the
+rows of a question by position, GD by the full XrefId (`AuditorRowView.Key`). A text in a row only one workbook has is
+reported too: `(row missing; template row 10)` at the template's row, or `(no such row)`. So two questions with swapped ids
+give one finding per differing text, besides the row-shift finding.
 
 **New in v02 (the three exact-set additions):**
 
@@ -258,7 +277,9 @@ finding names the question by the template's text. Guidance, section names and q
 `ExplanationCompletenessCell<T>` (core, `QuestionnaireValidation/Checks/`) is one generic check, wired in
 `RlqV01Profile` and `RlqV02Profile` (and in the GD profiles). Each profile passes a selector that projects its
 question's per-row I/J/K triplets into `ExplanationRowView`s. It emits #14 `input-cell.explanation.incomplete`
-at `K{row}` for every row where the request (col I) is present but the current explanation (col K) is blank,
+at `K{row}` for every row where the TEMPLATE's row requests an explanation (col I) but the current explanation (col K) is
+blank (user decision 2026-12-28: before, the response's own I decided, so clearing it hid the gap); a row the template
+doesn't have (added question, answer or row) is judged by its own I. It
 and skips `WithinYearJoin.NotEvaluatedMalformedKey` rows.
 
 ## The two v02 checks — Rule 1 / Rule 2

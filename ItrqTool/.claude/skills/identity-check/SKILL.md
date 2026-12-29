@@ -48,7 +48,8 @@ questions ≤ 0.74 similar, distinct RLQ questions up to 0.995 ("number 1/2/3 ma
 - **CLQ:** shared `QuestionParser` over `ClqStructure.ToLayout()`; wording = text without the `1.2)` prefix
   (`QuestionNumberParser`); section shown as "chapter / section".
 - **RLQ / RLQ-ED:** `RlqV01/V02QuestionParser` with `RlqStructure.ToV0xConfig(...)` — same grouping as validation
-  (a contiguous run of one id; the same id again later is a Duplicate).
+  (a contiguous run of one id; the same id again later, or on the next row with a question number or text of its own, is a
+  Duplicate).
 - **GD:** `GdV01/V02QuestionParser`. Question wording = D; MatchText = D + the answers' requested types (F),
   because several qids share one D. Answers (`AnswerId`, bare qid = "(single answer)") are compared per shared
   qid with the same engine, wording = requested type (F), guidance (E, a blank E inherits the last E of the same
@@ -57,13 +58,13 @@ questions ≤ 0.74 similar, distinct RLQ questions up to 0.995 ("number 1/2/3 ma
 
 ## Input problems (as in GD validation)
 
-- `Succeeded:false`: missing/invalid parameter or input, missing/invalid structure file (a file of another
+- `Succeeded:false`: missing, invalid or unknown parameter (`KnownParameters`), missing or invalid input, missing/invalid structure file (a file of another
   questionnaire is named as such: `StructureRules.Peek`), schema asset error, missing sheet, a template without
   any id. Findings never fail the task.
 - Header mismatch (per-year in-memory mediator; two files may describe the same version with different headers)
   → listed at the top of the report and as Error messages; the comparison still runs.
 - Chapter/section name mismatch (`QuestionnaireStructure/StructureNameCheck`, whitespace-collapsed Ordinal; GD:
-  the parser's section-header mismatches) → the comparison stops (`Halted`), the report lists only the problems.
+  the parser's section-header mismatches, an empty header row included) → the comparison stops (`Halted`), the report lists only the problems.
 - Result messages: one count line (Warning when anything is flagged or unusable), "Report written to …".
 
 ## CLQ / RLQ structure files (`QuestionnaireStructure/`)
@@ -78,8 +79,8 @@ Strict (`ConfigLoader`): unknown roles/properties, a role of another version (`a
 
 RLQ validation (`RiskLevelQuestionValidation_v01`/`_v02`) reads `rlq-v0x.json` too (see `rlq-validation`), and CLQ
 validation (`ControlLevelQuestionValidation_v01`/`_v02`/`_v02_prev_v01`/`_v01_prev_v02`) reads `clq-v0x.json` (`ClqStructure.ToV01Config` / `ToV02Config`
-plus the node's task settings, allowed answers included; see `clq-validation`); chapter and section names are not
-checked there. The CLQ/RLQ diff and inject tasks still read their config + schema pairs.
+plus the node's task settings, allowed answers included; see `clq-validation`). Both validations stop on a chapter or
+section name mismatch, too (`SectionHeaderGate`, since 2026-12-28). The CLQ/RLQ diff and inject tasks still read their config + schema pairs.
 `StructureFileLegacyParityTests` pin that the files state the same letters, rows, sheet and headers (string for
 string). Chapter and section names are new facts, read from a real CLQ v02 and RLQ v01 sheet and
 assumed equal for CLQ v01, RLQ v02 and ED. The headers name the reference year: for another year, use an

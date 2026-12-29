@@ -1,6 +1,6 @@
 ---
 name: clq-validation
-description: CLQ_v01 validation task (ControlLevelQuestionValidationV01Task, TaskType "ControlLevelQuestionValidation_v01"). Within-year checks (structure, frozen values/constraints, input validity) and cross-year identity checks against the previous-year response. The 18 CLQ findings from ClqBaselineFindings.All (ids, default severities, ValidationCheck mapping, gating rules), structure file configs/clq-v01.json (ClqStructure, currentStructureFullFilename + previousStructureFullFilename, previous read with its own geometry, in-memory structure gate) and the task-setting node parameters (allowedAnswers, deviationThreshold — absolute whole number, severityOverrides; ClqValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose answer may be blank), the runtime config ClqV01Config (columns D/E/F/H/I/J/M/N — no K stability column, that is v02's extension; the legacy clq-v01-validation-config.json is read by CLQ inject only), DvPatcher mechanics (one DvRole: answer H), the file-source convention (StaticFileSource now / DynamicFileSource later), the five-node trial workflow topology, and the integration trial (193 real-question trio, 23 seeded findings). Also covers both tasks for a previous year of the other version, ControlLevelQuestionValidation_v02_prev_v01 and _v01_prev_v02 (ClqV01ToV02Lift / ClqV02ToV01Lift). Cross-year matching by XrefId only in every CLQ task (XrefIdOnlyAligner, ValidationPipelineProfile.CrossYearByXrefIdOnly). Load when working on the CLQ_v01 or the cross-version CLQ validation tasks, its config, the alignment engine, the check catalogue, or the trial scenario.
+description: CLQ_v01 validation task (ControlLevelQuestionValidationV01Task, TaskType "ControlLevelQuestionValidation_v01"). Within-year checks (structure, frozen values/constraints, input validity) and cross-year identity checks against the previous-year response. The 18 CLQ findings from ClqBaselineFindings.All plus the chapter/section header stop (SectionHeaderGate) (ids, default severities, ValidationCheck mapping, gating rules), structure file configs/clq-v01.json (ClqStructure, currentStructureFullFilename + previousStructureFullFilename, previous read with its own geometry, in-memory structure gate) and the task-setting node parameters (allowedAnswers, deviationThreshold — absolute whole number, severityOverrides; ClqValidationTaskSettings), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — questions whose answer may be blank), the runtime config ClqV01Config (columns D/E/F/H/I/J/M/N — no K stability column, that is v02's extension; the legacy clq-v01-validation-config.json is read by CLQ inject only), DvPatcher mechanics (one DvRole: answer H), the file-source convention (StaticFileSource now / DynamicFileSource later), the five-node trial workflow topology, and the integration trial (193 real-question trio, 23 seeded findings). Also covers both tasks for a previous year of the other version, ControlLevelQuestionValidation_v02_prev_v01 and _v01_prev_v02 (ClqV01ToV02Lift / ClqV02ToV01Lift). Cross-year matching by XrefId only in every CLQ task (XrefIdOnlyAligner, ValidationPipelineProfile.CrossYearByXrefIdOnly). Load when working on the CLQ_v01 or the cross-version CLQ validation tasks, its config, the alignment engine, the check catalogue, or the trial scenario.
 ---
 
 # CLQ_v01 — Control-Level-Question validation
@@ -48,7 +48,8 @@ sections. `ClqStructure.ToV01Config(settings)` maps a file plus the settings to 
   ABSOLUTE difference, unlike the GD/RLQ relative fraction), `severityOverrides` (optional, `id=Severity;…`).
   `checkLastYearsAnswerColumn` (required, `true`/`false`, any letter case): compare F with the previous workbook's answer or not.
   `allowedStabilityAnswers` (v02's), `materialChangeExplanationTriggers` and `deviationMinimumValue` (GD/RLQ's) are
-  rejected: `… is not used by this task; remove it.` Every problem is reported in one message.
+  rejected: `… is not used by this task; remove it.` Any other unknown name is rejected too (`KnownParameters`, 2026-12-28).
+  Every problem is reported in one message.
 - **Allowed answers are node parameters** (user decision 2026-12-17; may be replaced later). Deriving them from the
   template's answer DV, as GD/RLQ do for the material-change vocabulary, would change the shipped findings (VCP)
   and needs its own PO decision.
@@ -59,8 +60,16 @@ sections. `ClqStructure.ToV01Config(settings)` maps a file plus the settings to 
   the current profile and the node's settings (the previous answer is judged against the same `allowedAnswers`,
   as with the legacy single config). A malformed previous key is reported at the previous file's XrefId column
   (`ClqBaselineChecks.Run(…, previousXrefIdColumn)`, via `ClqV01Profile.Build(config, previousXrefIdColumn)`).
-- **Chapter and section names are not checked by validation** (VCP: findings unchanged); `expectedName` is used by
-  the identity check only. Current vs template chapter/section names are still compared (`ReferenceTextAltered`).
+- **Chapter and section names stop the run** (user decision 2026-12-28; not checked before): after the structure gate, every
+  declared chapter and section row of all three workbooks is compared with its `expectedName`, each workbook with its own
+  structure file (`SectionHeaderGate`; an empty row counts, extra spaces don't). A mismatch gives one Fatal
+  `structure.section-header-mismatch` per header (`Chapter header in the current response at D51 is '…'; expected '…'. …`),
+  `Halted=true`, and nothing else runs; the allowed-empty list isn't checked then. A severity override changes the
+  severity, not the stop. The id is a descriptor of the profile, not part of `ClqBaselineFindings.All`.
+- **A row with an XrefId but no question text is a question** (user decision 2026-12-28; skipped before, so the question was
+  reported as absent and its answer not checked): `ValidationPipelineProfile.QuestionIdColumn` →
+  `QuestionParser.Parse(…, idColumn)`, set by the CLQ validation profiles only (inject doesn't use it). It is reported as
+  a changed question text and named by the template's number and text; all other checks run.
 
 **Legacy, inject-only:** `configs/clq-v01-validation-config.json` and `schemas/clq-v01.structure.json` are no longer
 read by CLQ validation; CLQ inject still reads them (see `inject-tasks`) — do not delete or edit them.
@@ -86,7 +95,7 @@ profile and finding ids as the same-version task of the CURRENT version. Differe
 
 - A structure file of the other version is refused in either parameter. One mediator holds both schemas for the gate.
 - Each workbook is read, parsed and DV-patched with its own version's profile; the previous is then lifted. The run enters
-  at `ValidationPipeline.RunFromParsed`. Malformed keys do not halt it, as in the other CLQ tasks.
+  at `ValidationPipeline.RunFromParsed`, after the header stop. Malformed keys do not halt it, as in the other CLQ tasks.
 - Cross-year matching is by XrefId only, as in every CLQ task (see "Cross-year identity").
 - Last year's answer-stability ratings are not used: no cross-year stability comparison, as in v02.
 - **Known limits:** (1) there is no CLQ inject v01→v02; if nothing else fills F ("Last Year's Answer"), `_v02_prev_v01`

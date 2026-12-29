@@ -58,7 +58,7 @@ finding carries it).
    prepended (not in the catalogue; one per workbook, naming the differing header cells), the run continues;
    AssetError → `Succeeded:false`.
 3. `IsaReader.Read` per workbook with its own file: ONE `ReadCells` for the four columns as ranges
-   (`B4:B535`, …). Current only: `ReadRows` lists populated rows below lastRow. One `IsaRow` per table row,
+   (`B4:B535`, …); dropdown lists resolved for the two date columns only, not for the previous response. Current only: `ReadRows` lists populated rows below lastRow. One `IsaRow` per table row,
    key `row-{n}`, `IsUsed` = any of B–E has text (a placeholder counts as content).
 4. `IsaAligner.Align`: current ↔ template by key (`JoinedByXrefId`), CrossYear always `Neither`.
 5. `ValidationPipeline.RunFromAlignedGated` with `IsaV01Profile`, then `IsaRowOutsideTableCheck.Emit` and
@@ -82,10 +82,12 @@ QuestionText set to the column's header. QuestionNumber is always null.
 | `cross-year.agreement-not-listed` | **Warning** | MissingResponse | this year's name range (`B4:B535`) — see below |
 
 **Cross-year rule** (`IsaAgreementNotListedCheck`): a used row of the PREVIOUS response with a name and no
-cessation date (blank or placeholder) was active at the end of last year, so it must be listed again this
+cessation date (no date in the cell: blank, a placeholder, or a text such as `ongoing`) was active at the end of last year, so it must be listed again this
 year, with or without a cessation date. No current used row with the same name (trimmed, case-insensitive)
 → one finding per distinct name, naming last year's cell. Previous rows with a cessation date or without a
-name are not checked.
+name are not checked. Only a date counts as a cessation date (user decision 2026-12-28; before, any text did): a date
+cell, or a text in one of the fixed formats of `IsaDateOrderCheck.HoldsDate` (`31.12.2025`, `2025-12-31`, `31/12/2025`,
+`31 December 2025`, German month names). A row whose cessation cell repeats the column header is not an agreement.
 
 Messages: `Missing data.` / `Missing data: the placeholder '…' was not replaced.`; not-conformant and
 rule-changed via `DvRuleMessages`; `The date of cessation at D5 (2020-01-01) is earlier than the date of

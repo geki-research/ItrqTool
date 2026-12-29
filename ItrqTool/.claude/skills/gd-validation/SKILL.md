@@ -1,6 +1,6 @@
 ---
 name: gd-validation
-description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01, previous read with its own v01 structure file) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — both match across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 17-id (v01, one of them retired) / 19-id (v02) finding catalogues, the changed question text (QuestionTextAlteredCell, TextRow, one finding per text cell), column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — ValidationTaskSettings), file parameters (currentStructureFullFilename + previousStructureFullFilename in both tasks; same column roles, geometry may differ per year; GdMalformedKeyCheck addresses previous keys at the previous file's xref column), the in-memory structure gate (InMemoryWorksheetStructureMediator), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — answers whose H/L may be blank; shared with RLQ and CLQ validation), the optional consistency rules between numeric answers (consistencyRulesFullFilename, ConsistencyRuleList, ConsistencyExpression, ConsistencyRuleCheck; shared with RLQ validation; configs/gd-v0x-consistency-rules.json), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
+description: General Data (GD) validation tasks — GeneralDataValidation_v01 (GeneralDataValidationV01Task; all three workbooks v01, previous read with its own v01 structure file) and GeneralDataValidation_v02_prev_v01 (GeneralDataValidationV02PrevV01Task; v02 current response + v02 empty template, v01 previous response lifted into v02 shape by GdV01ToV02Lift). Multi-answer questions (qid:answerId[:explanationId] xrefs, per-answer anchor rows), GD-local parser/DV patcher/qid-join aligner (GdV01Aligner, GdV02Aligner — both match across years by XrefId only), the section-header gate (pre-align, halts) and identity gate, RunFromAlignedGated entry, the per-answer checks, the 19-id (v01, one of them retired) / 21-id (v02) finding catalogues, missing and added answers (GdAnswerStructureCheck), the changed auditor texts (QuestionTextAlteredCell, TextRow, one finding per cell), column M rules (HowExplanation required when MaterialChange is a configured trigger; trigger must be in L's template list), the structure files configs/gd-v01.json / gd-v02.json (GdStructure: sheet, header row, role → column letter + expected header, sections — structure only), the task-setting node parameters (deviationThreshold, materialChangeExplanationTriggers, severityOverrides — ValidationTaskSettings), file parameters (currentStructureFullFilename + previousStructureFullFilename in both tasks; same column roles, geometry may differ per year; GdMalformedKeyCheck addresses previous keys at the previous file's xref column), the in-memory structure gate (InMemoryWorksheetStructureMediator), the optional allowed-empty answers list (allowedEmptyAnswersFullFilename, AllowedEmptyAnswerList — answers whose H/L may be blank; shared with RLQ and CLQ validation), the optional consistency rules between numeric answers (consistencyRulesFullFilename, ConsistencyRuleList, ConsistencyExpression, ConsistencyRuleCheck; shared with RLQ validation; configs/gd-v0x-consistency-rules.json), trial workflows and the integration fixtures. Load when working on GD validation, its configs, parser, aligner, checks, the v01→v02 lift, or the GD trial scenarios.
 ---
 
 # GD — General Data validation (v01, and v02 with a v01 previous year)
@@ -126,8 +126,8 @@ role required, `howExplanation` rejected); letters, headers, sections and sheet 
 across years is geometry-free (qid join, answers by AnswerId), so nothing else changes. Naming one file twice
 is exactly the single-structure behaviour. Both files share the SchemaRef gd/v01, so the task runs the gate
 through two in-memory mediators (current + template, then previous: same finding order as one gate).
-Read with the current file instead, a shifted previous section is silently skipped (an empty declared header
-row is not reported) and its cross-year checks are lost — `GdV01PreviousStructurePerturbationTests` pins both.
+Read with the current file instead, a shifted previous section stops the run at its header
+(`GdV01PreviousStructurePerturbationTests` pins both).
 
 **Legacy:** `configs/gd-v0x-validation-config.json` and `schemas/gd-v0x.structure.json` are no longer read
 by GD validation; GD inject still reads them (see `inject-tasks`) until it migrates.
@@ -136,8 +136,8 @@ by GD validation; GD inject still reads them (see `inject-tasks`) until it migra
 
 Semantic checks between numeric answers of the CURRENT response (PO decisions 2026-12-21; GD and RLQ, all five tasks).
 The optional parameter `consistencyRulesFullFilename` (`ConsistencyRuleParameter`; resolved like the structure files)
-names a `ConsistencyRuleList` file; without it nothing changes (no check, no new finding ids: catalogues stay 17 / 19
-and 15 / 18). Shipped files: `configs/{gd,rlq}-{v01,v02}-consistency-rules.json` (33 GD / 15 RLQ rules, drafted from a real
+names a `ConsistencyRuleList` file; without it nothing changes (no check, no new finding ids: catalogues stay 19 / 21
+and 16 / 19). Shipped files: `configs/{gd,rlq}-{v01,v02}-consistency-rules.json` (33 GD / 15 RLQ rules, drafted from a real
 v01 sheet and reviewed by the user; v02 = v01 except the version), named by no workflow.
 
 ```json
@@ -185,11 +185,12 @@ template `templates/ITRQ_RefYear2025_CustomFormat_Template.xlsx` (a v01-layout w
    the schema-file mediator). AssetError → `Succeeded:false`; Mismatch → Fatal
    `structure.unexpected-worksheet-structure` prepended to the report (not in the catalogue).
 3. Parse each file with its own version's parser and layout.
-4. **Section-header gate** (`GdSectionHeaderGate.Verify`, list overload in v02): a declared header whose
-   column-D text ≠ ExpectedName in ANY workbook → Fatal `structure.section-header-mismatch` per mismatch,
+4. **Section-header gate** (`GdSectionHeaderGate.Verify`, list overload in v02; emits through the shared
+   `SectionHeaderGate`): a declared header whose column-D text ≠ ExpectedName in ANY workbook, a completely empty header
+   row included (user decision 2026-12-28; before, only a row with some content was checked) → Fatal `structure.section-header-mismatch` per mismatch,
    report `Halted=true`, nothing else runs.
 5. DV patch per answer (H and L: DV fields, inline List values, H native value; range-ref / named-range
-   Lists resolved): `GdDvPatcher` (v01) / `GdV02DvPatcher` (v02). The v02 task patches the v01 previous
+   Lists resolved, not for the previous response): `GdDvPatcher` (v01) / `GdV02DvPatcher` (v02). The v02 task patches the v01 previous
    with the v01 patcher, then **lifts** it (`GdV01ToV02Lift`: lossless, HowExplanation = null).
 6. Align (`GdV01Aligner` / `GdV02Aligner`), then `RunFromAlignedGated`: the **identity gate**
    (`structure.xrefid-empty-or-duplicated`, Fatal) halts on any malformed key in any workbook; otherwise
@@ -209,9 +210,10 @@ Common to both (ids from `GdV01Profile` / `GdV02Profile`; cells use the answer a
 | `input-cell.material-change.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `L` |
 | `constraint.answer-dv.validation-rule-changed` / `constraint.material-change-dv.validation-rule-changed` | Error | FrozenConstraint | `H` / `L` (current vs template DV, answers paired by AnswerId) |
 | `cross-year.answer-deviation` | Information | Deviation | `H` (template-joined + Agree only; WholeNumber/Decimal; previous ≠ 0; relative ≥ DeviationThreshold; max(|cur|, |prev|) ≥ DeviationMinimumValue; native-first per side) |
-| `input-cell.explanation.incomplete` | Error | MissingResponse | `K{row}` (I present, K blank; not for an allowed-empty answer whose H is blank) |
+| `input-cell.explanation.incomplete` | Error | MissingResponse | `K{row}` (I present in the TEMPLATE's row, K blank, see `rlq-validation`; not for an allowed-empty answer whose H is blank) |
 | `structure.question-removed` / `-added` / `-row-shifted` | Error | Structure | xref column |
-| `static-cell.reference-text-altered` | Warning | FrozenValue | `D`, the text cell: the response changed the question text (core `QuestionTextAlteredCell<T>`) |
+| `structure.answer-removed` / `-added` | Error | Structure | xref column (removed: the template's row); an answer only one of the two workbooks has, for questions both have (`GeneralData/GdAnswerStructureCheck<T>`) |
+| `static-cell.reference-text-altered` | Warning | FrozenValue | the changed cell: question text `D`, question number `C`, guidance `E`, requested format `F`, requested explanation `I` (core `QuestionTextAlteredCell<T>`) |
 
 Messages: `input-cell.answer.missing` says `Missing data.`; `input-cell.material-change.missing` says
 `Material change of definition: No answer provided.` (`InputCellMessages.MaterialChangeMissing`, shared with RLQ, since 2026-12-17). `…not-conformant` checks the value against the **response's own** DV
@@ -231,6 +233,15 @@ there is **one finding per text cell**, at its first affected question. The pars
 without one; `TextRow` (row of the cell the text came from, null = none) tells an emptied cell (`(empty)`, question named
 by the template's text) from a shared text.
 
+The other auditor texts (user decision 2026-12-28) are compared row by row, paired by the full XrefId, one finding per
+changed cell; see "All auditor texts" in `rlq-validation`. The rows of a missing or added answer are not compared.
+
+**Missing and added answers** (user decision 2026-12-28; not reported before, and the answer not checked at all): e.g. a row
+inserted in the last section pushes its last answer below the section, or an answer id was changed.
+`Template answer (identity key 'G-ST-01:A-02', template row 12) is absent from the response.` /
+`Response answer (identity key '…', row 12) is absent from the empty template.` A missing or added question is still one
+`question-removed` / `question-added` finding.
+
 **Cross-year matching — XrefId only, both tasks** (PO decision 2026-12-21, shipped v01 included; v01 matched by key
 and wording until then): a question whose qid the previous year has is `Agree` whatever its wording, so the deviation
 check runs. `cross-year.same-xrefid-text-diverged` no longer occurs; v01 keeps the id in its catalogue
@@ -244,15 +255,14 @@ v02 only (mirrors RLQ-v02 Rules 1/2):
 | `config.material-change-explanation.trigger-not-in-dv-list` | Fatal | ConfigConsistency | `L` — a trigger missing from L's template list |
 | `config.material-change-explanation.dv-list-unresolvable` | Fatal | ConfigConsistency | `L` — template-aligned questions exist but no L list resolves in any of them within an L-required section (silent when nothing is template-aligned) |
 
-**Not reported (by design):** answer-level added/removed (BLG-0033, decided: template changes between years are the
+**Not reported (by design):** answers added or removed since LAST YEAR (BLG-0033, decided: template changes between years are the
 diff tasks' job; validation checks the CURRENT response and compares a question/answer with the previous response
-only when the previous response has it); wording changes between years (matching is by XrefId only); edited guidance or
-question numbers.
+only when the previous response has it); wording changes between years (matching is by XrefId only).
 
 ## Tests and trials
 
 - Unit: `tests/ItrqTool.Tasks.Tests/GeneralDataValidationV01/`, `…/GeneralDataValidationV02/`
-  (forks, lift, aligner, M rule, malformed-key check, profile catalogue = exact 19 ids, task tests for both
+  (forks, lift, aligner, M rule, malformed-key check, profile catalogue = exact 21 ids, task tests for both
   tasks, allowed-empty required-input tests; v01 task: previous read with its own structure file — other
   letters/rows/headers, malformed previous key at the previous xref column, missing role rejected) and
   `…/GeneralData/` (structure loader + mapping, task settings, legacy parity,
@@ -260,7 +270,9 @@ question numbers.
   `…/QuestionnaireValidation/AllowedEmptyAnswerListTests`.
 - Previous structure exact-set (integration): `GdV01/GdV01PreviousStructurePerturbationTests` — previous
   with G-ST one row lower and a changed xrefId header: own file → exactly the H11 deviation; current file
-  for both → one Fatal gate finding and no deviation.
+  for both → the Fatal gate finding and the header stop, no deviation.
+- Shared harness for edited trios of every stack: `ValidationTasks/ValidationTrio` (integration), used by
+  `GdAnswerStructureTests`, `AuditorTextTests`, `SectionHeaderStopTests`, `UnreadableListTests`, `QuestionRowTests`.
 - Allowed-empty exact-set (integration): `GdV02PrevV01/GdAllowedEmptyAnswersPerturbationTests` — both
   tasks, Q1 and Q2:A-02 listed: blank H4/H11/H12/L12 → only H11; blank H4/K4/H11/K11 → H11 + K11; blank K4
   with H4 filled → K4.

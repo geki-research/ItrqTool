@@ -198,7 +198,8 @@ made, and places the checklist in a delivery folder under the same name:</p>
       or <code>NUL</code>. Keep them short: the working-folder path may be at most 199 characters long.</li>
   <li>Each task needs <code>id</code>, <code>type</code>, <code>inputs</code> and <code>outputs</code>.
       <code>inputs</code> and <code>outputs</code> may be empty (<code>{}</code>); <code>parameters</code> is optional.
-      All parameter values are strings, also numbers such as <code>"0.25"</code>.</li>
+      All parameter values are strings, also numbers such as <code>"0.25"</code>. The validation and identity
+      check tasks refuse a parameter they do not know, so a misspelt name stops the task.</li>
   <li><code>type</code> must be one of the task types in the <a href="#library">Task library</a>, spelled exactly.</li>
   <li>Inputs must refer to an output of another task in the same file. References to unknown tasks or outputs,
       and circular references, are reported when the workflow is loaded.</li>
@@ -546,7 +547,7 @@ file of that day.</p>
     "type": "ControlLevelQuestionValidation_v01",
     "family": "Validation",
     "title": "Validate a CLQ v01 response",
-    "summary": "Checks the current year's Control Level Questions response against the empty auditor template (structure, unchanged reference texts and rules, required and allowed answers) and against the previous year's response (injected previous answer, answer deviation). Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. Writes a findings report for the FeedbackChecklistAssembler. Findings are results, not failures: the task fails only on unreadable files, an invalid structure file or invalid parameters.",
+    "summary": "Checks the current year's Control Level Questions response against the empty auditor template (structure, unchanged reference texts and rules, required and allowed answers) and against the previous year's response (injected previous answer, answer deviation). Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. A chapter or section header row that differs from the structure file, in any of the three workbooks, stops the checks and is reported on its own. Writes a findings report for the FeedbackChecklistAssembler. Findings are results, not failures: the task fails only on unreadable files, an invalid structure file or invalid parameters.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's CLQ v01 response.", "example": "load-current-response.output" },
@@ -708,7 +709,7 @@ file of that day.</p>
     "type": "RiskLevelQuestionValidation_v01",
     "family": "Validation",
     "title": "Validate an RLQ v01 response",
-    "summary": "Checks the current year's Risk Level Questions response (questions may span several rows) against the empty template and the previous year's response. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. A question text changed in the response is reported as a warning. A blank or duplicated cross-reference id stops the checks and is reported on its own. Writes a findings report for the FeedbackChecklistAssembler.",
+    "summary": "Checks the current year's Risk Level Questions response (questions may span several rows) against the empty template and the previous year's response. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. A text of the auditor changed in the response (question number, question text, guidance, requested format, requested explanation) is reported as a warning. A blank or duplicated cross-reference id stops the checks and is reported on its own. A section header row that differs from the structure file, in any of the three workbooks, stops the checks and is reported on its own. Writes a findings report for the FeedbackChecklistAssembler.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's RLQ v01 response.", "example": "load-current-response.output" },
@@ -830,7 +831,7 @@ file of that day.</p>
     "type": "GeneralDataValidation_v01",
     "family": "Validation",
     "title": "Validate a General Data v01 response",
-    "summary": "Checks each answer of the current year's General Data response against the empty template and the previous year's response. A question text changed in the response is reported as a warning. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. Writes a findings report for the FeedbackChecklistAssembler.",
+    "summary": "Checks each answer of the current year's General Data response against the empty template and the previous year's response. An answer missing from or added to a question is an error. A text of the auditor changed in the response (question number, question text, guidance, requested format, requested explanation) is reported as a warning. A section header row that differs from the structure file, in any of the three workbooks, stops the checks and is reported on its own. Questions are matched across years by cross-reference id only, so reworded questions are still compared with last year's answer. Writes a findings report for the FeedbackChecklistAssembler.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's GD v01 response.", "example": "load-current-response.output" },
@@ -871,7 +872,7 @@ file of that day.</p>
     "type": "GeneralDataValidation_v02_prev_v01",
     "family": "Validation",
     "title": "Validate a General Data v02 response against a v01 previous year",
-    "summary": "Checks a GD v02 response against the v02 empty template and a previous year's response in the v01 layout. Questions are matched across years by cross-reference id only, so reworded questions still match. A question text changed in the response is reported as a warning. Column M is required when the material-change answer (L) is a configured trigger value.",
+    "summary": "Checks a GD v02 response against the v02 empty template and a previous year's response in the v01 layout. Questions are matched across years by cross-reference id only, so reworded questions still match. An answer missing from or added to a question is an error. A text of the auditor changed in the response is reported as a warning. A section header row that differs from the structure file, in any of the three workbooks, stops the checks and is reported on its own. Column M is required when the material-change answer (L) is a configured trigger value.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's GD v02 response.", "example": "load-current-response.output" },
@@ -975,7 +976,7 @@ file of that day.</p>
     "type": "InformationSharingAgreementsValidation_v01",
     "family": "Validation",
     "title": "Validate an Information sharing agreements (ISA) v01 response",
-    "summary": "Checks the current year's Information sharing agreements sheet: every agreement row in use needs a unique name (spaces and capitals ignored), a date of validation and a scope; the dates must match the template's date rule, and a date of cessation (optional) must not be before the date of validation. An agreement that last year's response lists without a date of cessation must be listed again (with or without one); if it is missing, that is a warning. Gaps between agreement rows and content below the table are warnings.",
+    "summary": "Checks the current year's Information sharing agreements sheet: every agreement row in use needs a unique name (spaces and capitals ignored), a date of validation and a scope; the dates must match the template's date rule, and a date of cessation (optional) must not be before the date of validation. An agreement that last year's response lists without a date of cessation (a text such as \"ongoing\" is not a date) must be listed again (with or without one); if it is missing, that is a warning. Gaps between agreement rows and content below the table are warnings.",
     "suggestedId": "validate",
     "inputs": [
       { "key": "currentResponse", "description": "Current year's ISA v01 response.", "example": "load-current-response.output" },

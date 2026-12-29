@@ -46,6 +46,25 @@ validation task reports a question text that differs from the empty template's a
 (Warning; exact comparison). RLQ and GD (`QuestionTextAlteredCell`) quote both texts, GD once per text cell; CLQ keeps its
 message, which also covers guidance, chapter and section. Details: `rlq-validation`, `gd-validation`, `clq-validation`.
 
+**Standard rule — configured sections are the boundaries** (user decision 2026-12-28, shipped versions included): a chapter
+or section header row (CLQ, RLQ, GD) that doesn't hold the structure file's `expectedName` in ANY of the three workbooks,
+an empty one included, stops the run: Fatal `structure.section-header-mismatch` per header, report `Halted=true`, nothing
+else is checked (`QuestionnaireStructure/SectionHeaderGate`; spaces collapsed, Ordinal). Content outside the configured
+sections is never read or reported.
+
+**Standard rule — auditor texts** (user decision 2026-12-28, RLQ and GD, shipped versions included): question number,
+guidance, requested format and requested explanation are compared with the empty template like the question text, one
+finding per changed cell. The template also decides whether an explanation is requested. Details: `rlq-validation`.
+
+**Standard rule — unknown parameters** (user decision 2026-12-28, validation and identity tasks): a parameter the task
+doesn't know stops it, naming the parameter and the known ones (`QuestionnaireValidation/Config/KnownParameters`). A new
+parameter must be added to that list.
+
+**Standard rule — unreadable dropdown lists** (user decision 2026-12-28, all validators): a List source that can't be read
+(missing sheet, `#REF!`, formula, broken name) leaves the list unresolved, so the check that needs it gives its
+`…dv-vocabulary-unresolvable` finding; the task doesn't fail. `DvRangeRefResolver` reads each distinct source once per
+workbook, and only for cells with a conformance check. The previous response's lists are not resolved.
+
 **Consistency rules** (PO decisions 2026-12-21; GD and RLQ validation): semantic checks between numeric answers of the
 current response come from an optional rule file (`consistencyRulesFullFilename`), never from code, so a shipped version's
 findings do not change without it. A finding about several answers lists cells, question numbers and providers with `; `

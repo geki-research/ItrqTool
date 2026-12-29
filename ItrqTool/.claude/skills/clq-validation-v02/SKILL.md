@@ -29,7 +29,7 @@ config, a `…Profile.Build` that composes declarative extension primitives (CLQ
 
 | Entry point | Covers | Called by |
 |---|---|---|
-| `Run` | read + parse + DV-patch ×3, then `RunFromParsed`; an overload takes a `previousProfile` that reads the previous response in its own geometry (sheet, layout, record factory, same-index DV-role columns; same DV-role count required) — the single-profile form passes the profile twice | single-row validators (CLQ v01/v02, with the overload) |
+| `Run` | read + parse + DV-patch ×3, then `RunFromParsed`; an overload takes a `previousProfile` that reads the previous response in its own geometry (sheet, layout, record factory, same-index DV-role columns; same DV-role count required) — the single-profile form passes the profile twice; another overload takes the rows already read | single-row validators (CLQ v01/v02, with the overload) |
 | `RunFromParsed` | IO-free; returns the findings only (a wrapper over `RunFromParsedGated`) | `Run`; the cross-version CLQ tasks |
 | `RunFromParsedGated` | `AlignmentEngine.Align` (or `XrefIdOnlyAligner.Align` when the profile sets `CrossYearByXrefIdOnly`, as CLQ and RLQ do), then `RunFromAlignedGated`; returns findings + `Halted` | multi-row validators with their own parser (RLQ v01/v02), after their own read/parse/patch; they opt into the identity gate with `HaltOnMalformedKeys:true` |
 | `RunFromAlignedGated` | catalogue → identity gate → baseline → extensions | validators that own their alignment (GD, RLE; the cross-version RLQ task via `XrefIdOnlyAligner`) |
@@ -54,7 +54,7 @@ to help the reader understand a finding:
 - Findings about the requested explanations (`ExplanationCompletenessCell`) carry F plus the row's
   requested-explanation cell (I), joined by a line break (`RequestedDataText.Combine`; a blank F gives I alone).
 - Everything else carries the emitter's not-applicable text: every CLQ and RLE finding (no requested-type
-  column), and findings not about one question (malformed key, worksheet structure, GD section-header gate,
+  column), and findings not about one question (malformed key, worksheet structure, section-header gate,
   `ConfiguredTriggerInDvList`). The text is the optional node parameter `requestedDataNotApplicable`
   (default `N/A`, `QuestionnaireValidation/Config/RequestedDataParameter`), read by every validation task and
   carried by `ValidationPipelineProfile.RequestedDataNotApplicable` → `FindingEmitter.RequestedDataNotApplicable`;
@@ -80,7 +80,8 @@ the report — it does NOT fail the task. Ctor injects `IExcelStructureReader` +
 + `ILogger<…>`. Flow: parameters → settings → files exist → `ClqStructureLoader.Load(json, "v02")` ×2 →
 `structure.ToV02Config(settings)` (and the previous file's, geometry only) → `ClqV02Profile.Build(config,
 previousConfig.XrefIdColumn)` + `ClqV02Profile.Build(previousConfig)` → structure gate (two in-memory mediators:
-current + template, then previous) → `ValidationPipeline.Run(…, profile, previousProfile, …)` → serialize.
+current + template, then previous) → read the rows once → chapter/section header stop (`SectionHeaderGate`, see
+`clq-validation`) → `ValidationPipeline.Run(…, profile, previousProfile, …)` with the rows read → serialize.
 `allowedStabilityAnswers` is a node parameter like `allowedAnswers` (user decision 2026-12-17).
 
 For a **v01** previous year use `ControlLevelQuestionValidation_v02_prev_v01` — see `clq-validation`, "Previous year of the

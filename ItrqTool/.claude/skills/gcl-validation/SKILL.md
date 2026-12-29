@@ -72,8 +72,9 @@ checked against the catalogue **before** any workbook is read), optional `reques
    `structure.unexpected-worksheet-structure` prepended (not in the catalogue), the run continues;
    AssetError → `Succeeded:false`.
 3. `GclReader.Read` per workbook: ONE `ReadCells` for the labels (B3–B6, D7), the values (C3–C5, E7, F7) and the
-   table columns as ranges (`B10:B1090`, …); List DVs parsed inline / resolved by `DvRangeRefResolver`. Current
-   only: `ReadRows` lists populated rows below lastRow. Rows: three `Field`, one `Totals`, one `Incident` per
+   table columns as ranges (`B10:B1090`, …); List DVs parsed inline / resolved by `DvRangeRefResolver` for the
+   field values and the submission date only, each distinct source read once (2026-12-28; before, once per row: minutes for
+   a full table). Current only: `ReadRows` lists populated rows below lastRow. Rows: three `Field`, one `Totals`, one `Incident` per
    table row (`IsUsed` = any of C–F has text; a placeholder counts as content). Keys `C3`/`C4`/`C5`/`totals`/`row-{n}`.
 4. **Label gate** (`GclLabelGate`): a label cell (trimmed, Ordinal) ≠ configured label — an empty cell counts —
    in either workbook → Fatal `structure.label-mismatch`, report `Halted=true`, nothing else runs.

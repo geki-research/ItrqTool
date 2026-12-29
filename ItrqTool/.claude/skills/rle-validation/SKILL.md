@@ -62,7 +62,8 @@ Optional `requestedDataNotApplicable` (default `N/A`): RLE has no requested-type
    mediators — both files are `rle`/`v01`). Mismatch → Fatal `structure.unexpected-worksheet-structure`
    prepended (not in the catalogue); AssetError → `Succeeded:false`.
 3. `RleReader.Read` per workbook with its own file: ONE `ReadCells` for D{n} and E/F/G/H/K{n+1} of every
-   domain (DV comes with the cells; inline lists parsed, range-ref/named lists via `DvRangeRefResolver`).
+   domain (DV comes with the cells; inline lists parsed, range-ref/named lists via `DvRangeRefResolver`,
+   not for the previous response).
    `RleQuestion.RowNumber` = answer row; `XrefId` = question text = the configured domain name.
 4. **Domain-name gate** (`RleDomainHeaderGate`): D{n} (trimmed, Ordinal) ≠ configured name — **an empty cell
    counts** — in any workbook → Fatal `structure.domain-header-mismatch` at `D{n}`, report `Halted=true`,
