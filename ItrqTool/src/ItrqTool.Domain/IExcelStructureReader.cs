@@ -44,6 +44,12 @@ public interface IExcelStructureReader
     IReadOnlyList<ExcelRuleArea> GetRuleAreas(string filePath, string sheetName) => [];
 
     /// <summary>
+    /// The cells of the sheet with two different data-validation rules, also blank ones (see
+    /// <see cref="ExcelCellStructure.IgnoredDataValidation"/>).
+    /// </summary>
+    IReadOnlyList<OverlappingRule> GetOverlappingRules(string filePath, string sheetName) => [];
+
+    /// <summary>
     /// Returns the exact worksheet names present in the workbook, in workbook tab order.
     /// Diagnostic-only: surfaces available sheet names for logging (e.g. when a configured
     /// sheet name does not match). Does not affect ReadRows/ReadCells matching semantics.
@@ -95,7 +101,10 @@ public record ExcelCellStructure(
     // DataValidationFormula and DataValidationFormula2 with the relative references written as distances from
     // the cell ("R[0]C[-1]"), so that the same rule reads the same wherever it stands. Null: not available.
     string? DataValidationRelativeFormula = null,
-    string? DataValidationRelativeFormula2 = null
+    string? DataValidationRelativeFormula2 = null,
+    // A second, different data-validation rule on the cell. Excel enforces the one that comes first in the file (the
+    // DataValidation* members above) and ignores this one. Null: there is none.
+    DvRuleSpec? IgnoredDataValidation = null
 );
 
 /// <summary>A rectangle of cells that a rule applies to (1-based, inclusive).</summary>

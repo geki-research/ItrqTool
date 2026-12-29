@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ItrqTool.Domain;
 using ItrqTool.Domain.Validation;
 using ItrqTool.Infrastructure;
+using ItrqTool.Integration.Tests.ValidationTasks;
 using ItrqTool.Tasks;
 using ItrqTool.Tasks.GrossCostsLossesValidation;
 using ItrqTool.Tasks.Validation;
@@ -149,7 +150,7 @@ public static class GclV02Fixture
             Parameters = parameters
         };
 
-        var result = await task.ExecuteAsync(ctx, CancellationToken.None);
+        var result = await TaskProbe.Run(task, ctx);
 
         result.Succeeded.Should().BeTrue(string.Join(" | ", result.Messages.Select(m => m.Text)));
         return ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));

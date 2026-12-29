@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
+using ItrqTool.Tasks.Shared;
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.Configuration;
 using ItrqTool.Tasks.FeedbackChecklist;
@@ -194,7 +195,8 @@ public sealed class FeedbackChecklistAssemblerTask : IWorkflowTask
                 "Populating checklist '{Sheet}' from {Inputs} input(s) with {Rows} row(s).",
                 config.SheetName, orderedInputs.Count, rows.Count);
 
-            _writer.Populate(rows, templatePath, outputPath, options);
+            var overlapping = _writer.Populate(rows, templatePath, outputPath, options);
+            messages.AddRange(OverlappingRuleMessages.OnWrite(templatePath, overlapping));
 
             // 7. Curated outcome messages.
             if (rows.Count == 0)

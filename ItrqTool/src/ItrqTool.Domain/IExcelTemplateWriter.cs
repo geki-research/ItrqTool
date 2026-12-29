@@ -1,10 +1,12 @@
 namespace ItrqTool.Domain;
 
+// Every method returns the cells of the workbook (all sheets) with two data-validation rules. The saved file keeps the
+// rule Excel enforces and drops the other one, which never had an effect.
 public interface IExcelTemplateWriter
 {
     // Opens `templatePath`, writes each (Row, Column) → Value into `sheetName` preserving the cell's
     // effective formatting, and saves the result to `outputPath`. The template file is not modified in place.
-    void Populate(
+    IReadOnlyList<OverlappingRule> Populate(
         string templatePath,
         string sheetName,
         IReadOnlyList<CellWriteEntry> cells,
@@ -13,7 +15,7 @@ public interface IExcelTemplateWriter
     // Same as Populate, for several sheets of one template: opens it once, writes every batch, saves once.
     // Every named sheet is resolved before anything is written; if any is missing, one ArgumentException
     // names all of them and no output file is created.
-    void PopulateSheets(
+    IReadOnlyList<OverlappingRule> PopulateSheets(
         string templatePath,
         IReadOnlyList<SheetWriteBatch> sheets,
         string outputPath);
@@ -22,7 +24,7 @@ public interface IExcelTemplateWriter
     // `outputPath`; cell values and formats are untouched. A rule replaces whatever rule the range had; a null
     // rule removes it. Only the named range changes — other cells of a larger existing rule keep that rule.
     // Every sheet is resolved first; if any is missing, one ArgumentException names all and nothing is saved.
-    void ApplyValidationRules(
+    IReadOnlyList<OverlappingRule> ApplyValidationRules(
         string templatePath,
         IReadOnlyList<SheetRuleBatch> sheets,
         string outputPath);

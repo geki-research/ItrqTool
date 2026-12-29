@@ -219,7 +219,8 @@ public sealed class CellRangeInjectTask : IWorkflowTask
             //    Missing target sheet throws ArgumentException → caught below.
             try
             {
-                _writer.Populate(targetTemplatePath, targetSheetName, cells, ctx.OutputPaths["output"]);
+                var overlapping = _writer.Populate(targetTemplatePath, targetSheetName, cells, ctx.OutputPaths["output"]);
+                messages.AddRange(OverlappingRuleMessages.OnWrite(targetTemplatePath, overlapping));
                 _logger.LogInformation("target worksheet '{Sheet}' found", targetSheetName);
                 _logger.LogInformation("writing {Count} cell(s) to target worksheet '{Sheet}'",
                     cells.Count, targetSheetName);

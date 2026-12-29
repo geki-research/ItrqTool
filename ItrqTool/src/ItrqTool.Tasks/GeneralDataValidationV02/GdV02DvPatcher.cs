@@ -39,6 +39,8 @@ public static class GdV02DvPatcher
 
         var hCells = reader.ReadCells(filePath, sheetName, [$"{answerCol}{minRow}:{answerCol}{maxRow}"]);
         var lCells = reader.ReadCells(filePath, sheetName, [$"{matChgCol}{minRow}:{matChgCol}{maxRow}"]);
+        var answerCells = anchors.SelectMany(r => new[] { $"{answerCol}{r}", $"{matChgCol}{r}" }).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        OverlappingRuleCollector.Note(reader, filePath, sheetName, hCells.Concat(lCells).Where(c => answerCells.Contains(c.Key)));
 
         var patched = questions
             .Select(q => q with { Answers = q.Answers.Select(a => StampInline(a, answerCol, matChgCol, hCells, lCells)).ToList() })

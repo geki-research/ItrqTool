@@ -45,6 +45,8 @@ public sealed class GdIdentitySheet : IIdentitySheet
     public string SheetName => _structure.SheetName!;
     public WorksheetSchemaRef SchemaRef => _structure.SchemaRef;
     public WorksheetStructureSchema Schema => _structure.ToWorksheetSchema();
+    public IReadOnlyList<(int First, int Last)> SectionRows =>
+        _structure.Sections!.Select(s => (s.FirstDataRow, s.LastDataRow)).ToList();
 
     public IdentitySheetContent Read(IReadOnlyList<ExcelRowStructure> rows, ICollection<TaskMessage> messages)
     {

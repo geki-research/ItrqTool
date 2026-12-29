@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
+using ItrqTool.Domain;
 using ItrqTool.Domain.Validation;
 
 namespace ItrqTool.Infrastructure.Excel;
@@ -9,7 +10,7 @@ public sealed class ClosedXmlFeedbackChecklistWriter : IFeedbackChecklistWriter
     private static readonly Regex ColumnLetterRegex =
         new(@"^[A-Za-z]{1,3}$", RegexOptions.Compiled);
 
-    public void Populate(
+    public IReadOnlyList<OverlappingRule> Populate(
         IReadOnlyList<FeedbackChecklistRow> rows,
         string                              templatePath,
         string                              outputPath,
@@ -36,7 +37,9 @@ public sealed class ClosedXmlFeedbackChecklistWriter : IFeedbackChecklistWriter
             }
         }
 
+        var overlapping = OverlappingRules.Resolve(workbook);
         workbook.SaveAs(outputPath);
+        return overlapping;
     }
 
     private static object? GetValue(FeedbackChecklistRow row, ChecklistColumn column) =>

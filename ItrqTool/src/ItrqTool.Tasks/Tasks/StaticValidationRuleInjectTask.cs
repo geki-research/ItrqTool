@@ -148,7 +148,8 @@ public sealed class StaticValidationRuleInjectTask : IWorkflowTask
 
             // 7. One write — the task does NO File.* / SaveAs; StaticFileSink owns placement.
             var outputPath = ctx.OutputPaths["output"];
-            _writer.ApplyValidationRules(templatePath, batches, outputPath);
+            var overlapping = _writer.ApplyValidationRules(templatePath, batches, outputPath);
+            messages.AddRange(OverlappingRuleMessages.OnWrite(templatePath, overlapping));
             _logger.LogInformation("wrote output to '{OutputPath}'", outputPath);
 
             messages.Add(new(MessageSeverity.Info,

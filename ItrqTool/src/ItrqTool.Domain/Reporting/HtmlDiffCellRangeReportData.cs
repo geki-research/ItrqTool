@@ -9,7 +9,8 @@ public record HtmlDiffCellRangeReportData(
     bool IncludeValidationFormatting,
     DateTimeOffset GeneratedAt,
     IReadOnlyList<HtmlDiffCellRangeChangedCell> Changed,
-    IReadOnlyList<HtmlDiffCellRangeUnchangedCell> Unchanged);
+    IReadOnlyList<HtmlDiffCellRangeUnchangedCell> Unchanged,
+    IReadOnlyList<string>? Notices = null);
 
 public record HtmlDiffCellRangeChangedCell(
     string Address, string Column, int Row,

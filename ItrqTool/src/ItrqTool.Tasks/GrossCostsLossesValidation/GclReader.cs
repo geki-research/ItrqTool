@@ -73,6 +73,7 @@ public static class GclReader
             addresses.Add($"{col}{first}:{col}{last}");
 
         var raw = reader.ReadCells(path, sheet, addresses);
+        OverlappingRuleCollector.Note(reader, path, sheet, raw);
 
         // Every read cell as a GclCell; List DVs resolved once.
         var cells = raw

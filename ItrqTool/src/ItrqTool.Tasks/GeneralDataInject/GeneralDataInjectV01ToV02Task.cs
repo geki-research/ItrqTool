@@ -189,7 +189,8 @@ public sealed class GeneralDataInjectV01ToV02Task : IWorkflowTask
 
             ct.ThrowIfCancellationRequested();
 
-            _writer.Populate(currentPath, currentConfig.SheetName, cells, outputPath);
+            var overlapping = _writer.Populate(currentPath, currentConfig.SheetName, cells, outputPath);
+            messages.AddRange(OverlappingRuleMessages.OnWrite(currentPath, overlapping));
 
             messages.AddRange(mapMessages);
 

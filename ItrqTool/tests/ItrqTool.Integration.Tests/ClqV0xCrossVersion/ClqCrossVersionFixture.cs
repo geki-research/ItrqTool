@@ -8,6 +8,7 @@ using ItrqTool.Infrastructure;
 using ItrqTool.Integration.Tests.ClqV01;
 using ItrqTool.Integration.Tests.ClqV02;
 using ItrqTool.Integration.Tests.WorksheetStructure;
+using ItrqTool.Integration.Tests.ValidationTasks;
 using ItrqTool.Tasks;
 using ItrqTool.Tasks.QuestionnaireStructure;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
@@ -36,7 +37,7 @@ public sealed class ClqCrossVersionFixture(string version, string dir)
     public static string Other(string version) => version == "v01" ? "v02" : "v01";
     private static string XrefColumn(string version) => version == "v01" ? "N" : "O";
 
-    private static ClqStructure Structure(string version) =>
+    internal static ClqStructure Structure(string version) =>
         ClqStructureLoader.Load(File.ReadAllText(ClqTaskParameters.StructurePath(version)), version);
 
     /// <summary>The rows of all 193 questions (the same in both versions).</summary>
@@ -105,7 +106,7 @@ public sealed class ClqCrossVersionFixture(string version, string dir)
         parameters["checkLastYearsAnswerColumn"] = checkLastYearsAnswerColumn ? "true" : "false";
         var reportPath = Path.Combine(dir, "report.json");
 
-        var result = await task.ExecuteAsync(new TaskExecutionContext(
+        var result = await TaskProbe.Run(task, new TaskExecutionContext(
             "validate",
             new Dictionary<string, string>
             {
@@ -114,7 +115,7 @@ public sealed class ClqCrossVersionFixture(string version, string dir)
             new Dictionary<string, string> { ["report"] = reportPath }, NullLogger.Instance, dir)
         {
             Parameters = parameters,
-        }, CancellationToken.None);
+        });
 
         result.Succeeded.Should().BeTrue(string.Join(" | ", result.Messages.Select(m => m.Text)));
         return ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));

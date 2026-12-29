@@ -64,6 +64,16 @@ public static class DiffSheetReader
             warnings);
     }
 
+    /// <summary>Warns about question cells with two data-validation rules; the comparison uses the enforced one.</summary>
+    public static IEnumerable<string> FindOverlappingRules(DiffSheetSource source, IReadOnlyList<ExcelRowStructure> rows)
+        => FindOverlappingRules($"{source.Label} workbook ({Path.GetFileName(source.Path)})", source.SheetName,
+            rows.Where(r => source.QuestionRows.Contains(r.RowNumber))
+                .SelectMany(r => r.CellsByColumn.Select(c => KeyValuePair.Create($"{c.Key}{r.RowNumber}", c.Value))));
+
+    public static IEnumerable<string> FindOverlappingRules(
+        string workbook, string sheetName, IEnumerable<KeyValuePair<string, ExcelCellStructure>> cells)
+        => OverlappingRuleMessages.FromCells(sheetName, cells).Select(r => OverlappingRuleMessages.Describe(workbook, r));
+
     /// <summary>The items behind every dropdown reference in the given cells of one sheet.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadLists(
         IExcelStructureReader reader, string label, string path, string sheetName,

@@ -16,6 +16,9 @@ public interface IIdentitySheet
     WorksheetSchemaRef SchemaRef { get; }
     WorksheetStructureSchema Schema { get; }
 
+    /// <summary>First and last row of each configured section.</summary>
+    IReadOnlyList<(int First, int Last)> SectionRows { get; }
+
     /// <summary>Reads the sheet's rows (in ascending order) into chapter/section name mismatches and items.</summary>
     IdentitySheetContent Read(IReadOnlyList<ExcelRowStructure> rows, ICollection<TaskMessage> messages);
 }

@@ -36,6 +36,10 @@ public sealed class HtmlCellRangeDiffReportWriter : IHtmlCellRangeDiffReportWrit
             ? "<th>File 1 DV</th><th>File 2 DV</th><th>File 1 CF</th><th>File 2 CF</th>"
             : "";
 
+        var notices = data.Notices is { Count: > 0 }
+            ? "<ul class=\"notices\">" + string.Concat(data.Notices.Select(n => $"<li>{HtmlEncode(n)}</li>")) + "</ul>"
+            : "";
+
         var changedRows = BuildChangedRows(data.Changed, includeVF);
         var unchangedRows = BuildUnchangedRows(data.Unchanged, includeVF);
 
@@ -67,6 +71,7 @@ tr:last-child td { border-bottom: none; }
 .hl-dv   { background: #ede9fe; }
 .hl-cf   { background: #fce7f3; }
 .addr { font-family: monospace; font-weight: 600; color: #475569; }
+.notices { background: #fffbeb; border-left: 4px solid #d97706; padding: 10px 12px 10px 30px; margin-bottom: 16px; }
 .empty-note { color: #94a3b8; font-style: italic; padding: 16px; }
 </style>
 </head>
@@ -77,6 +82,7 @@ tr:last-child td { border-bottom: none; }
   <span>File 2: {{file2}} — Sheet: {{sheet2}}</span>
   <span>Generated: {{generated}}</span>
 </div>
+{{notices}}
 <div class="cards">
   <div class="card card-changed"><div class="count">{{data.Changed.Count}}</div><div class="label">Changed</div></div>
   <div class="card card-unchanged"><div class="count">{{data.Unchanged.Count}}</div><div class="label">Unchanged</div></div>

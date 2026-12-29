@@ -204,7 +204,8 @@ public sealed class RiskLevelQuestionInjectEDV01ToV02Task : IWorkflowTask
 
             ct.ThrowIfCancellationRequested();
 
-            _writer.Populate(currentPath, currentProfile.SheetName, cells, outputPath);
+            var overlapping = _writer.Populate(currentPath, currentProfile.SheetName, cells, outputPath);
+            messages.AddRange(OverlappingRuleMessages.OnWrite(currentPath, overlapping));
 
             messages.AddRange(mapMessages);
 

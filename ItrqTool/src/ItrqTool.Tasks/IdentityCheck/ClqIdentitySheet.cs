@@ -17,6 +17,8 @@ public sealed class ClqIdentitySheet(ClqStructure structure) : IIdentitySheet
     public string SheetName => structure.SheetName!;
     public WorksheetSchemaRef SchemaRef => structure.SchemaRef;
     public WorksheetStructureSchema Schema => structure.ToWorksheetSchema();
+    public IReadOnlyList<(int First, int Last)> SectionRows =>
+        structure.ToLayout().Sections.Select(s => (s.FirstQuestionRow, s.LastQuestionRow)).ToList();
 
     public IdentitySheetContent Read(IReadOnlyList<ExcelRowStructure> rows, ICollection<TaskMessage> messages)
     {

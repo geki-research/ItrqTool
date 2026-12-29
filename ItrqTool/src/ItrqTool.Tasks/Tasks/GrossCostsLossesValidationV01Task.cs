@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
+using ItrqTool.Tasks.Shared;
 using ItrqTool.Tasks.GrossCostsLossesValidation;
 using ItrqTool.Tasks.WorksheetStructure;
 
@@ -20,6 +21,7 @@ public sealed class GrossCostsLossesValidationV01Task : IWorkflowTask
     private const string Version = "v01";
 
     private readonly IExcelStructureReader _structureReader;
+    private readonly OverlappingRuleCollector _overlappingRules;
     private readonly IReadOnlyList<ISchemaVerificationStrategy> _strategies;
     private readonly ILogger<GrossCostsLossesValidationV01Task> _logger;
 
@@ -28,7 +30,7 @@ public sealed class GrossCostsLossesValidationV01Task : IWorkflowTask
         IEnumerable<ISchemaVerificationStrategy> strategies,
         ILogger<GrossCostsLossesValidationV01Task> logger)
     {
-        _structureReader = structureReader;
+        _structureReader = _overlappingRules = new OverlappingRuleCollector(structureReader);
         _strategies = strategies.ToList();
         _logger = logger;
     }
@@ -36,6 +38,9 @@ public sealed class GrossCostsLossesValidationV01Task : IWorkflowTask
     public string TaskType => "GrossCostsLossesValidation_v01";
 
     public Task<TaskResult> ExecuteAsync(TaskExecutionContext ctx, CancellationToken ct) =>
+        _overlappingRules.RunAsync(ctx, ct, ValidateAsync);
+
+    private Task<TaskResult> ValidateAsync(TaskExecutionContext ctx, CancellationToken ct) =>
         GclValidationRunner.ExecuteAsync(
             ctx, Version, TaskType, GclV01Profile.Build, _structureReader, _strategies, _logger, ct);
 }

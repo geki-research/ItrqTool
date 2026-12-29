@@ -125,6 +125,10 @@ public sealed class CellRangeDiffTask : IWorkflowTask
                 .ThenBy(a => ParseColIndex(ParseCol(a)))
                 .ToList();
 
+            var overlapping = DiffSheetReader.FindOverlappingRules($"File 1 ({Path.GetFileName(file1Path)})", sheet1Name, cells1)
+                .Concat(DiffSheetReader.FindOverlappingRules($"File 2 ({Path.GetFileName(file2Path)})", sheet2Name, cells2)).ToList();
+            messages.AddRange(DiffReportMapping.Messages(overlapping, []));
+
             // 8. Diff. The items behind dropdown references count as part of the rule.
             IReadOnlyDictionary<string, IReadOnlyList<string>>? lists1 = null, lists2 = null;
             if (scope == CompareScope.ValueAndDvCf)
@@ -141,7 +145,7 @@ public sealed class CellRangeDiffTask : IWorkflowTask
             // 9. Build and write report
             var reportPath = ctx.OutputPaths["report"];
             var reportData = BuildReportData(
-                reportTitle, file1Path, file2Path, sheet1Name, sheet2Name, scope, result, lists1, lists2);
+                reportTitle, file1Path, file2Path, sheet1Name, sheet2Name, scope, result, lists1, lists2) with { Notices = overlapping };
             _htmlReportWriter.WriteReport(reportData, reportPath);
 
             // 10. Curated messages

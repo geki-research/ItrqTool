@@ -338,12 +338,15 @@ public sealed partial class DiffTaskWorkbookTests : IDisposable
 
     private static ClosedXmlExcelStructureReader Reader() => new(NullLogger<ClosedXmlExcelStructureReader>.Instance);
 
+    private Action<string>? _afterSaving;
+
     private string Book(string name, Action<IXLWorksheet> build)
     {
         var path = Path.Combine(_dir, name);
         using var wb = new XLWorkbook();
         build(wb.AddWorksheet("Q"));
         wb.SaveAs(path);
+        _afterSaving?.Invoke(path);
         return path;
     }
 

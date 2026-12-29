@@ -22,6 +22,7 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
                 $"Available sheets: {string.Join(", ", workbook.Worksheets.Select(w => $"'{w.Name}'"))}.",
                 nameof(sheetName));
         var result = new List<ExcelRowStructure>();
+        var overlaps = FindOverlaps(worksheet);
 
         foreach (var row in worksheet.RowsUsed())
         {
@@ -31,7 +32,7 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
             foreach (var cell in row.CellsUsed())
             {
                 var colLetter = cell.Address.ColumnLetter.ToUpperInvariant();
-                var cellStructure = BuildCellStructure(worksheet, cell);
+                var cellStructure = BuildCellStructure(worksheet, cell, overlaps);
                 if (!string.IsNullOrWhiteSpace(cellStructure.TextValue))
                     hasContent = true;
                 cellsByColumn[colLetter] = cellStructure;
@@ -54,6 +55,7 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
                 $"Available sheets: {string.Join(", ", workbook.Worksheets.Select(w => $"'{w.Name}'"))}.",
                 nameof(sheetName));
         var result = new Dictionary<string, ExcelCellStructure>(StringComparer.OrdinalIgnoreCase);
+        var overlaps = FindOverlaps(worksheet);
 
         foreach (var a1 in a1Ranges)
         {
@@ -61,7 +63,7 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
             foreach (var cell in range.Cells()) // .Cells() = ALL addresses incl. blanks — NOT CellsUsed()
             {
                 var address = $"{cell.Address.ColumnLetter.ToUpperInvariant()}{cell.Address.RowNumber}";
-                result[address] = BuildCellStructure(worksheet, cell); // overlap dedupe: last-write-wins, same data
+                result[address] = BuildCellStructure(worksheet, cell, overlaps); // overlap dedupe: last-write-wins, same data
             }
         }
         return result;
@@ -112,7 +114,29 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
         return workbook.Worksheets.Select(w => w.Name).ToList();
     }
 
-    private ExcelCellStructure BuildCellStructure(IXLWorksheet worksheet, IXLCell cell)
+    public IReadOnlyList<OverlappingRule> GetOverlappingRules(string filePath, string sheetName)
+    {
+        using var workbook = RobustWorkbookLoader.Open(filePath);
+        if (!workbook.TryGetWorksheet(sheetName, out var worksheet)) return [];
+        return FindOverlaps(worksheet)
+            .Select(o => new OverlappingRule(worksheet.Name, o.Area.ToString(), o.Enforced, o.Ignored)).ToList();
+    }
+
+    private IReadOnlyList<OverlappingRules.Overlap> FindOverlaps(IXLWorksheet worksheet)
+    {
+        try
+        {
+            return OverlappingRules.Find(worksheet);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not look for cells with two data-validation rules on '{Sheet}'", worksheet.Name);
+            return [];
+        }
+    }
+
+    private ExcelCellStructure BuildCellStructure(
+        IXLWorksheet worksheet, IXLCell cell, IReadOnlyList<OverlappingRules.Overlap> overlaps)
     {
         var textValue = cell.GetString();
 
@@ -187,7 +211,8 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
             formats.Count == 0 ? null : formats,
             covered,
             covered ? 1 : cell.MergedRange()?.RowCount() ?? 1,
-            dvRelative, dvRelative2);
+            dvRelative, dvRelative2,
+            overlaps.FirstOrDefault(o => o.Area.Contains(cell.Address.RowNumber, cell.Address.ColumnNumber))?.Ignored);
     }
 
     private static ExcelConditionalFormat BuildFormat(IXLConditionalFormat cf)

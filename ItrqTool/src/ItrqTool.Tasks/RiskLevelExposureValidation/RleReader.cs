@@ -53,6 +53,7 @@ public static class RleReader
                 addresses.Add($"{col}{d.AnswerRow}");
         }
         var cells = reader.ReadCells(path, sheet, addresses);
+        OverlappingRuleCollector.Note(reader, path, sheet, cells);
 
         ExcelCellStructure? Cell(string col, int row) => cells.GetValueOrDefault($"{col}{row}");
         string? Text(string col, int row) => Blank(Cell(col, row)?.TextValue);

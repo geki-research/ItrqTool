@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Linq;
 using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
+using ItrqTool.Tasks.Shared;
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.Configuration;
 using ItrqTool.Tasks.QuestionnaireStructure;
@@ -59,6 +60,7 @@ public sealed class RiskLevelQuestionValidationV02Task : IWorkflowTask
     private const string Version = "v02";
 
     private readonly IExcelStructureReader _structureReader;
+    private readonly OverlappingRuleCollector _overlappingRules;
     private readonly IReadOnlyList<ISchemaVerificationStrategy> _strategies;
     private readonly ILogger<RiskLevelQuestionValidationV02Task> _logger;
 
@@ -67,14 +69,17 @@ public sealed class RiskLevelQuestionValidationV02Task : IWorkflowTask
         IEnumerable<ISchemaVerificationStrategy> strategies,
         ILogger<RiskLevelQuestionValidationV02Task> logger)
     {
-        _structureReader = structureReader;
+        _structureReader = _overlappingRules = new OverlappingRuleCollector(structureReader);
         _strategies = strategies.ToList();
         _logger = logger;
     }
 
     public string TaskType => "RiskLevelQuestionValidation_v02";
 
-    public async Task<TaskResult> ExecuteAsync(TaskExecutionContext ctx, CancellationToken ct)
+    public Task<TaskResult> ExecuteAsync(TaskExecutionContext ctx, CancellationToken ct) =>
+        _overlappingRules.RunAsync(ctx, ct, ValidateAsync);
+
+    private async Task<TaskResult> ValidateAsync(TaskExecutionContext ctx, CancellationToken ct)
     {
         var messages = new List<TaskMessage>();
         var sw = Stopwatch.StartNew();

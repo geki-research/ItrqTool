@@ -40,6 +40,7 @@ public static class IsaReader
 
         var addresses = cols.Select(col => $"{col}{first}:{col}{last}").ToList();
         var raw = reader.ReadCells(path, sheet, addresses);
+        OverlappingRuleCollector.Note(reader, path, sheet, raw);
 
         var cells = raw.Select(kv => ToCell(kv.Key, kv.Value)).ToList();
         // Only the lists the conformance checks use: the two date columns, and none of the previous response.

@@ -53,7 +53,7 @@ internal static class ValidationTrio
         IWorkflowTask task, string dir, string current, string template, string previous, Dictionary<string, string> parameters)
     {
         var report = Path.Combine(dir, "report.json");
-        var result = await task.ExecuteAsync(new TaskExecutionContext(
+        var result = await TaskProbe.Run(task, new TaskExecutionContext(
             "validate",
             new Dictionary<string, string>
             {
@@ -62,7 +62,7 @@ internal static class ValidationTrio
             new Dictionary<string, string> { ["report"] = report }, NullLogger.Instance, dir)
         {
             Parameters = parameters,
-        }, CancellationToken.None);
+        });
         result.Succeeded.Should().BeTrue(string.Join(" | ", result.Messages.Select(m => m.Text)));
         return ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(report));
     }

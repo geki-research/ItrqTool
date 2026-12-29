@@ -5,20 +5,20 @@ namespace ItrqTool.Infrastructure.Excel;
 
 public sealed class ClosedXmlTemplateWriter : IExcelTemplateWriter
 {
-    public void Populate(
+    public IReadOnlyList<OverlappingRule> Populate(
         string templatePath,
         string sheetName,
         IReadOnlyList<CellWriteEntry> cells,
         string outputPath)
         => Write(templatePath, [new SheetWriteBatch(sheetName, cells)], outputPath, nameof(sheetName));
 
-    public void PopulateSheets(
+    public IReadOnlyList<OverlappingRule> PopulateSheets(
         string templatePath,
         IReadOnlyList<SheetWriteBatch> sheets,
         string outputPath)
         => Write(templatePath, sheets, outputPath, nameof(sheets));
 
-    public void ApplyValidationRules(
+    public IReadOnlyList<OverlappingRule> ApplyValidationRules(
         string templatePath,
         IReadOnlyList<SheetRuleBatch> sheets,
         string outputPath)
@@ -38,7 +38,9 @@ public sealed class ClosedXmlTemplateWriter : IExcelTemplateWriter
             }
         }
 
+        var overlapping = OverlappingRules.Resolve(workbook);
         workbook.SaveAs(outputPath);
+        return overlapping;
     }
 
     // Constraint only, with Excel's defaults for everything else (agreed scope): ignore blank, in-cell
@@ -66,7 +68,7 @@ public sealed class ClosedXmlTemplateWriter : IExcelTemplateWriter
     }
 
     // Resolves every sheet before writing anything, so a missing sheet never leaves a partial output file.
-    private static void Write(
+    private static IReadOnlyList<OverlappingRule> Write(
         string templatePath,
         IReadOnlyList<SheetWriteBatch> sheets,
         string outputPath,
@@ -85,7 +87,9 @@ public sealed class ClosedXmlTemplateWriter : IExcelTemplateWriter
             }
         }
 
+        var overlapping = OverlappingRules.Resolve(workbook);
         workbook.SaveAs(outputPath);
+        return overlapping;
     }
 
     private static List<(IXLWorksheet Worksheet, TBatch Batch)> ResolveSheets<TBatch>(

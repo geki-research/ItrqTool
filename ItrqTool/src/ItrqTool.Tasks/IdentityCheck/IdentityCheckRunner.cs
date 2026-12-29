@@ -4,6 +4,7 @@ using ItrqTool.Domain;
 using ItrqTool.Domain.Reporting;
 using ItrqTool.Tasks.Configuration;
 using ItrqTool.Tasks.QuestionnaireStructure;
+using ItrqTool.Tasks.Shared;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.WorksheetStructure;
 using Microsoft.Extensions.Logging;
@@ -128,6 +129,13 @@ public sealed class IdentityCheckRunner(
             problems.AddRange(nameProblems);
             var halted = nameProblems.Count > 0;
 
+            // Answer cells play no part in the comparison, but this is where the empty templates are looked at.
+            if (!halted)
+                foreach (var (sheet, path) in new[] { (current, currentPath), (previous, previousPath) })
+                    messages.AddRange(reader.GetOverlappingRules(path, sheet.SheetName)
+                        .Where(r => IsInSection(r.Range, sheet.SectionRows))
+                        .Select(r => OverlappingRuleMessages.Warning(OverlappingRuleMessages.Describe(Path.GetFileName(path), r))));
+
             var levels = new List<IdentityReportBuilder.Level>();
             if (!halted)
             {
@@ -196,6 +204,12 @@ public sealed class IdentityCheckRunner(
             logger.LogError(ex, "{Questionnaire} identity check failed: {Message}", questionnaire, ex.Message);
             return Fail(ex.Message);
         }
+    }
+
+    private static bool IsInSection(string range, IReadOnlyList<(int First, int Last)> sections)
+    {
+        var rows = range.Split(':').Select(a => A1Address.TryParseCell(a, out _, out _, out var row, out _) ? row : 0).ToList();
+        return sections.Any(s => rows[0] <= s.Last && rows[^1] >= s.First);
     }
 
     private static string Describe(string year, StructureNameMismatch m) =>

@@ -132,7 +132,8 @@ public sealed class StaticValueInjectTask : IWorkflowTask
 
             // 6. One write — the task does NO File.* / SaveAs; StaticFileSink owns placement.
             var outputPath = ctx.OutputPaths["output"];
-            _writer.PopulateSheets(templatePath, batches, outputPath);
+            var overlapping = _writer.PopulateSheets(templatePath, batches, outputPath);
+            messages.AddRange(OverlappingRuleMessages.OnWrite(templatePath, overlapping));
             _logger.LogInformation("wrote output to '{OutputPath}'", outputPath);
 
             var total = batches.Sum(b => b.Cells.Count);

@@ -132,6 +132,8 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
             var notices = new List<string>();
             var previousLists = DiffSheetReader.ReadLists(_structureReader, previousSheet, previousRows, warnings);
             var currentLists = DiffSheetReader.ReadLists(_structureReader, currentSheet, currentRows, warnings);
+            warnings.AddRange(DiffSheetReader.FindOverlappingRules(previousSheet, previousRows));
+            warnings.AddRange(DiffSheetReader.FindOverlappingRules(currentSheet, currentRows));
             var additionalNames = DiffSheetReader.PairAdditionalColumns(previousConfig, currentConfig, notices);
             notices.AddRange(DiffSheetReader.FindUncovered(
                 _structureReader, previousSheet, previousRows, currentSheet, currentRows));
