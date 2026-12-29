@@ -44,3 +44,5 @@ scratch-recon/
 # Exact path so the tracked feedback-checklist-template.xlsx sibling is unaffected.
 templates/ITRQ_RefYear2025_CustomFormat_Template.xlsx
 templates/ITRQ_RefYear2025H2-2026H1_CustomFormat_Template.xlsx
+templates/ITRQ_RefYear2024_EcbFormat_Template_v2024-11-12.xlsx
+templates/ITRQ_RefYear2025_EcbFormat_Template_v2026-01-23.xlsx
