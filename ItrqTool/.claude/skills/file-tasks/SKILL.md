@@ -13,7 +13,8 @@ description: The file tasks and output-name placeholders of ItrqTool. StaticFile
 | `SelectFileFromFolderSource` | — → `output` | `sourceFolder` (abs. or rel. to BaseDirectory), `extension` (`xlsx` / `.xlsx`, ci), `sortOrder` (`ascending` \| `descending`), optional `rank` (1-based, default 1) |
 | `StaticFileSink` | `input` → — | `destinationFolder` (abs. or rel. to BaseDirectory; created), `destinationFileName` |
 
-All three copy bytes (async `FileStream`, `FileMode.Create`); none checks content.
+All three copy bytes (async `FileStream`, `FileMode.Create`); none checks content. `SelectFileFromFolderSource` refuses a
+picked name that an earlier task's file already has (`TakenOutputPaths`), before it writes.
 
 **SelectFileFromFolderSource selection:** files directly in the folder (no subfolders); extension compared
 manually against `Path.GetExtension` (the Windows pattern `*.xls` would also match `.xlsx`); `~$…` Excel
@@ -39,15 +40,19 @@ The reference splits on the first `.` like input references. Example (checklist 
 JSON editor's live check and the `WorkflowSession` constructor all apply it): every placeholder parses
 (unknown name/part, malformed reference, leftover `[[`/`]]` → `WorkflowDefinitionException`
 "Task 'x' output 'k': …"); a reference names an existing task + output key of an **ancestor** (transitive
-closure over `Inputs`) — only an ancestor is sure to have run.
+closure over `Inputs`) — only an ancestor is sure to have run. Then `ValidateOutputNames`: every name is a plain file name
+(`OutputNamePlaceholders.DescribeInvalidFileName`, placeholders replaced by ordinary text first), and no two outputs of the
+workflow have the same fixed name (ignoring case). Two equal names WITH a placeholder are accepted here.
 
 **Run time — `WorkflowSession.RunCurrentTaskAsync`:**
 1. `OutputNamePlaceholders.Resolve` fills the session kinds with the run time from the injected
    `TimeProvider` (optional ctor parameter of `WorkflowSession` / `WorkflowSessionFactory`, default
-   `TimeProvider.System`) and `_recordedOutputPaths`; a resolved full path over 259 chars → `Failed`
-   before the task runs.
+   `TimeProvider.System`) and `_recordedOutputPaths`. `Failed` before the task runs: a resolved name that is no plain
+   file name, one that an earlier task's file or another output of this task has (`DescribeClash` names both tasks and the
+   file), or a full path over 259 chars.
 2. After a successful result: `ProducedOutputPaths` entries must name a declared key and a file directly in
-   the working directory (else `Failed`); a declared output whose name still holds a task placeholder and
+   the working directory, and must not be the file of an earlier task or of another output (else `Failed`; the file is
+   already written then, so a task that picks a name checks `TakenOutputPaths` first); a declared output whose name still holds a task placeholder and
    that the task did not report → `Failed` ("Task 'x' does not fill in [[fileNameInclExt]] in output 'k'").
    Valid produced paths replace the recorded paths for downstream inputs and references.
 

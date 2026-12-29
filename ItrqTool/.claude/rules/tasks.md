@@ -40,6 +40,8 @@ public record TaskExecutionContext(
 {
     public IReadOnlyDictionary<string, string> Parameters { get; init; }   // static config from workflow JSON node
         = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, string> TakenOutputPaths { get; init; }   // files of earlier tasks: full path → task id;
+        = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);      // check before writing a name you pick yourself
 }
 
 // ── Task result ────────────────────────────────────────────────────────────────

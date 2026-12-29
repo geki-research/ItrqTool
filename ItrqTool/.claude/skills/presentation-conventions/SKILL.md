@@ -103,11 +103,22 @@ Information, so Debug and Trace are suppressed):
 
 Empty workflows (no tasks): `RunButtonLabel = "No tasks to run"`, `CanRun = false`.
 
-`BackCommand` is disabled while `session.Status == Running`.
+**While a task runs** (`IsTaskRunning`; tested with real window messages in `RunWindowInputTests`). Tasks run on the UI
+thread, so clicks and keys made meanwhile wait in the message queue and arrive when the task is over.
+- `IsTaskRunning` is true from the click on Run until the result is drawn and that waiting input has been handled
+  (`Dispatcher.Yield(ContextIdle)`: WPF empties the input queue before it runs something of that priority). A `finally`
+  resets it, so an unexpected error cannot lock the window.
+- `MainWindow.OnPreviewMouseDown` / `OnPreviewKeyDown` discard clicks and keys while it is true, and a repeated Enter
+  (key held down) always. The JSON editor window is not affected.
+- Run becomes available after that, at the earliest 500 ms after the click (`DoubleClickTime`): the second click of a
+  double click on a very fast task must not start the next one.
+- Back, Open working folder, Edit workflow file and the parameter buttons are disabled (`IsIdle`).
+- `MainWindow.OnClosing`: a task is working (`RunningTaskName` set) → asks, default No; the task is over but the window
+  has not caught up → the close click is discarded; otherwise only the editor's question about unsaved tabs.
 
 `OpenWorkingFolderCommand` launches the workflow's working directory in Windows Explorer
 (via `explorer.exe <path>`). It is enabled iff a session has been initialized (`_session
-is not null`). If the directory does not yet exist on disk (no task has run, so the lazy
+is not null`) and no task runs. If the directory does not yet exist on disk (no task has run, so the lazy
 wipe-or-create hasn't fired), the command creates it before launching Explorer — opening
 an empty folder is a reasonable affordance and lets the user drop files there manually
 before a task that consumes them. Explorer launch failures are caught and swallowed
@@ -172,5 +183,5 @@ reload); a typed command would throw and end the application. Only a `WorkflowLi
 so view models stay testable (`FakeDialogs` in the integration tests). `UnexpectedErrorHandler`
 (attached in `App.OnStartup`) logs an unhandled UI-thread exception, shows it with the log folder and
 marks it handled; background-thread and unobserved-task exceptions are only logged. `App` uses
-`ShutdownMode.OnMainWindowClose`; `MainWindow.OnClosing` asks the JSON editor about unsaved tabs.
+`ShutdownMode.OnMainWindowClose`; `MainWindow.OnClosing` asks about a running task, then the JSON editor about unsaved tabs.
 The editor itself (window, tabs, checks, entry points) is documented in the `json-editor` skill.

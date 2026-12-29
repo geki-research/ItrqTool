@@ -17,6 +17,7 @@ the file. Index of type family → location:
 | Type family | Source file(s) |
 |---|---|
 | Workflow graph: `WorkflowDefinition` (+ `SourceFilePath`), `TaskNode`, `TaskOutputRef` | `WorkflowDefinition.cs`, `TaskNode.cs`, `TaskOutputRef.cs` |
+| Names: `FileNameRule` (what a plain Windows file or folder name may look like), `OutputNamePlaceholders` (grammar, `DescribeInvalidFileName`, `DescribeClash`) | `FileNameRule.cs`, `OutputNamePlaceholders.cs` |
 | Workflow loading: `IWorkflowLoader` (+ `Check(text, path)`), `WorkflowLoadResult`, `WorkflowLoadFailure` | `IWorkflowLoader.cs`, `WorkflowLoadResult.cs`, `WorkflowLoadFailure.cs` |
 | Excel I/O (legacy; `ClosedXmlExcelReader` is a throwing stub — see "Excel reading" in `.claude/rules/tasks.md`): `IExcelReader`, `ExcelSheet`, `ExcelCellValue`, `IExcelWriter`, `ExcelWorkbookData`, `ExcelSheetData` | `IExcelReader.cs`, `ExcelSheet.cs`, `ExcelCellValue.cs`, `IExcelWriter.cs` |
 | Excel structure metadata (the reader every task uses): `IExcelStructureReader`, `ExcelRowStructure`, `ExcelCellStructure` (text, DV type/formula/operator/formula2, CF operator/type/value/value2, `NativeValue`); `ResolveDefinedNameValues` resolves a named-range List DV source to its backing-cell values | `IExcelStructureReader.cs` |

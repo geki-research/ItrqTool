@@ -55,7 +55,7 @@ Presentation never references Tasks for the editor; nothing in Tasks knows about
   / `ResolvedPath`). A saved config file needs nothing: tasks read it when they run.
 - **Lifetime**: `JsonEditorWindowService` (singleton) creates the window on first use (no owner) and reuses it;
   closing the window asks Save/Discard/Cancel per unsaved tab, then hides it. `App` sets
-  `ShutdownMode.OnMainWindowClose`; `MainWindow.OnClosing` cancels when `ConfirmCloseAll()` is false.
+  `ShutdownMode.OnMainWindowClose`; `MainWindow.OnClosing` cancels when the user wants to wait for a running task, or `ConfirmCloseAll()` is false.
 
 ## Caveats
 

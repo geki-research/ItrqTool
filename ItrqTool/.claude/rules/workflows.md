@@ -45,7 +45,7 @@ Files live in `/workflows/*.json`. The loader reads all files in that directory 
 ```
 
 `inputs`/`outputs` are required (may be `{}`); `parameters` is optional, string-valued, and
-case-insensitively keyed. Output values are file names placed in the working directory. Relative
+case-insensitively keyed. Output values are plain file names placed in the working directory (rules below). Relative
 structure-file and config paths, `StaticFileSource.sourcePath` and
 `SelectFileFromFolderSource.sourceFolder` resolve against `AppContext.BaseDirectory`; diff-task workbook paths
 are used verbatim.
@@ -54,6 +54,11 @@ are used verbatim.
 `[[runTimestamp]]` and `[[taskId.outputKey:fileNameInclExt|fileNameExclExt]]` (an ancestor's output) are filled
 in by the session; `[[fileNameInclExt]]`/`[[fileNameExclExt]]` by a task that picks its own file. File tasks,
 placeholders and the sink's `destinationFileName` placeholders: `file-tasks` skill.
+
+**Output names** (`WorkflowGraph.ValidateOutputNames`, so the loader, the editor's live check and the `WorkflowSession`
+constructor all apply it): each is a plain Windows file name (`FileNameRule`; a placeholder counts as ordinary text), and
+no two outputs of a workflow have the same fixed name, ignoring case. Names known only during the run are compared by the
+session and, for a name the task picks itself, by the task: `file-tasks` skill. No task ever replaces another one's file.
 
 **Input reference syntax:** `"taskId.outputKey"` — the loader splits on the first `.`.
 A task with no inputs declares `"inputs": {}`.
@@ -65,8 +70,12 @@ The legacy top-level `"id"` field is rejected with a rename message. `hierarchic
 `:` separators (e.g. `"ITRQ RefYear 2025:Stage 0"`); every path segment and the `name` must be a
 filesystem-legal Windows folder name (no `<>:"/\|?*` or control chars, no trailing `.`/space, no
 reserved device name). Identity = (`hierarchicalPath`, `name`): `IdentitySegments` = path segments +
-`name`, `IdentityKey` joins them with `/`; a duplicate identity is a load failure, as is a resolved
-working-directory path over 199 chars (259 minus a 60-char budget for output file names).
+`name`, `IdentityKey` joins them with `/`; a resolved working-directory path over 199 chars (259 minus a 60-char
+budget for output file names) is a load failure. Two checks compare files with each other, so only `LoadAll` makes them,
+not `Check`: a duplicate identity (ignoring case, because Windows folder names do; the later file fails), and a workflow
+whose working folder contains another one's (path `A`, name `B` beside path `A:B`, name `C`): the first task of a run
+empties the folder including subfolders, so the **outer** workflow is not loaded; the inner ones are. An inner file with
+an error of its own counts too.
 
 **Grouping:** an explicit `"group"` field wins; otherwise a `hierarchicalPath` containing `:` becomes the group
 hierarchy in the list, and one without `:` appears under "Ungrouped". The leaf label is `name`. Exact rules:
@@ -94,11 +103,13 @@ filling a folder that a later source reads) is not a dependency: file order alon
 **Execution sequence (per task):**
 1. Resolve `InputPaths` from the completed tasks' recorded `OutputPaths`.
 2. Resolve `OutputPaths` into the workflow's working directory (`<workflowDataRoot>/<IdentitySegments…>`),
-   filling in session output-name placeholders (`file-tasks` skill).
+   filling in session output-name placeholders (`file-tasks` skill). A name an earlier task's file has → `Failed`
+   before the task runs. The files so far go to the task as `TaskExecutionContext.TakenOutputPaths`.
 3. Call `task.ExecuteAsync(context, ct)`.
 4. If `result.Succeeded` is false → set status to `Failed`, stop.
 5. Record the result; a reported `ProducedOutputPaths` entry replaces that output's recorded path for downstream
-   inputs (declared key and a file directly in the working directory, else `Failed` with an Error). Advance
+   inputs (declared key, a file directly in the working directory, not an earlier task's file, else `Failed` with an
+   Error). Advance
    `CurrentIndex`. Set status to `AwaitingReview` or `Completed`.
 
 Each workflow has a dedicated, persistent working directory at

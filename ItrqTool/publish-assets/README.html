@@ -133,7 +133,8 @@
       loaded is listed in a banner with the reason and an <strong>Edit</strong> button.</li>
   <li>Select a workflow and click <strong>Open</strong>. Then click <strong>Run first task</strong>, review the
       result in the log panel, and continue with <strong>Run next task</strong>. Tasks run one at a time; nothing
-      runs on its own.</li>
+      runs on its own. While a task runs, the window may not respond, and what you click or type in it is ignored.
+      If you close the window during a task, the app asks first, because the output may be incomplete.</li>
   <li>Click <strong>Open working folder</strong> to see the files the tasks wrote.</li>
 </ol>
 
@@ -213,6 +214,12 @@ made, and places the checklist in a delivery folder under the same name:</p>
       <code>[[fileNameExclExt]]</code> for the picked file. Unknown placeholders are reported when the workflow is
       loaded. When several validation reports go into one checklist, name it after the response that identifies
       the organisational unit best.</li>
+  <li>An output is a plain file name, without a folder: all outputs are written to the workflow's working folder. To
+      place a file elsewhere, add a <code>StaticFileSink</code> task.</li>
+  <li>Each output needs its own file name; upper and lower case count as equal. Equal names are reported when the
+      workflow is loaded. If a name is only known during the run, e.g. when last year's and this year's response have the
+      same file name, the second task stops before it replaces the first file. Add text to one of the names to tell them
+      apart, such as <code>[[fileNameExclExt]]_prev.xlsx</code>.</li>
   <li>In JSON, a backslash in a Windows path must be doubled (<code>C:\\ITRQ\\file.xlsx</code>), or use forward
       slashes (<code>C:/ITRQ/file.xlsx</code>).</li>
 </ul>
@@ -302,6 +309,10 @@ A field the task does not know (for example a misspelt one) stops the task with 
       with the new results. Copy anything you want to keep before running the workflow again, or use a
       <code>StaticFileSink</code> task to place results elsewhere. Close the files in Excel first; a locked file
       makes the first task fail.</li>
+  <li>A workflow's folder must not contain the folder of another workflow, because running it would delete the other
+      one's results. For example, a workflow <code>Stage 0</code> under <code>ITRQ</code> is not loaded if there is
+      another workflow under <code>ITRQ:Stage 0</code>. Two workflows whose path and name differ only in upper and lower
+      case would share a folder, so only the first one is loaded.</li>
   <li>Log files (kept 14 days) are in <code>%USERPROFILE%\Documents\ItrqTool\logs</code>. In the app,
       <strong>Copy log</strong> copies the log panel to the clipboard.</li>
   <li>Both locations can be changed in <code>appsettings.json</code> next to the exe
