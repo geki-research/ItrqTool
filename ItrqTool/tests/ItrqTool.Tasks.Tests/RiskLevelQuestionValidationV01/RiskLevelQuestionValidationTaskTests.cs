@@ -510,12 +510,11 @@ public sealed class RiskLevelQuestionValidationTaskTests
     });
 
     // Control: the same previous workbook read with the CURRENT structure file. Its declared section
-    // header row (3) is empty and its key sits in another column, so no previous question is read and
-    // the cross-year deviation check silently has nothing to compare.
+    // header row (3) is empty, which stops the run and is reported.
     [Theory]
     [InlineData("v01")]
     [InlineData("v02")]
-    public Task ExecuteAsync_PreviousWithOwnGeometry_ReadWithTheCurrentStructure_LosesTheCrossYearCheck(string version) => InTempDir(async dir =>
+    public Task ExecuteAsync_PreviousWithOwnGeometry_ReadWithTheCurrentStructure_StopsAtTheHeader(string version) => InTempDir(async dir =>
     {
         var i = WriteInputs(dir, version);
         var reader = Reader(version, i.Previous,
@@ -524,8 +523,10 @@ public sealed class RiskLevelQuestionValidationTaskTests
         var result = await MakeTask(version, reader).ExecuteAsync(Ctx(dir, version, i, out var reportPath), CancellationToken.None);
 
         result.Succeeded.Should().BeTrue();
-        (await Report(reportPath)).Findings.Should().NotContain(f => f.Check == ValidationCheck.Deviation,
-            "no previous question was read, so the 5 vs 100 deviation is missed");
+        var report = await Report(reportPath);
+        report.Halted.Should().BeTrue();
+        report.Findings.Should().ContainSingle()
+            .Which.CheckResult.Should().StartWith("Section header in the previous response at D3 is blank; expected '");
     });
 
     // A malformed (duplicated) key in the previous response is addressed at the previous file's XrefId column.

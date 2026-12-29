@@ -1,7 +1,7 @@
 using ItrqTool.Domain.Validation;
-using ItrqTool.Tasks.QuestionnaireValidation.Alignment;  // ValidationWorkbook
+using ItrqTool.Tasks.QuestionnaireStructure;             // SectionHeaderGate, StructureNameMismatch
 using ItrqTool.Tasks.QuestionnaireValidation.Config;     // RequestedDataParameter
-using ItrqTool.Tasks.QuestionnaireValidation.Findings;   // FindingDescriptor, FindingCatalogue, FindingEmitter
+using ItrqTool.Tasks.QuestionnaireValidation.Findings;   // FindingDescriptor
 
 namespace ItrqTool.Tasks.GeneralDataValidationV01;
 
@@ -21,14 +21,10 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 // it does not count as one of the GD checks.
 public static class GdSectionHeaderGate
 {
-    public const string MismatchId = "structure.section-header-mismatch";
+    public const string MismatchId = SectionHeaderGate.MismatchId;
 
-    /// <summary>The single GD section-header finding descriptor. Default severity Fatal (the gate
-    /// halts), ValidationCheck.Structure (the workbook is the untrusted artifact deviating).</summary>
-    public static FindingDescriptor Descriptor { get; } = new(
-        MismatchId, FindingEvaluation.Fatal, ValidationCheck.Structure,
-        "A declared section's header text in a workbook does not match its expected name, so the " +
-        "section cannot be reliably anchored within or across years.");
+    /// <summary>The shared descriptor (<see cref="SectionHeaderGate"/>): Fatal, ValidationCheck.Structure.</summary>
+    public static FindingDescriptor Descriptor => SectionHeaderGate.Descriptor;
 
     /// <summary>
     /// Produces one Fatal <see cref="ValidationFinding"/> per declared-section header mismatch across
@@ -73,35 +69,10 @@ public static class GdSectionHeaderGate
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(severityOverrides);
 
-        var emitter = new FindingEmitter(severityOverrides, new FindingCatalogue([Descriptor]), requestedDataNotApplicable);
-
-        var findings = new List<ValidationFinding>();
-        EmitFor(findings, emitter, current,  ValidationWorkbook.CurrentResponse);
-        EmitFor(findings, emitter, template, ValidationWorkbook.EmptyTemplate);
-        EmitFor(findings, emitter, previous, ValidationWorkbook.PreviousResponse);
-        return findings;
+        static IReadOnlyList<StructureNameMismatch> Shared(IReadOnlyList<GdSectionHeaderMismatch> mismatches) =>
+            mismatches.Select(m => new StructureNameMismatch(
+                m.HeaderRow, $"{m.NameColumn}{m.HeaderRow}", "section", m.ExpectedName, m.ActualName)).ToList();
+        return SectionHeaderGate.Emit(
+            Shared(current), Shared(template), Shared(previous), severityOverrides, requestedDataNotApplicable);
     }
-
-    private static void EmitFor(
-        List<ValidationFinding> findings, FindingEmitter emitter,
-        IReadOnlyList<GdSectionHeaderMismatch> mismatches, ValidationWorkbook workbook)
-    {
-        foreach (var m in mismatches)
-        {
-            var cell = $"{m.NameColumn}{m.HeaderRow}";
-            var actual = m.ActualName is null ? "blank" : $"'{m.ActualName}'";
-            findings.Add(emitter.Emit(MismatchId,
-                cell, questionNumber: null, questionText: null, requestedData: emitter.RequestedDataNotApplicable, providedBy: null,
-                $"Section header in {WorkbookName(workbook)} at {cell} is {actual}; expected " +
-                $"'{m.ExpectedName}'. The section cannot be reliably anchored."));
-        }
-    }
-
-    private static string WorkbookName(ValidationWorkbook w) => w switch
-    {
-        ValidationWorkbook.CurrentResponse  => "the current response",
-        ValidationWorkbook.EmptyTemplate    => "the empty template",
-        ValidationWorkbook.PreviousResponse => "the previous response",
-        _ => w.ToString()
-    };
 }

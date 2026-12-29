@@ -206,10 +206,29 @@ public sealed class RiskLevelQuestionValidationV02PrevV01Task : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
-            var current  = ReadParsePatchV02(currentPath,  profile, config, messages);
-            var template = ReadParsePatchV02(templatePath, profile, config, messages);
+            // Read once: the section-header stop and the parsers use the same rows.
+            var currentRows  = _structureReader.ReadRows(currentPath,  profile.SheetName);
+            var templateRows = _structureReader.ReadRows(templatePath, profile.SheetName);
+            var previousRows = _structureReader.ReadRows(previousPath, previousProfile.SheetName);
+            ct.ThrowIfCancellationRequested();
+
+            // A wrong or empty section header in any workbook ends the run: the declared rows do not fit the sheet.
+            var headerFindings = SectionHeaderGate.Verify(
+                new(currentRows,  structure.Columns!.Text!.Column!,         structure.NameExpectations()),
+                new(templateRows, structure.Columns!.Text!.Column!,         structure.NameExpectations()),
+                new(previousRows, previousStructure.Columns!.Text!.Column!, previousStructure.NameExpectations()),
+                config.SeverityOverrides, requestedDataNotApplicable);
+            if (headerFindings.Count > 0)
+            {
+                await ValidationReportOutput.WriteAsync(reportPath, config.SheetName, TaskType,
+                    [.. gate.StructureFindings, .. headerFindings], halted: true, messages, ct);
+                return new TaskResult(Succeeded: true, messages, sw.Elapsed);
+            }
+
+            var current  = ParsePatchV02(currentPath,  currentRows,  profile, config, messages);
+            var template = ParsePatchV02(templatePath, templateRows, profile, config, messages);
             var previous = RlqV01ToV02Lift.Lift(
-                ReadParsePatchV01(previousPath, previousProfile, previousConfig, messages));
+                ParsePatchV01(previousPath, previousRows, previousProfile, previousConfig, messages));
 
             ct.ThrowIfCancellationRequested();
 
@@ -258,29 +277,8 @@ public sealed class RiskLevelQuestionValidationV02PrevV01Task : IWorkflowTask
             var findings = gate.StructureFindings.Count == 0
                 ? runResult.Findings
                 : gate.StructureFindings.Concat(runResult.Findings).ToList();
-            var report = new ValidationReport(
-                config.SheetName, TaskType, findings,
-                runResult.Halted ? true : (bool?)null);
-            await File.WriteAllTextAsync(reportPath, ValidationReportSerializer.Serialize(report), ct);
-
-            if (findings.Count == 0)
-            {
-                messages.Add(new(MessageSeverity.Info,
-                    "No findings; validation report written with an empty findings list.",
-                    DateTimeOffset.Now));
-            }
-            else
-            {
-                var byEval = findings
-                    .GroupBy(f => f.Evaluation)
-                    .OrderBy(g => g.Key)
-                    .Select(g => $"{g.Count()} {g.Key}");
-                messages.Add(new(MessageSeverity.Info,
-                    $"{findings.Count} finding(s): {string.Join(", ", byEval)}.", DateTimeOffset.Now));
-            }
-
-            messages.Add(new(MessageSeverity.Info,
-                $"Report written to {Path.GetFileName(reportPath)}.", DateTimeOffset.Now));
+            await ValidationReportOutput.WriteAsync(
+                reportPath, config.SheetName, TaskType, findings, runResult.Halted, messages, ct);
 
             return new TaskResult(Succeeded: true, messages, sw.Elapsed);
         }
@@ -311,19 +309,19 @@ public sealed class RiskLevelQuestionValidationV02PrevV01Task : IWorkflowTask
         }
     }
 
-    // Read rows, parse with the RLQ v02 multi-row parser, patch each DV role, then
+    // Parse the rows with the RLQ v02 multi-row parser, patch each DV role, then
     // resolve range-ref List DVs for H (answer) and L (material-change). The resolver
     // pass fills AnswerDvListValues / MaterialChangeDvListValues for cells whose source
     // is a range-ref or named-range (inline was already resolved in the profile ApplyDv).
     // Without this pass, a non-inline L DV stays null and Rule 2's dv-list-unresolvable
     // Fatal would fire spuriously for all non-inline L vocabularies.
-    private IReadOnlyList<RlqV02Question> ReadParsePatchV02(
+    private IReadOnlyList<RlqV02Question> ParsePatchV02(
         string path,
+        IReadOnlyList<ExcelRowStructure> rows,
         ValidationPipelineProfile<RlqV02Question> profile,
         RlqV02Config config,
         ICollection<TaskMessage> messages)
     {
-        var rows = _structureReader.ReadRows(path, profile.SheetName);
         var parsed = RlqV02QuestionParser.Parse(rows, profile.Layout, config, messages);
         foreach (var (column, applyDv) in profile.DvRoles)
             parsed = DvPatcher.Patch(_structureReader, path, profile.SheetName, column, parsed, applyDv);
@@ -346,13 +344,13 @@ public sealed class RiskLevelQuestionValidationV02PrevV01Task : IWorkflowTask
     }
 
     // The same steps for the v01 previous response, with the v01 parser, profile and config.
-    private IReadOnlyList<RlqV01Question> ReadParsePatchV01(
+    private IReadOnlyList<RlqV01Question> ParsePatchV01(
         string path,
+        IReadOnlyList<ExcelRowStructure> rows,
         ValidationPipelineProfile<RlqV01Question> profile,
         RlqV01Config config,
         ICollection<TaskMessage> messages)
     {
-        var rows = _structureReader.ReadRows(path, profile.SheetName);
         var parsed = RlqV01QuestionParser.Parse(rows, profile.Layout, config, messages);
         foreach (var (column, applyDv) in profile.DvRoles)
             parsed = DvPatcher.Patch(_structureReader, path, profile.SheetName, column, parsed, applyDv);

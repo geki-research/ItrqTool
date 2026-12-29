@@ -293,11 +293,9 @@ public sealed class GeneralDataValidationV01TaskTests
     });
 
     // Control: the same previous workbook read with the CURRENT structure file. Its declared section
-    // header row (3) is empty, so the parser never enters the section, reads no previous question and
-    // the cross-year deviation check silently has nothing to compare — the flaw the separate previous
-    // structure file removes. (An empty declared header row is not reported today.)
+    // header row (3) is empty, which stops the run and is reported.
     [Fact]
-    public Task ExecuteAsync_PreviousWithOwnGeometry_ReadWithTheCurrentStructure_LosesTheCrossYearCheck() => InTempDir(async dir =>
+    public Task ExecuteAsync_PreviousWithOwnGeometry_ReadWithTheCurrentStructure_StopsAtTheHeader() => InTempDir(async dir =>
     {
         var i = WriteInputs(dir);
         var reader = Reader(previousPath: i.Previous,
@@ -307,8 +305,9 @@ public sealed class GeneralDataValidationV01TaskTests
 
         result.Succeeded.Should().BeTrue();
         var report = ValidationReportSerializer.Deserialize(await File.ReadAllTextAsync(reportPath));
-        report.Halted.Should().BeNull();
-        report.Findings.Should().BeEmpty("no previous question was read, so the 5 vs 100 deviation is missed");
+        report.Halted.Should().BeTrue();
+        report.Findings.Should().ContainSingle()
+            .Which.CheckResult.Should().StartWith("Section header in the previous response at D3 is blank; expected '");
     });
 
     // A malformed (blank) key in the previous response is addressed at the previous file's XrefId column.

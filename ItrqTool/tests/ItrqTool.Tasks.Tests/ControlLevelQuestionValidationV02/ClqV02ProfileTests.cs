@@ -2,6 +2,7 @@ using FluentAssertions;
 using Xunit;
 using ItrqTool.Domain;
 using ItrqTool.Tasks.ControlLevelQuestionValidationV02;
+using ItrqTool.Tasks.QuestionnaireStructure;
 using ItrqTool.Tasks.QuestionnaireValidation.Clq;
 
 namespace ItrqTool.Tasks.Tests.ControlLevelQuestionValidationV02;
@@ -190,13 +191,12 @@ public sealed class ClqV02ProfileTests
     // ── Descriptors: baseline + 3 extension ids ───────────────────────────────────
 
     [Fact]
-    public void BaselineDescriptors_EqualsClqBaselineFindingsAll()
+    public void BaselineDescriptors_AreTheClqBaselineFindingsAndTheHeaderStop()
     {
         var config = MakeConfig();
         var profile = ClqV02Profile.Build(config);
 
-        profile.BaselineDescriptors.Should().BeEquivalentTo(ClqBaselineFindings.All,
-            opts => opts.WithStrictOrdering());
+        profile.BaselineDescriptors.Should().Equal([.. ClqBaselineFindings.All, SectionHeaderGate.Descriptor]);
     }
 
     [Fact]

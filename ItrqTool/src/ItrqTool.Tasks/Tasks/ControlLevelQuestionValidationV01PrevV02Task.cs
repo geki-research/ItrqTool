@@ -186,9 +186,28 @@ public sealed class ControlLevelQuestionValidationV01PrevV02Task : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
-            var current  = ReadParsePatch(currentPath,  profile, messages);
-            var template = ReadParsePatch(templatePath, profile, messages);
-            var previous = ClqV02ToV01Lift.Lift(ReadParsePatch(previousPath, previousProfile, messages));
+            // Read once: the section-header stop and the parsers use the same rows.
+            var currentRows  = _structureReader.ReadRows(currentPath,  profile.SheetName);
+            var templateRows = _structureReader.ReadRows(templatePath, profile.SheetName);
+            var previousRows = _structureReader.ReadRows(previousPath, previousProfile.SheetName);
+            ct.ThrowIfCancellationRequested();
+
+            // A wrong or empty chapter or section header in any workbook ends the run: the declared rows do not fit the sheet.
+            var headerFindings = SectionHeaderGate.Verify(
+                new(currentRows,  structure.Columns!.Text!.Column!,         structure.NameExpectations()),
+                new(templateRows, structure.Columns!.Text!.Column!,         structure.NameExpectations()),
+                new(previousRows, previousStructure.Columns!.Text!.Column!, previousStructure.NameExpectations()),
+                config.SeverityOverrides, requestedDataNotApplicable);
+            if (headerFindings.Count > 0)
+            {
+                await ValidationReportOutput.WriteAsync(reportPath, config.SheetName, TaskType,
+                    [.. gate.StructureFindings, .. headerFindings], halted: true, messages, ct);
+                return new TaskResult(Succeeded: true, messages, sw.Elapsed);
+            }
+
+            var current  = ParsePatch(currentPath,  currentRows,  profile, messages);
+            var template = ParsePatch(templatePath, templateRows, profile, messages);
+            var previous = ClqV02ToV01Lift.Lift(ParsePatch(previousPath, previousRows, previousProfile, messages));
 
             ct.ThrowIfCancellationRequested();
 
@@ -226,27 +245,8 @@ public sealed class ControlLevelQuestionValidationV01PrevV02Task : IWorkflowTask
             var findings = gate.StructureFindings.Count == 0
                 ? pipelineFindings
                 : gate.StructureFindings.Concat(pipelineFindings).ToList();
-            var report = new ValidationReport(config.SheetName, TaskType, findings);
-            await File.WriteAllTextAsync(reportPath, ValidationReportSerializer.Serialize(report), ct);
-
-            if (findings.Count == 0)
-            {
-                messages.Add(new(MessageSeverity.Info,
-                    "No findings; validation report written with an empty findings list.",
-                    DateTimeOffset.Now));
-            }
-            else
-            {
-                var byEval = findings
-                    .GroupBy(f => f.Evaluation)
-                    .OrderBy(g => g.Key)
-                    .Select(g => $"{g.Count()} {g.Key}");
-                messages.Add(new(MessageSeverity.Info,
-                    $"{findings.Count} finding(s): {string.Join(", ", byEval)}.", DateTimeOffset.Now));
-            }
-
-            messages.Add(new(MessageSeverity.Info,
-                $"Report written to {Path.GetFileName(reportPath)}.", DateTimeOffset.Now));
+            await ValidationReportOutput.WriteAsync(
+                reportPath, config.SheetName, TaskType, findings, halted: false, messages, ct);
 
             return new TaskResult(Succeeded: true, messages, sw.Elapsed);
         }
@@ -276,12 +276,11 @@ public sealed class ControlLevelQuestionValidationV01PrevV02Task : IWorkflowTask
         }
     }
 
-    // Read rows, parse and patch each DV role of one workbook with its own version's profile.
-    private IReadOnlyList<T> ReadParsePatch<T>(
-        string path, ValidationPipelineProfile<T> profile, ICollection<TaskMessage> messages)
+    // Parse the rows and patch each DV role of one workbook with its own version's profile.
+    private IReadOnlyList<T> ParsePatch<T>(
+        string path, IReadOnlyList<ExcelRowStructure> rows, ValidationPipelineProfile<T> profile, ICollection<TaskMessage> messages)
         where T : class, IAlignmentIdentity
     {
-        var rows = _structureReader.ReadRows(path, profile.SheetName);
         var parsed = QuestionParser.Parse(rows, profile.Layout, profile.RecordFactory, messages);
         foreach (var (column, applyDv) in profile.DvRoles)
             parsed = DvPatcher.Patch(_structureReader, path, profile.SheetName, column, parsed, applyDv);

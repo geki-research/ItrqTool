@@ -126,21 +126,20 @@ public sealed class GdV01PreviousStructurePerturbationTests
         });
 
     // Control: the same previous workbook checked against the CURRENT structure file only. The changed
-    // header fails the structure gate, and the shifted G-ST section is not read, so the deviation is
-    // missed — the flaw the separate previous structure file removes.
+    // header fails the structure gate, and the header row of the shifted G-ST section is empty, which stops
+    // the run: only these findings are reported.
     [Fact]
-    public Task PreviousReadWithTheCurrentStructure_FailsTheGateAndMissesTheDeviation() =>
+    public Task PreviousReadWithTheCurrentStructure_StopsAtTheHeaders() =>
         InScenario(async (dir, current, template, previous, currentStructure, _) =>
         {
             var report = await Run(dir, current, template, previous, currentStructure, currentStructure);
 
-            report.Findings.Should().ContainSingle(f =>
-                f.Check == ValidationCheck.Structure &&
-                f.Evaluation == FindingEvaluation.Fatal &&
-                f.CheckResult.StartsWith("structure.unexpected-worksheet-structure"));
-            // The finding names the workbook that failed — the previous response, not the current one.
-            report.Findings.Single(f => f.Check == ValidationCheck.Structure).CheckResult
-                .Should().Contain("worksheet 'General Data' in workbook 'previous.xlsx' does not match");
-            report.Findings.Should().NotContain(f => f.Check == ValidationCheck.Deviation);
+            report.Halted.Should().BeTrue();
+            // The findings name the workbook that failed — the previous response, not the current one.
+            GdV01Assert.Exactly(report.Findings,
+                new GdV01ExpectedFinding(ValidationCheck.Structure, FindingEvaluation.Fatal, report.Findings[0].CellAddresses,
+                    "worksheet 'General Data' in workbook 'previous.xlsx' does not match"),
+                new GdV01ExpectedFinding(ValidationCheck.Structure, FindingEvaluation.Fatal, "D10",
+                    "Section header in the previous response at D10 is blank"));
         });
 }

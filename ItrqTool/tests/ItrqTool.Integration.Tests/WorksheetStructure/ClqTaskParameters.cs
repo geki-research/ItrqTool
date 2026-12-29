@@ -1,5 +1,7 @@
 using System.IO;
 
+using ItrqTool.Tasks.QuestionnaireStructure;
+
 namespace ItrqTool.Integration.Tests.WorksheetStructure;
 
 /// <summary>
@@ -21,6 +23,11 @@ public static class ClqTaskParameters
     /// <summary>The production CLQ structure file of <paramref name="version"/>.</summary>
     public static string StructurePath(string version) =>
         Path.Combine(SolutionRoot(), "configs", $"clq-{version}.json");
+
+    /// <summary>Row → name of every chapter and section header the production structure file declares.</summary>
+    public static IReadOnlyDictionary<int, string> DeclaredHeaderNames(string version) =>
+        ClqStructureLoader.Load(File.ReadAllText(StructurePath(version)), version)
+            .NameExpectations().ToDictionary(e => e.Row, e => e.ExpectedName);
 
     /// <summary>Structure files (both years: the production file) plus the production settings.</summary>
     public static Dictionary<string, string> For(string version)

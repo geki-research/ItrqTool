@@ -152,6 +152,13 @@ public static class GdV01QuestionParser
                 if (duplicatedFulls.Contains(full))
                     malformed.Add(new GdMalformedXref(rowNumber, full, GdMalformedXrefReason.Duplicate));
 
+        // The reader does not deliver an empty row, so an emptied header row is only noticed here.
+        var deliveredRows = rows.Select(r => r.RowNumber).ToHashSet();
+        sectionHeaderMismatches.AddRange(layout.Sections
+            .Where(s => !deliveredRows.Contains(s.SectionRow) && specByRow.ContainsKey(s.SectionRow))
+            .Select(s => new GdSectionHeaderMismatch(
+                s.SectionRow, s.NameColumn, specByRow[s.SectionRow].ExpectedName, ActualName: null)));
+
         var questions = qidOrder
             .Select(qid => byQid[qid].ToQuestion())
             .ToList();
@@ -160,7 +167,8 @@ public static class GdV01QuestionParser
             .OrderBy(m => m.RowNumber)
             .ToList();
 
-        return new GdV01ParseResult(questions, orderedMalformed, sectionHeaderMismatches);
+        return new GdV01ParseResult(questions, orderedMalformed,
+            sectionHeaderMismatches.OrderBy(m => m.HeaderRow).ToList());
     }
 
     // Trim; treat null/whitespace-only as blank, an empty/blank segment or depth > 3 as

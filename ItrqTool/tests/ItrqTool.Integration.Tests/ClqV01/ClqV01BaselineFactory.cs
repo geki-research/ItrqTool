@@ -1,3 +1,4 @@
+using ItrqTool.Integration.Tests.WorksheetStructure;
 using System.IO;
 using ItrqTool.Tasks.ControlLevelQuestionValidationV01;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
@@ -84,8 +85,10 @@ public static class ClqV01BaselineFactory
             config.TextColumn, config.TextColumn, config.TextColumn).Sections;
 
         // Pre-build chapter headers (same text across all three workbooks).
+        // The names the production structure file declares: a header with another name stops the validation.
+        var declaredNames = ClqTaskParameters.DeclaredHeaderNames("v01");
         var chapterHeaders = sortedChapters
-            .Select((row, i) => (Row: row, Text: $"Chapter {i + 1}"))
+            .Select((row, i) => (Row: row, Text: declaredNames.GetValueOrDefault(row, $"Chapter {i + 1}")))
             .ToList();
 
         // Pre-build section headers: sections belong to the chapter whose row precedes them.
@@ -101,7 +104,8 @@ public static class ClqV01BaselineFactory
                 .ToList();
 
             for (int si = 0; si < sectionsInChapter.Count; si++)
-                sectionHeaders.Add((sectionsInChapter[si].SectionRow, $"Section {ci + 1}.{si + 1}"));
+                sectionHeaders.Add((sectionsInChapter[si].SectionRow,
+                    declaredNames.GetValueOrDefault(sectionsInChapter[si].SectionRow, $"Section {ci + 1}.{si + 1}")));
         }
 
         // Build question specs.

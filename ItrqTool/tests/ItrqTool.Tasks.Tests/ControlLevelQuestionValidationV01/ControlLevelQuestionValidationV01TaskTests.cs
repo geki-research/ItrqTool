@@ -24,8 +24,8 @@ public sealed class ControlLevelQuestionValidationV01TaskTests
     // one XrefId-empty (Fatal) finding per workbook.
     private static IReadOnlyList<ExcelRowStructure> MalformedKeyRows() =>
     [
-        new ExcelRowStructure(3, new Dictionary<string, ExcelCellStructure> { ["D"] = new("Chapter", null, null, null) }),
-        new ExcelRowStructure(4, new Dictionary<string, ExcelCellStructure> { ["D"] = new("Section", null, null, null) }),
+        new ExcelRowStructure(3, new Dictionary<string, ExcelCellStructure> { ["D"] = new("Chapter 1", null, null, null) }),
+        new ExcelRowStructure(4, new Dictionary<string, ExcelCellStructure> { ["D"] = new("Section 1", null, null, null) }),
         new ExcelRowStructure(5, new Dictionary<string, ExcelCellStructure>
         {
             ["D"] = new("1.1) What is risk?", null, null, null),
@@ -114,7 +114,7 @@ public sealed class ControlLevelQuestionValidationV01TaskTests
     {
         var i = WriteInputs(dir, V);
         var reader = Substitute.For<IExcelStructureReader>();
-        reader.ReadRows(Arg.Any<string>(), Sheet).Returns([]);
+        reader.ReadRows(Arg.Any<string>(), Sheet).Returns(MalformedKeyRows().Take(2).ToList());   // the headers only
 
         var result = await MakeTask(V, reader).ExecuteAsync(Ctx(dir, V, i, out var reportPath), CancellationToken.None);
 

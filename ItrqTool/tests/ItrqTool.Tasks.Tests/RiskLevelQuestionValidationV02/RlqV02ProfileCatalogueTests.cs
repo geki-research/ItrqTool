@@ -80,9 +80,9 @@ public sealed class RlqV02ProfileCatalogueTests
             "config.material-change-explanation.dv-list-unresolvable",
         };
 
-        // Count guards — v01 = 15; v02 = v01 + 3 new = 18.
-        v01Ids.Should().HaveCount(15, "v01 catalogue must be exactly 15 ids");
-        v02Ids.Should().HaveCount(18, "v02 catalogue must be exactly 18 ids (v01 + 3 new)");
+        // Count guards — v01 = 16 (the section-header stop included); v02 = v01 + 3 new = 19.
+        v01Ids.Should().HaveCount(16, "v01 catalogue must be exactly 16 ids");
+        v02Ids.Should().HaveCount(19, "v02 catalogue must be exactly 19 ids (v01 + 3 new)");
 
         // v02 ⊇ v01: no v01 id dropped or renamed.
         v01Ids.Except(v02Ids).Should().BeEmpty("v02 must contain every v01 id");

@@ -123,19 +123,19 @@ public sealed class RlqV01PreviousStructurePerturbationTests
         });
 
     // Control: the same previous workbook checked against the CURRENT structure file only. The changed
-    // header fails the structure gate, and the shifted section is not read, so the deviation is missed —
-    // the flaw the separate previous structure file removes.
+    // header fails the structure gate, and the shifted section's header stops the run: only these findings are
+    // reported.
     [Fact]
-    public Task PreviousReadWithTheCurrentStructure_FailsTheGateAndMissesTheDeviation() =>
+    public Task PreviousReadWithTheCurrentStructure_StopsAtTheHeaders() =>
         InScenario(async (dir, current, template, previous, currentStructure, _) =>
         {
             var report = await Run(dir, current, template, previous, currentStructure, currentStructure);
 
-            report.Findings.Should().ContainSingle().Which.Should().Match<ValidationFinding>(f =>
-                f.Check == ValidationCheck.Structure &&
-                f.Evaluation == FindingEvaluation.Fatal &&
-                f.CheckResult.StartsWith("structure.unexpected-worksheet-structure"));
-            report.Findings.Single().CheckResult
-                .Should().Contain("in workbook 'previous.xlsx' does not match");
+            report.Halted.Should().BeTrue();
+            report.Findings.Should().HaveCount(2)
+                .And.OnlyContain(f => f.Check == ValidationCheck.Structure && f.Evaluation == FindingEvaluation.Fatal);
+            report.Findings[0].CheckResult.Should().StartWith("structure.unexpected-worksheet-structure")
+                .And.Contain("in workbook 'previous.xlsx' does not match");
+            report.Findings[1].CheckResult.Should().StartWith("Section header in the previous response at D");
         });
 }

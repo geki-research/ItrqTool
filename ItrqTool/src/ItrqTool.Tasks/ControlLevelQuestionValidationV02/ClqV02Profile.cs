@@ -1,3 +1,4 @@
+using ItrqTool.Tasks.QuestionnaireStructure;
 using ItrqTool.Domain;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
@@ -91,7 +92,8 @@ public static class ClqV02Profile
                      AnswerStabilityDvFormula2 = cell.DataValidationFormula2,
                  }),
             ],
-            BaselineDescriptors: ClqBaselineFindings.All,
+            // The section-header stop runs in the task; its descriptor is registered so severityOverrides accepts it.
+            BaselineDescriptors: [.. ClqBaselineFindings.All, SectionHeaderGate.Descriptor],
             RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(
                 alignment, roleMap, config, emitter, previousXrefIdColumn, answerAllowedBlank: Listed),
             Extensions:

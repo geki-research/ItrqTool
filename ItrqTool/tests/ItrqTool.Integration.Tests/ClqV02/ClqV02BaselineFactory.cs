@@ -1,3 +1,4 @@
+using ItrqTool.Integration.Tests.WorksheetStructure;
 using System.IO;
 using ItrqTool.Tasks.ControlLevelQuestionValidationV02;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
@@ -78,8 +79,10 @@ public static class ClqV02BaselineFactory
             config.TextColumn, config.TextColumn, config.TextColumn);
         var allSections = layout.Sections;
 
+        // The names the production structure file declares: a header with another name stops the validation.
+        var declaredNames = ClqTaskParameters.DeclaredHeaderNames("v02");
         var chapterHeaders = sortedChapters
-            .Select((row, i) => (Row: row, Text: $"Chapter {i + 1}"))
+            .Select((row, i) => (Row: row, Text: declaredNames.GetValueOrDefault(row, $"Chapter {i + 1}")))
             .ToList();
 
         var sectionHeaders = new List<(int Row, string Text)>();
@@ -92,7 +95,8 @@ public static class ClqV02BaselineFactory
                 .OrderBy(s => s.SectionRow)
                 .ToList();
             for (int si = 0; si < sectionsInChapter.Count; si++)
-                sectionHeaders.Add((sectionsInChapter[si].SectionRow, $"Section {ci + 1}.{si + 1}"));
+                sectionHeaders.Add((sectionsInChapter[si].SectionRow,
+                    declaredNames.GetValueOrDefault(sectionsInChapter[si].SectionRow, $"Section {ci + 1}.{si + 1}")));
         }
 
         var currentQs  = new List<ClqV02QuestionSpec>();

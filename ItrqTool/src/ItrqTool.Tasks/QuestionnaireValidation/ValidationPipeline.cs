@@ -47,24 +47,54 @@ public static class ValidationPipeline
         ArgumentNullException.ThrowIfNull(previousPath);
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(previousProfile);
+
+        // Read rows (×3). Reader exceptions propagate (the task converts to Succeeded:false).
+        var currentRows  = reader.ReadRows(currentPath,  profile.SheetName);
+        var templateRows = reader.ReadRows(templatePath, profile.SheetName);
+        var previousRows = reader.ReadRows(previousPath, previousProfile.SheetName);
+        ct.ThrowIfCancellationRequested();
+
+        return Run(reader, currentPath, currentRows, templatePath, templateRows, previousPath, previousRows,
+            profile, previousProfile, severityOverrides, messages, ct);
+    }
+
+    /// <summary>
+    /// The same run on rows the caller has already read (from the profiles' sheets), so a check before the
+    /// pipeline does not cost a second read of each workbook. The paths are still needed for the DV patching.
+    /// </summary>
+    public static IReadOnlyList<ValidationFinding> Run<T>(
+        IExcelStructureReader reader,
+        string currentPath,
+        IReadOnlyList<ExcelRowStructure> currentRows,
+        string templatePath,
+        IReadOnlyList<ExcelRowStructure> templateRows,
+        string previousPath,
+        IReadOnlyList<ExcelRowStructure> previousRows,
+        ValidationPipelineProfile<T> profile,
+        ValidationPipelineProfile<T> previousProfile,
+        IReadOnlyDictionary<string, FindingEvaluation> severityOverrides,
+        ICollection<TaskMessage> messages,
+        CancellationToken ct)
+        where T : class, IAlignmentIdentity
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(currentRows);
+        ArgumentNullException.ThrowIfNull(templateRows);
+        ArgumentNullException.ThrowIfNull(previousRows);
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(previousProfile);
         ArgumentNullException.ThrowIfNull(severityOverrides);
         ArgumentNullException.ThrowIfNull(messages);
         if (previousProfile.DvRoles.Count != profile.DvRoles.Count)
             throw new ArgumentException(
                 "The previous profile must declare the same DV roles as the profile.", nameof(previousProfile));
 
-        // 1. Read rows (×3). Reader exceptions propagate (the task converts to Succeeded:false).
-        var currentRows  = reader.ReadRows(currentPath,  profile.SheetName);
-        var templateRows = reader.ReadRows(templatePath, profile.SheetName);
-        var previousRows = reader.ReadRows(previousPath, previousProfile.SheetName);
-        ct.ThrowIfCancellationRequested();
-
-        // 2. Parse (×3).
+        // Parse (×3).
         var current  = QuestionParser.Parse(currentRows,  profile.Layout,         profile.RecordFactory,         messages);
         var template = QuestionParser.Parse(templateRows, profile.Layout,         profile.RecordFactory,         messages);
         var previous = QuestionParser.Parse(previousRows, previousProfile.Layout, previousProfile.RecordFactory, messages);
 
-        // 3. Patch DV per role per workbook. Patch returns a NEW list — REASSIGN each time.
+        // Patch DV per role per workbook. Patch returns a NEW list — REASSIGN each time.
         //    Same order as before (role by role, current → template → previous); the previous workbook
         //    takes the column of the same-index role of its own profile.
         for (var i = 0; i < profile.DvRoles.Count; i++)

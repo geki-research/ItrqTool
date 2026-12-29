@@ -1,3 +1,4 @@
+using ItrqTool.Tasks.QuestionnaireStructure;
 using ItrqTool.Domain;
 using ItrqTool.Tasks.QuestionnaireValidation;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
@@ -103,7 +104,8 @@ public static class RlqV01Profile
                              : null,
                  }),
             ],
-            BaselineDescriptors: [],
+            // The section-header stop runs in the task; its descriptor is registered so severityOverrides accepts it.
+            BaselineDescriptors: [SectionHeaderGate.Descriptor],
             RunBaseline: (alignment, emitter) => [],
             Extensions:
             [

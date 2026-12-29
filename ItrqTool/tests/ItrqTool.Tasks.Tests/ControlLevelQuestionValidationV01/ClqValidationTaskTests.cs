@@ -417,12 +417,12 @@ public sealed class ClqValidationTaskTests
             f.Check == ValidationCheck.Deviation && f.CellAddresses == "H5" && f.CheckResult.Contains("4 → 1"));
     });
 
-    // Control: the same previous workbook read with the CURRENT structure file. Its key sits in another
-    // column, so no previous question has a usable key and the 4 → 1 deviation is missed.
+    // Control: the same previous workbook read with the CURRENT structure file. Its section header stands one
+    // row lower, which stops the run and is reported.
     [Theory]
     [InlineData("v01")]
     [InlineData("v02")]
-    public Task ExecuteAsync_PreviousWithOwnGeometry_ReadWithTheCurrentStructure_LosesTheCrossYearCheck(string version) => InTempDir(async dir =>
+    public Task ExecuteAsync_PreviousWithOwnGeometry_ReadWithTheCurrentStructure_StopsAtTheHeader(string version) => InTempDir(async dir =>
     {
         var i = WriteInputs(dir, version);
         var reader = Reader(version, i.Previous,
@@ -432,8 +432,10 @@ public sealed class ClqValidationTaskTests
         var result = await MakeTask(version, reader).ExecuteAsync(Ctx(dir, version, i, out var reportPath), CancellationToken.None);
 
         result.Succeeded.Should().BeTrue(Messages(result));
-        (await Report(reportPath)).Findings.Should().NotContain(f => f.Check == ValidationCheck.Deviation,
-            "no previous question was read with its key, so the 4 vs 1 deviation is missed");
+        var report = await Report(reportPath);
+        report.Halted.Should().BeTrue();
+        report.Findings.Should().ContainSingle()
+            .Which.CheckResult.Should().StartWith("Section header in the previous response at D4 is ");
     });
 
     // A malformed (duplicated) key in the previous response is addressed at the previous file's XrefId column.

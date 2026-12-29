@@ -125,6 +125,13 @@ public static class GdV02QuestionParser
                     malformed.Add(new GdMalformedXref(rowNumber, full, GdMalformedXrefReason.Duplicate));
 
         // Delta 3: produce GdV02Question/GdV02ParseResult instead of v01 types
+        // The reader does not deliver an empty row, so an emptied header row is only noticed here.
+        var deliveredRows = rows.Select(r => r.RowNumber).ToHashSet();
+        sectionHeaderMismatches.AddRange(layout.Sections
+            .Where(s => !deliveredRows.Contains(s.SectionRow) && specByRow.ContainsKey(s.SectionRow))
+            .Select(s => new GdSectionHeaderMismatch(
+                s.SectionRow, s.NameColumn, specByRow[s.SectionRow].ExpectedName, ActualName: null)));
+
         var questions = qidOrder
             .Select(qid => byQid[qid].ToQuestion())
             .ToList();
@@ -133,7 +140,8 @@ public static class GdV02QuestionParser
             .OrderBy(m => m.RowNumber)
             .ToList();
 
-        return new GdV02ParseResult(questions, orderedMalformed, sectionHeaderMismatches);
+        return new GdV02ParseResult(questions, orderedMalformed,
+            sectionHeaderMismatches.OrderBy(m => m.HeaderRow).ToList());
     }
 
     private static bool TryParseXref(

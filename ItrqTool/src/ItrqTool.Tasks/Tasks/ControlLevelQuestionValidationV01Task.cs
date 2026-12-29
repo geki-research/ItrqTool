@@ -176,15 +176,34 @@ public sealed class ControlLevelQuestionValidationV01Task : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
+            // Read once: the section-header stop and the parsers use the same rows.
+            var currentRows  = _structureReader.ReadRows(currentPath,  profile.SheetName);
+            var templateRows = _structureReader.ReadRows(templatePath, profile.SheetName);
+            var previousRows = _structureReader.ReadRows(previousPath, previousProfile.SheetName);
+            ct.ThrowIfCancellationRequested();
+
+            // A wrong or empty chapter or section header in any workbook ends the run: the declared rows do not fit the sheet.
+            var headerFindings = SectionHeaderGate.Verify(
+                new(currentRows,  structure.Columns!.Text!.Column!,         structure.NameExpectations()),
+                new(templateRows, structure.Columns!.Text!.Column!,         structure.NameExpectations()),
+                new(previousRows, previousStructure.Columns!.Text!.Column!, previousStructure.NameExpectations()),
+                config.SeverityOverrides, requestedDataNotApplicable);
+            if (headerFindings.Count > 0)
+            {
+                await ValidationReportOutput.WriteAsync(reportPath, config.SheetName, TaskType,
+                    [.. gate.StructureFindings, .. headerFindings], halted: true, messages, ct);
+                return new TaskResult(Succeeded: true, messages, sw.Elapsed);
+            }
+
             // Every listed allowed-empty question must exist in the empty template, so a typo cannot
-            // silently stop protecting a question. ValidationPipeline.Run parses the template itself, so it is
+            // silently stop protecting a question. ValidationPipeline.Run parses the rows itself, so they are
             // parsed once more here for its keys only (its parse messages are discarded: Run reports them).
             // Skipped when the template cannot be trusted (it failed the structure gate or has a blank or
             // duplicated XrefId): that run already reports it.
             if (allowedEmpty is not null && gate.StructureFindings.Count == 0)
             {
                 var templateQuestions = QuestionParser.Parse(
-                    _structureReader.ReadRows(templatePath, profile.SheetName),
+                    templateRows,
                     profile.Layout, profile.RecordFactory, new List<TaskMessage>());
                 if (HasCleanKeys(templateQuestions))
                 {
@@ -204,9 +223,9 @@ public sealed class ControlLevelQuestionValidationV01Task : IWorkflowTask
             {
                 var pipelineFindings = ValidationPipeline.Run<ClqV01Question>(
                     _structureReader,
-                    currentPath,
-                    templatePath,
-                    previousPath,
+                    currentPath,  currentRows,
+                    templatePath, templateRows,
+                    previousPath, previousRows,
                     profile,
                     previousProfile,
                     config.SeverityOverrides,
@@ -226,27 +245,8 @@ public sealed class ControlLevelQuestionValidationV01Task : IWorkflowTask
 
             ct.ThrowIfCancellationRequested();
 
-            var report = new ValidationReport(config.SheetName, TaskType, findings);
-            await File.WriteAllTextAsync(reportPath, ValidationReportSerializer.Serialize(report), ct);
-
-            if (findings.Count == 0)
-            {
-                messages.Add(new(MessageSeverity.Info,
-                    "No findings; validation report written with an empty findings list.",
-                    DateTimeOffset.Now));
-            }
-            else
-            {
-                var byEval = findings
-                    .GroupBy(f => f.Evaluation)
-                    .OrderBy(g => g.Key)
-                    .Select(g => $"{g.Count()} {g.Key}");
-                messages.Add(new(MessageSeverity.Info,
-                    $"{findings.Count} finding(s): {string.Join(", ", byEval)}.", DateTimeOffset.Now));
-            }
-
-            messages.Add(new(MessageSeverity.Info,
-                $"Report written to {Path.GetFileName(reportPath)}.", DateTimeOffset.Now));
+            await ValidationReportOutput.WriteAsync(
+                reportPath, config.SheetName, TaskType, findings, halted: false, messages, ct);
 
             return new TaskResult(Succeeded: true, messages, sw.Elapsed);
         }

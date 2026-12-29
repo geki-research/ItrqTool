@@ -63,7 +63,8 @@ public sealed class ClqV01PreviousStructurePerturbationTests
     {
         using var wb = new XLWorkbook(previousPath);
         var ws = wb.Worksheets.First();
-        ws.Cell(InsertedAbove, "D").GetString().Should().Be("Chapter 7");   // the fixture's name for the last chapter
+        ws.Cell(InsertedAbove, "D").GetString().Should().Be(
+            ClqTaskParameters.DeclaredHeaderNames("v01")[InsertedAbove]);
         ws.Row(InsertedAbove - 1).InsertRowsBelow(1);
         ws.Cell(2, "N").Value = PreviousXrefHeader;
         wb.Save();
@@ -153,11 +154,10 @@ public sealed class ClqV01PreviousStructurePerturbationTests
         });
 
     // Control: the same previous workbook checked against the CURRENT structure file. The changed header
-    // fails the structure gate and the shifted rows are read in the wrong places (the question now sits on
-    // what the current file calls a section header row), so the deviation is missed — the flaw the separate
-    // previous structure file removes.
+    // fails the structure gate, and the shifted chapter and section headers stop the run: only these findings
+    // are reported.
     [Fact]
-    public Task PreviousReadWithTheCurrentStructure_FailsTheGateAndMissesTheDeviation() =>
+    public Task PreviousReadWithTheCurrentStructure_StopsAtTheHeaders() =>
         InScenario(async (dir, current, template, previous, _) =>
         {
             var report = await Run(dir, current, template, previous, ClqTaskParameters.StructurePath("v01"));
@@ -167,6 +167,9 @@ public sealed class ClqV01PreviousStructurePerturbationTests
                 f.Evaluation == FindingEvaluation.Fatal &&
                 f.CheckResult.StartsWith("structure.unexpected-worksheet-structure") &&
                 f.CheckResult.Contains("in workbook 'previous.xlsx' does not match"));
-            report.Findings.Should().NotContain(f => f.Check == ValidationCheck.Deviation);
+            report.Halted.Should().BeTrue();
+            report.Findings.Should().OnlyContain(f => f.Check == ValidationCheck.Structure && f.Evaluation == FindingEvaluation.Fatal);
+            report.Findings.Should().Contain(f => f.CellAddresses == "D205"
+                && f.CheckResult.StartsWith("Chapter header in the previous response at D205 is blank; expected '"));
         });
 }
