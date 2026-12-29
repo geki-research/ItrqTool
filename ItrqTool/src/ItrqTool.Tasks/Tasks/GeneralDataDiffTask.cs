@@ -245,7 +245,10 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
                 SimilarityScore:       1.0,
                 SecondBestSimilarity:  u.SecondBestSimilarity,
                 OtherCells:            DiffReportMapping.Cells(u.Question.OtherCells),
-                PreviousSection:       DiffReportMapping.IfDifferent(u.PreviousQuestion.SectionName, u.Question.SectionName)))
+                PreviousSection:       DiffReportMapping.IfDifferent(u.PreviousQuestion.SectionName, u.Question.SectionName),
+                PreviousAnswerCells:      u.PreviousQuestion.AnswerCells.Select(MapAnswerCell).ToList(),
+                PreviousExplanationCells: u.PreviousQuestion.ExplanationCells.Select(MapExplanationCell).ToList(),
+                PreviousOtherCells:       DiffReportMapping.Cells(u.PreviousQuestion.OtherCells)))
             .ToList();
 
         return new HtmlDiffGeneralDataReportData(
@@ -295,10 +298,10 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
             Column:         ch.Column,
             OldText:        ch.OldText,
             NewText:        ch.NewText,
-            OldDvDisplay:   (ch.OldCell?.Rules ?? CellRules.None).DvDisplay,
-            NewDvDisplay:   (ch.NewCell?.Rules ?? CellRules.None).DvDisplay,
-            OldCfDisplay:   (ch.OldCell?.Rules ?? CellRules.None).CfDisplay,
-            NewCfDisplay:   (ch.NewCell?.Rules ?? CellRules.None).CfDisplay,
+            OldDvDisplay:   CellRules.DvDisplays(ch.OldCell?.Rules, ch.NewCell?.Rules).Previous,
+            NewDvDisplay:   CellRules.DvDisplays(ch.OldCell?.Rules, ch.NewCell?.Rules).Current,
+            OldCfDisplay:   CellRules.CfDisplays(ch.OldCell?.Rules, ch.NewCell?.Rules).Previous,
+            NewCfDisplay:   CellRules.CfDisplays(ch.OldCell?.Rules, ch.NewCell?.Rules).Current,
             TextChanged:    ch.TextChanged,
             DvChanged:      ch.DvChanged,
             CfChanged:      ch.CfChanged);
@@ -308,10 +311,10 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
             RowOffset:     ch.RowOffset,
             OldText:       ch.OldText,
             NewText:       ch.NewText,
-            OldDvDisplay:  (ch.OldCell?.Rules ?? CellRules.None).DvDisplay,
-            NewDvDisplay:  (ch.NewCell?.Rules ?? CellRules.None).DvDisplay,
-            OldCfDisplay:  (ch.OldCell?.Rules ?? CellRules.None).CfDisplay,
-            NewCfDisplay:  (ch.NewCell?.Rules ?? CellRules.None).CfDisplay,
+            OldDvDisplay:  CellRules.DvDisplays(ch.OldCell?.Rules, ch.NewCell?.Rules).Previous,
+            NewDvDisplay:  CellRules.DvDisplays(ch.OldCell?.Rules, ch.NewCell?.Rules).Current,
+            OldCfDisplay:  CellRules.CfDisplays(ch.OldCell?.Rules, ch.NewCell?.Rules).Previous,
+            NewCfDisplay:  CellRules.CfDisplays(ch.OldCell?.Rules, ch.NewCell?.Rules).Current,
             TextChanged:   ch.TextChanged,
             DvChanged:     ch.DvChanged,
             CfChanged:     ch.CfChanged);

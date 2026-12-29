@@ -1,7 +1,13 @@
 namespace ItrqTool.Tasks.Shared;
 
 /// <summary>What the matching looks at: the text decides, section and number only break near-ties.</summary>
-public sealed record MatchKey(string Text, string Section, string? Number);
+/// <param name="Cells">The other content of the question; it only tells questions with the same text apart.</param>
+public sealed record MatchKey(string Text, string Section, string? Number, string Cells = "")
+{
+    public static MatchKey Of(string text, string section, string? number, IEnumerable<DiffCell> cells)
+        => new(text, section, number, string.Join("\n", cells.Select(c =>
+            $"{c.Role}\t{c.RowOffset}\t{DiffText.NormalizeLineBreaks(c.Text)}\t{c.Rules.DvDisplay}\t{c.Rules.CfDisplay}")));
+}
 
 /// <summary>The counterpart of one current question.</summary>
 /// <param name="PreviousIndex">Index of the matched previous question; -1 when it has none.</param>
@@ -59,6 +65,7 @@ public static class QuestionMatcher
         });
 
         var assignment = HungarianAlgorithm.SolveMaximumAssignment(weight);
+        SettleTwins(previous, current, assignment);
 
         var matches = new List<QuestionMatch>(m);
         for (int i = 0; i < m; i++)
@@ -69,6 +76,44 @@ public static class QuestionMatcher
                 : new QuestionMatch(-1, 0.0, null));
         }
         return matches;
+    }
+
+    // Questions with the same text in the same section ("Please describe the measures") weigh the same above, so
+    // who is paired with whom among them is chance. Here number, then equal cells, then order decide.
+    private static void SettleTwins(IReadOnlyList<MatchKey> previous, IReadOnlyList<MatchKey> current, int[] assignment)
+    {
+        static (string, string) Twin(MatchKey q) => (DiffText.NormalizeLineBreaks(q.Text), q.Section);
+        var previousTwins = Enumerable.Range(0, previous.Count).ToLookup(j => Twin(previous[j]));
+        var takenBy = new Dictionary<int, int>();
+        for (int i = 0; i < assignment.Length; i++)
+            if (assignment[i] >= 0) takenBy[assignment[i]] = i;
+
+        foreach (var group in Enumerable.Range(0, current.Count).GroupBy(i => Twin(current[i])))
+        {
+            // Only questions that are paired within the group or not at all.
+            var twins = previousTwins[group.Key].ToHashSet();
+            var ofCurrent = group.Where(i => assignment[i] < 0 || twins.Contains(assignment[i])).ToList();
+            var ofPrevious = twins.Where(j => !takenBy.TryGetValue(j, out int i) || ofCurrent.Contains(i)).Order().ToList();
+            if (ofPrevious.Count == 0 || Math.Max(ofCurrent.Count, ofPrevious.Count) < 2) continue;
+
+            // All order terms together are less than one pair of equal cells, and those less than one number.
+            int size = Math.Max(ofCurrent.Count, ofPrevious.Count);
+            double cellsWeight = size + 1, numberWeight = cellsWeight * (size + 1);
+            var weight = new double[ofCurrent.Count, ofPrevious.Count];
+            for (int a = 0; a < ofCurrent.Count; a++)
+                for (int b = 0; b < ofPrevious.Count; b++)
+                {
+                    var (now, before) = (current[ofCurrent[a]], previous[ofPrevious[b]]);
+                    double distance = (double)(a - b) / size;
+                    weight[a, b] = 1 - distance * distance
+                        + (now.Cells == before.Cells ? cellsWeight : 0)
+                        + (!string.IsNullOrEmpty(now.Number) && now.Number == before.Number ? numberWeight : 0);
+                }
+
+            var settled = HungarianAlgorithm.SolveMaximumAssignment(weight);
+            for (int a = 0; a < ofCurrent.Count; a++)
+                assignment[ofCurrent[a]] = settled[a] >= 0 ? ofPrevious[settled[a]] : -1;
+        }
     }
 
     private static double Bonus(MatchKey a, MatchKey b)

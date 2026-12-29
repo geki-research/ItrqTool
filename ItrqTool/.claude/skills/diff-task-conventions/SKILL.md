@@ -25,12 +25,13 @@ The Domain reporting record families consumed by the HTML writers live under
 
 The configured sections are the boundaries. **Everything inside is compared; nothing outside is.** What is left
 out is named once, as Info in the messages and in the report ("Not covered by this comparison"):
-`DiffSheetReader.FindUncovered` lists per workbook the rows with text outside the sections, texts next to a
+`DiffSheetReader.FindUncovered` (rules on blank cells: `IExcelStructureReader.GetRuleAreas`) lists per workbook the rows with text or a rule outside the sections, texts next to a
 section or chapter name, and columns with content or a rule that the layout file does not name, plus the
 sheets only one workbook has. `PairAdditionalColumns` adds the column names only one layout file has.
 
 Per question: number, text, section (CLQ also chapter), and per cell text, DV and CF of the answer cell(s), the
-requested explanation and the additional columns. A row that the layout declares and the sheet does not have is
+requested explanation and the additional columns. The cells of number, question text and explanation prompt are
+`DiffCells.RulesOf` cells (`RulesOnly`): their text is compared as a field of the question, their rules like any other. A row that the layout declares and the sheet does not have is
 an Error in the messages; the task still succeeds.
 
 `DiffSheetReader.ReadRows` completes `ReadRows` by one `ReadCells` block over the question rows, because the row
@@ -39,12 +40,17 @@ read leaves out blank cells that only hold a rule.
 **Cells covered by a merged cell are not compared** (`ExcelCellStructure.IsCoveredByMerge`): text and rules left
 there have no effect.
 
+**A merged cell that spans several questions** (one overall rating per section) belongs to all of them.
+`QuestionCellsComparer` compares it once, at the first matched question it spans in both years; comparing it in its
+top row only would report it as gone as soon as the section gets a new first question.
+
 ## Layout files
 
 One JSON file per workbook, read by `DiffLayoutFile.Parse<T>`; the config classes implement `IDiffLayout`.
 
 - `additionalColumns` (optional): `{ "<name>": "<column letter>" }`. The names are free, except the four roles
   the diffs use themselves (`DiffCells.OwnRoles`). The years are paired **by name**, so a column may move.
+- Two own columns clash only if the file gives both; a default nobody wrote never stops an older file.
 - An unknown or repeated field, a column named twice, or something that is no column letter stops the task
   (`Succeeded: false`); all problems of a kind are named. A silently ignored field would leave a column uncompared.
 - A new config property with a setter is automatically a known field.
@@ -62,6 +68,9 @@ Hungarian assignment.
   come texts that are the same apart from case and spacing.
 - **Match threshold 0.5** on the score with bonuses; below it the questions are Added / Removed.
 
+- **Twins** (same text, same section, e.g. "Please describe the measures") are settled among themselves afterwards:
+  number, then equal cells, then order (`SettleTwins`).
+
 ### The base-vs-adjusted similarity invariant (lesson 11)
 
 **The `SimilarityScore` reported in every result record is always the BASE score, never the one with bonuses.**
@@ -78,7 +87,8 @@ Question numbers are compared trimmed.
 `HeaderRenames`: a section (or chapter) is **renamed** when its old name is gone, the new name did not exist
 before, and all its matched questions went from the one to the other. That is reported once above the tabs, the
 questions are not flagged. In every other case a question under another name has **moved** (`SectionChanged`,
-`ChapterChanged`), and the report shows both names.
+`ChapterChanged`), and the report shows both names. A name that only one year has (blank header, or only one CLQ
+layout file has `chapterRows`) is no move and is reported once like a rename.
 
 ---
 
@@ -147,6 +157,11 @@ verbatim; no raw operator/type survives in a reporting record).
 
 ### Comparison (detect-everything — no muting)
 
+**Formulas are compared relative to their cell.** Excel stores the formula of a rule as it reads in the first cell of
+its area, so `LEN(D4)<=500` becomes `LEN(D5)<=500` when a row is inserted above. The reader supplies both forms
+(`DataValidationRelativeFormula`, `ExcelConditionalFormat.RelativeValues`, R1C1 notation); the relative ones are
+compared, the written ones shown. `CellRules.DvDisplays` / `CfDisplays` add the distances if both read the same.
+
 The diff engines are maximal change-detectors (see CLAUDE.md "Detect-everything").
 Comparison is on the **raw** captured fields, via the shared comparers:
 
@@ -155,11 +170,13 @@ Comparison is on the **raw** captured fields, via the shared comparers:
   DV, members are compared by **parsed-member value equality** (order- and
   formatting-insensitive), not raw-formula string equality. **Items behind a reference** (range or defined name)
   are read by `DiffSheetReader.ReadLists` and count as part of the rule: the reference can stay the same while the
-  list changes. If they cannot be read, a Warning says that only the reference was compared. Date/Time DV detection
+  list changes. They are compared as written, trailing spaces included. The diffs classify a source with
+  `DropdownSource`, not with the validators' `DvListParser` (an inline list can contain a `$`, a formula a comma). If they cannot be read, a Warning says that only the reference was compared. Date/Time DV detection
   runs on the **raw Excel serial** — display conversion does not affect detection.
 - **CF** (`CfComparer.IsCfChanged`): changed if **any** of type, operator, first
   value (`CfValue`), or second value (`CfValue2`) differs, in any format of the cell; one more, one less or another
-  order counts too. How a format looks (colours) is not compared.
+  order counts too. Colour scales, data bars, icon sets, top/bottom and date formats are compared by
+  `ExcelConditionalFormat.Details`, which has all their thresholds. How a format looks (colours) is not compared.
 - **No muting whatsoever.** The former List-CF mute (CF ignored when the old DV
   type was `"List"`) has been **removed**. CF on List/dropdown cells is compared
   like any other cell. This applies uniformly to CLQ, RLQ, and GD.
@@ -173,6 +190,8 @@ Comparison is on the **raw** captured fields, via the shared comparers:
 | `DiffLayoutFile`, `IDiffLayout` | strict reading of the layout files |
 | `DiffSheetReader` | rows incl. blank cells with a rule, dropdown items, notices, additional columns |
 | `DiffCells`, `DiffCell`, `DiffCellChange` | one cell of a question by role and row offset, and its comparison |
+| `QuestionCellsComparer` | the cells of all matched questions, merged ones once |
+| `DropdownSource` | kind of a dropdown source |
 | `CellRules` | DV rule with items plus all CFs of a cell: comparison and display |
 | `DiffText` | text equality |
 | `QuestionMatcher`, `TextSimilarity`, `HungarianAlgorithm` | matching (`QuestionnaireValidation.Alignment` has its own copy for the validators) |

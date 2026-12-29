@@ -7,15 +7,15 @@ namespace ItrqTool.Tasks.Shared;
 public static class DiffReportMapping
 {
     public static IReadOnlyList<HtmlDiffCell> Cells(IEnumerable<DiffCell> cells)
-        => cells.Select(c => new HtmlDiffCell(c.Role, c.Address, c.Text, c.Rules.DvDisplay, c.Rules.CfDisplay)).ToList();
+        => cells.Where(c => !c.RulesOnly || c.Rules.HasAny).Select(c => new HtmlDiffCell(c.Role, c.Address, c.Text, c.Rules.DvDisplay, c.Rules.CfDisplay)).ToList();
 
     public static IReadOnlyList<HtmlDiffCellChange> Changes(IEnumerable<DiffCellChange> changes)
         => changes.Select(c => new HtmlDiffCellChange(
             c.Role,
             c.Old?.Address, c.New?.Address,
             c.Old?.Text, c.New?.Text,
-            (c.Old?.Rules ?? CellRules.None).DvDisplay, (c.New?.Rules ?? CellRules.None).DvDisplay,
-            (c.Old?.Rules ?? CellRules.None).CfDisplay, (c.New?.Rules ?? CellRules.None).CfDisplay,
+            CellRules.DvDisplays(c.Old?.Rules, c.New?.Rules).Previous, CellRules.DvDisplays(c.Old?.Rules, c.New?.Rules).Current,
+            CellRules.CfDisplays(c.Old?.Rules, c.New?.Rules).Previous, CellRules.CfDisplays(c.Old?.Rules, c.New?.Rules).Current,
             c.TextChanged, c.DvChanged, c.CfChanged)).ToList();
 
     public static IEnumerable<HtmlDiffRename> Renames(string kind, IEnumerable<HeaderRename> renames)

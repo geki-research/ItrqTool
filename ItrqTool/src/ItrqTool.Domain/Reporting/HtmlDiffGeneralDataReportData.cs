@@ -126,5 +126,9 @@ public record HtmlDiffGeneralDataUnchangedQuestion(
     double  SimilarityScore,                         // always 1.0
     double? SecondBestSimilarity,
     IReadOnlyList<HtmlDiffCell>? OtherCells = null,
-    string? PreviousSection = null                   // null: same name in both years
+    string? PreviousSection = null,                  // null: same name in both years
+    // The same cells as the previous workbook has them.
+    IReadOnlyList<HtmlDiffGeneralDataAnswerCell>? PreviousAnswerCells = null,
+    IReadOnlyList<HtmlDiffGeneralDataExplanationCell>? PreviousExplanationCells = null,
+    IReadOnlyList<HtmlDiffCell>? PreviousOtherCells = null
 );

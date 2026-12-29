@@ -20,5 +20,11 @@ public static class CfComparer
     /// </summary>
     public static bool IsCfChanged(
         IReadOnlyList<ExcelConditionalFormat> oldFormats, IReadOnlyList<ExcelConditionalFormat> newFormats)
-        => !oldFormats.SequenceEqual(newFormats);
+        => oldFormats.Count != newFormats.Count || !oldFormats.Zip(newFormats).All(f => Same(f.First, f.Second));
+
+    private static bool Same(ExcelConditionalFormat a, ExcelConditionalFormat b)
+        => a.Type == b.Type && a.Operator == b.Operator && a.Details == b.Details
+           && (a.RelativeValues is not null && b.RelativeValues is not null
+               ? a.RelativeValues == b.RelativeValues
+               : a.Value == b.Value && a.Value2 == b.Value2);
 }

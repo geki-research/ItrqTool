@@ -39,7 +39,7 @@ public static class CfDisplayFormatter
     public static string FormatAll(IReadOnlyList<ExcelConditionalFormat> formats)
         => formats.Count == 0
             ? "—"
-            : string.Join("; ", formats.Select(f => Format(f.Type, f.Operator, f.Value, f.Value2)));
+            : string.Join("; ", formats.Select(f => f.Details ?? Format(f.Type, f.Operator, f.Value, f.Value2)));
 
     public static string Format(string? cfType, string? cfOperator, string? cfValue, string? cfValue2)
     {

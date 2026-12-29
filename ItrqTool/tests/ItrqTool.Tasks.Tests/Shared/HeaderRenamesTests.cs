@@ -50,4 +50,14 @@ public sealed class HeaderRenamesTests
         Find([("A\r\nx", "A\nx")]).Should().BeEmpty();
         HeaderRenames.IsMove("A\r\nx", "A\nx", []).Should().BeFalse();
     }
+
+    [Fact]
+    public void NameThatOnlyOneYearHas_IsNoMove_AndNamedOncePerName()
+    {
+        var renames = Find([("", "A"), ("", "A"), ("", "B"), ("C", "C")]);
+
+        renames.Should().Equal(new HeaderRename("", "A", 2), new HeaderRename("", "B", 1));
+        HeaderRenames.IsMove("", "A", renames).Should().BeFalse();
+        HeaderRenames.IsMove("A", "", []).Should().BeFalse();
+    }
 }

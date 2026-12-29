@@ -9,6 +9,12 @@ namespace ItrqTool.Tasks.Shared;
 /// <param name="Row">Sheet row in this year's workbook.</param>
 public sealed record DiffCell(string Role, int RowOffset, string Column, int Row, string Text, CellRules Rules)
 {
+    /// <summary>Last sheet row of the cell; differs from <see cref="Row"/> for a merged one.</summary>
+    public int LastRow { get; init; } = Row;
+
+    /// <summary>True when the text is compared elsewhere (question text, number), so the cell stands for its rules only.</summary>
+    public bool RulesOnly { get; init; }
+
     public string Address => $"{Column}{Row}";
 }
 
@@ -40,8 +46,17 @@ public static class DiffCells
         var text = cell.TextValue ?? "";
         return string.IsNullOrWhiteSpace(text) && !rules.HasAny
             ? null
-            : new DiffCell(role, rowOffset, column, row.RowNumber, text, rules);
+            : new DiffCell(role, rowOffset, column, row.RowNumber, text, rules)
+                { LastRow = row.RowNumber + cell.MergedRowCount - 1 };
     }
+
+    /// <summary>The rules of a cell whose text is compared elsewhere. Every question has it, with or without a rule.</summary>
+    public static DiffCell RulesOf(
+        string role, int rowOffset, string column, ExcelRowStructure row,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? lists = null)
+        => new(role, rowOffset, column, row.RowNumber, "",
+            row.CellsByColumn.TryGetValue(column, out var cell) ? CellRules.Of(cell, lists) : CellRules.None)
+            { RulesOnly = true };
 
     /// <summary>Compares the cells of a matched question; the result keeps the order of the cells.</summary>
     public static IReadOnlyList<DiffCellChange> Compare(

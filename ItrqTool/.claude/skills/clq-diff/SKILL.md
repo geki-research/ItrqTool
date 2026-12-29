@@ -32,7 +32,7 @@ Questions" sheet in a workbook.
 
 `AuditQuestion` — see `src/ItrqTool.Tasks/ControlLevelQuestionDiff/AuditQuestion.cs`
 (source authoritative for signatures). Carries the parsed question plus `Cells`: the
-answer cell and the additional columns (`DiffCell`, see `diff-task-conventions`).
+answer cell, the rules of the text cell and the additional columns (`DiffCell`, see `diff-task-conventions`).
 
 The question number is parsed out of the cell text prefix by the static helpers on
 `AuditQuestion`: `ExtractNumber` returns the leading number token

@@ -277,9 +277,10 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
                 var cells = new List<DiffCell>();
                 if (DiffCells.From(DiffCells.Answer, 0, answerCol, row, lists) is { } answerCell)
                     cells.Add(answerCell);
-                // Its text is compared as ExplanationPrompt, so the cell stands for its rules only.
-                cells.Add(new DiffCell(DiffCells.Explanation, 0, explanationCol, rowNum, "",
-                    explanationCell is null ? CellRules.None : CellRules.Of(explanationCell, lists)));
+                // Their texts are compared as question number, question text and explanation prompt.
+                cells.Add(DiffCells.RulesOf(DiffCells.Number, 0, numberCol, row, lists));
+                cells.Add(DiffCells.RulesOf(DiffCells.QuestionText, 0, textCol, row, lists));
+                cells.Add(DiffCells.RulesOf(DiffCells.Explanation, 0, explanationCol, row, lists));
                 cells.AddRange(DiffSheetReader.AdditionalCells(config, additionalNames, 0, row, lists));
 
                 questions.Add(new RiskLevelQuestion(
@@ -357,7 +358,8 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
                 DiffReportMapping.Cells(u.Question.Cells),
                 SimilarityScore:      1.0,
                 SecondBestSimilarity: u.SecondBestSimilarity,
-                PreviousSection:      DiffReportMapping.IfDifferent(u.PreviousQuestion.SectionName, u.Question.SectionName)))
+                PreviousSection:      DiffReportMapping.IfDifferent(u.PreviousQuestion.SectionName, u.Question.SectionName),
+                PreviousCells:        DiffReportMapping.Cells(u.PreviousQuestion.Cells)))
             .ToList();
 
         return new HtmlDiffReportData(

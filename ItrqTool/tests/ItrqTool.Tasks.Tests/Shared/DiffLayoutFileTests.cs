@@ -82,4 +82,15 @@ public sealed class DiffLayoutFileTests
         notices[0].Should().Contain("previous layout file").And.Contain("old (F)");
         notices[1].Should().Contain("current layout file").And.Contain("new (H)");
     }
+
+    [Fact]
+    public void AColumnThatOnlyClashesWithADefault_IsAccepted()
+    {
+        FluentActions.Invoking(() => DiffLayoutFile.Parse<GeneralDataConfig>("""{"answerColumns":["D","E","F","G"]}""", "x"))
+            .Should().NotThrow("the file never named an explanation column");
+        FluentActions.Invoking(() => DiffLayoutFile.Parse<RiskLevelQuestionsConfig>("""{"textColumn":"B"}""", "x")).Should().NotThrow();
+        ErrorOf<RiskLevelQuestionsConfig>("""{"textColumn":"B","numberColumn":"B"}""").Should().Contain("column B is named more than once");
+        ErrorOf<RiskLevelQuestionsConfig>("""{"inputColumn":"E","explanationColumn":"E"}""").Should().Contain("inputColumn, explanationColumn");
+        ErrorOf<RiskLevelQuestionsConfig>("""{"additionalColumns":{"x":"E"}}""").Should().Contain("explanationColumn (default), additionalColumns.x");
+    }
 }

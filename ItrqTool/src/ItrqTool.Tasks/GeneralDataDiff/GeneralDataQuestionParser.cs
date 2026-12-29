@@ -122,8 +122,6 @@ public static class GeneralDataQuestionParser
                     // can be blank and still carry the rule the auditor changed.
                     foreach (var col in answerCols)
                         if (Included(row, col) is { } cell)
-                        {
-                            var rules = CellRules.Of(cell, lists);
                             answerCells.Add(new GeneralDataAnswerCell(
                                 offset, col, cell.TextValue ?? "",
                                 cell.DataValidationType,
@@ -134,9 +132,7 @@ public static class GeneralDataQuestionParser
                                 cell.ConditionalFormattingType,
                                 cell.ConditionalFormattingValue,
                                 cell.ConditionalFormattingValue2,
-                                cell.ConditionalFormats,
-                                rules.ListItems));
-                        }
+                                CellRules.Of(cell, lists)));
 
                     if (Included(row, explanationCol) is { } expCell)
                         explanationCells.Add(new GeneralDataExplanationCell(
@@ -149,8 +145,7 @@ public static class GeneralDataQuestionParser
                             expCell.ConditionalFormattingType,
                             expCell.ConditionalFormattingValue,
                             expCell.ConditionalFormattingValue2,
-                            expCell.ConditionalFormats,
-                            CellRules.Of(expCell, lists).ListItems));
+                            CellRules.Of(expCell, lists)));
 
                     // A further row can have a number and a question text of its own.
                     if (offset > 0)
@@ -159,6 +154,12 @@ public static class GeneralDataQuestionParser
                             otherCells.Add(furtherNumber with { Text = furtherNumber.Text.Trim() });
                         if (DiffCells.From(DiffCells.QuestionText, offset, textCol, row, lists) is { } furtherText)
                             otherCells.Add(furtherText);
+                    }
+                    else
+                    {
+                        // Their texts are the question's own number and text.
+                        otherCells.Add(DiffCells.RulesOf(DiffCells.Number, 0, numberCol, row, lists));
+                        otherCells.Add(DiffCells.RulesOf(DiffCells.QuestionText, 0, textCol, row, lists));
                     }
                     otherCells.AddRange(DiffSheetReader.AdditionalCells(
                         config, additionalNames ?? [], offset, row, lists));

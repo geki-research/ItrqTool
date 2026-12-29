@@ -275,6 +275,7 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
             var cells = new List<DiffCell>();
             if (DiffCells.From(DiffCells.Answer, 0, inputCol, row, lists) is { } answerCell)
                 cells.Add(answerCell);
+            cells.Add(DiffCells.RulesOf(DiffCells.QuestionText, 0, textCol, row, lists));
             cells.AddRange(DiffSheetReader.AdditionalCells(config, additionalNames, 0, row, lists));
 
             questions.Add(new AuditQuestion(
@@ -381,7 +382,8 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
                 SimilarityScore:      1.0,
                 SecondBestSimilarity: u.SecondBestSimilarity,
                 PreviousChapter:      DiffReportMapping.IfDifferent(u.PreviousQuestion.ChapterName, u.Question.ChapterName),
-                PreviousSection:      DiffReportMapping.IfDifferent(u.PreviousQuestion.SectionName, u.Question.SectionName)))
+                PreviousSection:      DiffReportMapping.IfDifferent(u.PreviousQuestion.SectionName, u.Question.SectionName),
+                PreviousCells:        DiffReportMapping.Cells(u.PreviousQuestion.Cells)))
             .ToList();
 
         return new HtmlDiffReportData(

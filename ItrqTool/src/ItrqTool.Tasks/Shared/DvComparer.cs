@@ -34,9 +34,24 @@ public static class DvComparer
     public static bool IsDvChangedFull(
         string? oldType, string? oldOp, string? oldFormula, string? oldFormula2, IReadOnlyList<string>? oldItems,
         string? newType, string? newOp, string? newFormula, string? newFormula2, IReadOnlyList<string>? newItems)
-        => IsDvChangedFull(oldType, oldOp, oldFormula, oldFormula2, newType, newOp, newFormula, newFormula2)
-           || (IsDvList(oldType) && oldItems is not null && newItems is not null
-               && !oldItems.Order(StringComparer.Ordinal).SequenceEqual(newItems.Order(StringComparer.Ordinal)));
+    {
+        if (!IsDvList(oldType) || !IsDvList(newType))
+            return IsDvChangedFull(oldType, oldOp, oldFormula, oldFormula2, newType, newOp, newFormula, newFormula2);
+
+        var (oldInline, newInline) = (InlineItems(oldFormula), InlineItems(newFormula));
+        if (oldInline is not null && newInline is not null)
+            return !SameItems(oldInline, newInline);
+        return oldInline is not null || newInline is not null
+            || !string.Equals(oldFormula, newFormula, StringComparison.OrdinalIgnoreCase)
+            || (oldItems is not null && newItems is not null && !SameItems(oldItems, newItems));
+    }
+
+    private static IReadOnlyList<string>? InlineItems(string? formula)
+        => formula is not null && DropdownSource.KindOf(formula) == DropdownSourceKind.Inline
+            ? DvListParser.ParseInline(formula) : null;
+
+    private static bool SameItems(IReadOnlyList<string> a, IReadOnlyList<string> b)
+        => a.Order(StringComparer.Ordinal).SequenceEqual(b.Order(StringComparer.Ordinal));
 
     private static bool IsDvList(string? dvType)
         => string.Equals(dvType, "List", StringComparison.OrdinalIgnoreCase);

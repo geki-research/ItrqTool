@@ -31,6 +31,19 @@ public interface IExcelStructureReader
     IReadOnlyList<string>? ResolveDefinedNameValues(string filePath, string sheetName, string name);
 
     /// <summary>
+    /// Like <see cref="ResolveDefinedNameValues"/>, but with the cell texts as written (not trimmed), for
+    /// comparing them between two workbooks.
+    /// </summary>
+    IReadOnlyList<string>? ReadDefinedNameTexts(string filePath, string sheetName, string name)
+        => ResolveDefinedNameValues(filePath, sheetName, name);
+
+    /// <summary>
+    /// The areas of the sheet that carry a data-validation or conditional-formatting rule, also where the
+    /// cells are blank. They can overlap and can span whole rows or columns.
+    /// </summary>
+    IReadOnlyList<ExcelRuleArea> GetRuleAreas(string filePath, string sheetName) => [];
+
+    /// <summary>
     /// Returns the exact worksheet names present in the workbook, in workbook tab order.
     /// Diagnostic-only: surfaces available sheet names for logging (e.g. when a configured
     /// sheet name does not match). Does not affect ReadRows/ReadCells matching semantics.
@@ -76,11 +89,33 @@ public record ExcelCellStructure(
     IReadOnlyList<ExcelConditionalFormat>? ConditionalFormats = null,
     // True when a merged cell above or to the left covers this cell: nobody can see or fill it, so a rule
     // left on it has no effect.
-    bool IsCoveredByMerge = false
+    bool IsCoveredByMerge = false,
+    // Rows of the merged range whose first cell this is; 1 for every other cell.
+    int MergedRowCount = 1,
+    // DataValidationFormula and DataValidationFormula2 with the relative references written as distances from
+    // the cell ("R[0]C[-1]"), so that the same rule reads the same wherever it stands. Null: not available.
+    string? DataValidationRelativeFormula = null,
+    string? DataValidationRelativeFormula2 = null
 );
+
+/// <summary>A rectangle of cells that a rule applies to (1-based, inclusive).</summary>
+public sealed record ExcelRuleArea(int FirstRow, int LastRow, int FirstColumn, int LastColumn);
 
 /// <summary>
 /// One conditional format of a cell: the ClosedXML names of its type and operator (the operator is
 /// meaningful for type "CellIs" only) and its comparison values.
 /// </summary>
-public sealed record ExcelConditionalFormat(string? Type, string? Operator, string? Value, string? Value2);
+public sealed record ExcelConditionalFormat(string? Type, string? Operator, string? Value, string? Value2)
+{
+    /// <summary>
+    /// <see cref="Value"/> and <see cref="Value2"/> with the relative references written as distances from the
+    /// cell, for formulas; null when not available.
+    /// </summary>
+    public string? RelativeValues { get; init; }
+
+    /// <summary>
+    /// The condition of the types that two values do not describe (colour scale, data bar, icon set, top/bottom,
+    /// time period), in words; null for the others.
+    /// </summary>
+    public string? Details { get; init; }
+}

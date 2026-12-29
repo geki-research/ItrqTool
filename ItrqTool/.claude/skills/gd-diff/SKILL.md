@@ -110,7 +110,7 @@ method that walks each section's enumerated questions and produces the list of
 **Cell inclusion rule**: a cell joins its list if it holds a text **or a rule** (DV or CF) and is not covered by
 a merged cell: the input cells of an empty workbook can be blank and still carry the rule the auditor changed. Texts
 are kept as written. The question text comes from column C of the first row; a number or text in columns B/C of a
-further row is one of the `OtherCells`.
+further row is one of the `OtherCells`; for the first row these hold the rules of the two cells only.
 
 ## Task-internal records (`ItrqTool.Tasks.GeneralDataDiff`)
 
@@ -137,7 +137,7 @@ Per-cell diffing is invoked post-match via `DiffAnswerCells` and
 
 - Answer cells keyed by `(RowOffset, Column)`.
 - Explanation cells keyed by `RowOffset`.
-- Other cells via `DiffCells.Compare`. DV and CF via `CellRules`, no muting.
+- Other cells via `QuestionCellsComparer`. DV and CF via `CellRules`, no muting.
 - A cell present on one side but absent on the other is reported as an add/remove
   change entry with a null `OldText` or `NewText`.
 

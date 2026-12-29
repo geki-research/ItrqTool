@@ -17,7 +17,7 @@ namespace ItrqTool.Integration.Tests.Diff;
 /// cells, dropdown items on another sheet. Every kind of change occurs once, and the report data must hold
 /// exactly these changes.
 /// </summary>
-public sealed class DiffTaskWorkbookTests : IDisposable
+public sealed partial class DiffTaskWorkbookTests : IDisposable
 {
     private readonly string _dir =
         Path.Combine(Path.GetTempPath(), "ItrqTool-diff-workbooks", Guid.NewGuid().ToString("N"));

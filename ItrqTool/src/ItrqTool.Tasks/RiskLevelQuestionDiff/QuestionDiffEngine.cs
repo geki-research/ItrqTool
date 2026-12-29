@@ -9,7 +9,8 @@ public static class QuestionDiffEngine
         IReadOnlyList<RiskLevelQuestion> newQuestions,
         CancellationToken ct = default)
     {
-        static MatchKey Key(RiskLevelQuestion q) => new(q.QuestionText, q.SectionName, q.QuestionNumber);
+        static MatchKey Key(RiskLevelQuestion q) => MatchKey.Of(
+            q.QuestionText, q.SectionName, q.QuestionNumber, q.Cells.Append(new DiffCell(DiffCells.Explanation, 0, "", 0, q.ExplanationPrompt, CellRules.None)));
         var matches = QuestionMatcher.Match(
             oldQuestions.Select(Key).ToList(), newQuestions.Select(Key).ToList(), ct);
 
@@ -22,15 +23,19 @@ public static class QuestionDiffEngine
             pairs.Select(p => (p.Old.SectionName, p.New.SectionName)).ToList(),
             oldQuestions.Select(q => q.SectionName), newQuestions.Select(q => q.SectionName));
 
+        static QuestionCells CellsOf(RiskLevelQuestion q) => new(q.RowNumber, q.Cells);
+        var cellChangesOfPairs = QuestionCellsComparer.Compare(
+            pairs.Select(p => (CellsOf(p.Old), CellsOf(p.New))).ToList(),
+            oldQuestions.Select(CellsOf), newQuestions.Select(CellsOf));
+
         var changed   = new List<ChangedQuestion>();
         var unchanged = new List<UnchangedQuestion>();
-        foreach (var (oldQ, newQ, match) in pairs)
+        foreach (var ((oldQ, newQ, match), cellChanges) in pairs.Zip(cellChangesOfPairs))
         {
             bool textChanged        = !DiffText.Same(oldQ.QuestionText, newQ.QuestionText);
             bool explanationChanged = !DiffText.Same(oldQ.ExplanationPrompt, newQ.ExplanationPrompt);
             bool numberChanged      = !string.Equals(oldQ.QuestionNumber, newQ.QuestionNumber, StringComparison.Ordinal);
             bool sectionChanged     = HeaderRenames.IsMove(oldQ.SectionName, newQ.SectionName, renames);
-            var cellChanges         = DiffCells.Compare(oldQ.Cells, newQ.Cells);
 
             if (textChanged || explanationChanged || numberChanged || sectionChanged || cellChanges.Count > 0)
                 changed.Add(new ChangedQuestion(oldQ, newQ, match.Similarity, match.SecondBest,

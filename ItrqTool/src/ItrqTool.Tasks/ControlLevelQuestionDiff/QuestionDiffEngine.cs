@@ -9,7 +9,8 @@ public static class QuestionDiffEngine
         IReadOnlyList<AuditQuestion> newQuestions,
         CancellationToken ct = default)
     {
-        static MatchKey Key(AuditQuestion q) => new(q.QuestionText, q.SectionName, q.QuestionNumber);
+        static MatchKey Key(AuditQuestion q) => MatchKey.Of(
+            q.QuestionText, q.SectionName, q.QuestionNumber, q.Cells);
         var matches = QuestionMatcher.Match(
             oldQuestions.Select(Key).ToList(), newQuestions.Select(Key).ToList(), ct);
 
@@ -25,15 +26,19 @@ public static class QuestionDiffEngine
             pairs.Select(p => (p.Old.ChapterName, p.New.ChapterName)).ToList(),
             oldQuestions.Select(q => q.ChapterName), newQuestions.Select(q => q.ChapterName));
 
+        static QuestionCells CellsOf(AuditQuestion q) => new(q.RowNumber, q.Cells);
+        var cellChangesOfPairs = QuestionCellsComparer.Compare(
+            pairs.Select(p => (CellsOf(p.Old), CellsOf(p.New))).ToList(),
+            oldQuestions.Select(CellsOf), newQuestions.Select(CellsOf));
+
         var changed   = new List<ChangedQuestion>();
         var unchanged = new List<UnchangedQuestion>();
-        foreach (var (oldQ, newQ, match) in pairs)
+        foreach (var ((oldQ, newQ, match), cellChanges) in pairs.Zip(cellChangesOfPairs))
         {
             bool textChanged    = !DiffText.Same(oldQ.TextAroundNumber, newQ.TextAroundNumber);
             bool numberChanged  = !string.Equals(oldQ.QuestionNumber, newQ.QuestionNumber, StringComparison.Ordinal);
             bool sectionChanged = HeaderRenames.IsMove(oldQ.SectionName, newQ.SectionName, renamedSections);
             bool chapterChanged = HeaderRenames.IsMove(oldQ.ChapterName, newQ.ChapterName, renamedChapters);
-            var cellChanges     = DiffCells.Compare(oldQ.Cells, newQ.Cells);
 
             if (textChanged || numberChanged || sectionChanged || chapterChanged || cellChanges.Count > 0)
                 changed.Add(new ChangedQuestion(oldQ, newQ, match.Similarity, match.SecondBest,

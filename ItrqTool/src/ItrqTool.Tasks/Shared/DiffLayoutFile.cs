@@ -37,15 +37,19 @@ public static class DiffLayoutFile
     public static T? Parse<T>(string json, string path) where T : class, IDiffLayout
     {
         var problems = new List<string>();
+        var given = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using (var document = JsonDocument.Parse(json))
             if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
                 problems.AddRange(FieldProblems<T>(document.RootElement));
+                given.UnionWith(document.RootElement.EnumerateObject().Select(p => p.Name));
+            }
 
         if (problems.Count == 0)
         {
             var layout = JsonSerializer.Deserialize<T>(json, Options);
             if (layout is null) return null;
-            problems.AddRange(ColumnProblems(layout));
+            problems.AddRange(ColumnProblems(layout, given));
             problems.AddRange(layout.Problems);
             if (problems.Count == 0) return layout;
         }
@@ -84,7 +88,7 @@ public static class DiffLayoutFile
         }
     }
 
-    private static IEnumerable<string> ColumnProblems(IDiffLayout layout)
+    private static IEnumerable<string> ColumnProblems(IDiffLayout layout, IReadOnlySet<string> given)
     {
         foreach (var name in layout.AdditionalColumns.Keys)
             if (string.IsNullOrWhiteSpace(name))
@@ -99,10 +103,16 @@ public static class DiffLayoutFile
         foreach (var (field, column) in columns.Where(c => !IsColumn(c.Column)))
             yield return $"{field} must be a column letter, but is '{column}'.";
 
+        // Two of the task's own columns clash only if the file gives both: a default that nobody wrote must not
+        // stop a layout file that has always worked.
+        const string additional = "additionalColumns.";
+        bool IsGiven(string field) => given.Contains(field) || field.StartsWith(additional, StringComparison.Ordinal);
         foreach (var same in columns.Where(c => c.Column is not null)
-                     .GroupBy(c => c.Column, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                     .GroupBy(c => c.Column, StringComparer.OrdinalIgnoreCase)
+                     .Where(g => g.Count(c => IsGiven(c.Field)) > 1
+                                 || (g.Count() > 1 && g.Any(c => c.Field.StartsWith(additional, StringComparison.Ordinal)))))
             yield return $"column {same.Key.ToUpperInvariant()} is named more than once: " +
-                         $"{string.Join(", ", same.Select(c => c.Field))}.";
+                         $"{string.Join(", ", same.Select(c => c.Field + (IsGiven(c.Field) ? "" : " (default)")))}.";
     }
 
     private static bool IsColumn(string? letters)

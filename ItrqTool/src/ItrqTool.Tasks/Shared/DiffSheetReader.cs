@@ -28,8 +28,11 @@ public static class DiffSheetReader
 
         int first = source.QuestionRows.Min(), last = source.QuestionRows.Max();
         var named = DiffLayoutFile.AllColumns(source.Layout);
-        int width = rows.SelectMany(r => r.CellsByColumn.Keys).Concat(named)
-            .Select(ColumnIndex).Where(i => i <= MaxBlockColumns).DefaultIfEmpty(1).Max();
+        int width = rows.SelectMany(r => r.CellsByColumn.Keys).Concat(named).Select(ColumnIndex)
+            .Concat(reader.GetRuleAreas(source.Path, source.SheetName)
+                .Where(a => a.FirstRow <= last && a.LastRow >= first && a.FirstColumn <= MaxBlockColumns)
+                .Select(a => Math.Min(a.LastColumn, MaxBlockColumns)))
+            .Where(i => i <= MaxBlockColumns).DefaultIfEmpty(1).Max();
         var ranges = named.Where(c => ColumnIndex(c) > width).Select(c => $"{c}{first}:{c}{last}")
             .Prepend($"A{first}:{A1Address.ColumnLetters(width)}{last}").ToList();
 
@@ -70,27 +73,50 @@ public static class DiffSheetReader
             .Where(c => !c.IsCoveredByMerge
                         && string.Equals(c.DataValidationType, "List", StringComparison.OrdinalIgnoreCase)
                         && !string.IsNullOrEmpty(c.DataValidationFormula)
-                        && DvListParser.ClassifySource(c.DataValidationFormula) != DvListSourceKind.Inline)
+                        && DropdownSource.KindOf(c.DataValidationFormula) != DropdownSourceKind.Inline)
             .Select(c => c.DataValidationFormula!)
-            .Distinct(StringComparer.Ordinal)
-            .Select(formula => new ListSource(formula, null))
-            .ToList();
+            .Distinct(StringComparer.Ordinal);
 
-        var resolved = DvRangeRefResolver.Resolve(
-            reader, path, sheetName, sources,
-            _ => "List", s => s.Formula, s => s.Items, (s, items) => s with { Items = items });
+        var lists = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var source in sources)
+            if (ReadItems(reader, path, sheetName, source) is { } items)
+                lists[source] = items;
+            else
+                warnings.Add($"{label}, sheet '{sheetName}': the items of the dropdown source '{source}' " +
+                             "could not be read, so only the reference itself was compared.");
+        return lists;
+    }
 
-        foreach (var source in resolved.Where(s => s.Items is null))
-            warnings.Add($"{label}, sheet '{sheetName}': the items of the dropdown source '{source.Formula}' " +
-                         "could not be read, so only the reference itself was compared.");
-        return resolved.Where(s => s.Items is not null)
-            .ToDictionary(s => s.Formula, s => s.Items!, StringComparer.Ordinal);
+    // The items as written, because texts are compared exactly. Null: a formula, a broken reference, all blank.
+    private static IReadOnlyList<string>? ReadItems(
+        IExcelStructureReader reader, string path, string sheetName, string source)
+    {
+        try
+        {
+            IEnumerable<string?>? items = null;
+            switch (DropdownSource.KindOf(source))
+            {
+                case DropdownSourceKind.Range:
+                    var (sheet, range) = DvRangeRefResolver.ParseRangeRefFormula(source, sheetName);
+                    items = reader.ReadCells(path, sheet, [range]).Values.Select(c => c.TextValue);
+                    break;
+                case DropdownSourceKind.Name:
+                    items = reader.ReadDefinedNameTexts(path, sheetName, source.Trim().TrimStart('=').Trim());
+                    break;
+            }
+            var texts = items?.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!).ToList();
+            return texts is { Count: > 0 } ? texts : null;
+        }
+        catch (Exception ex) when (!DvRangeRefResolver.IsFileAccessOrCancellation(ex))
+        {
+            return null;
+        }
     }
 
     /// <summary>
-    /// What the comparison does not cover, one text per workbook: rows with text outside the sections,
-    /// texts next to a header, and columns with content that the layout file does not name; plus sheets that only one workbook has. The
-    /// user wants to know that something is there, not what (user decision 2026-12-29).
+    /// What the comparison does not cover, one text per workbook: rows with text or a rule outside the
+    /// sections, texts next to a header, and columns with content that the layout file does not name; plus
+    /// sheets that only one workbook has. The user wants to know that something is there, not what (user decision 2026-12-29).
     /// </summary>
     public static IReadOnlyList<string> FindUncovered(
         IExcelStructureReader reader,
@@ -101,12 +127,18 @@ public static class DiffSheetReader
         foreach (var (source, rows) in new[] { (previous, previousRows), (current, currentRows) })
         {
             var parts = new List<string>();
+            var ruleAreas = reader.GetRuleAreas(source.Path, source.SheetName);
             var outside = rows
                 .Where(r => !source.QuestionRows.Contains(r.RowNumber) && !source.HeaderRows.Contains(r.RowNumber)
                             && r.CellsByColumn.Values.Any(c => !string.IsNullOrWhiteSpace(c.TextValue)))
                 .Select(r => r.RowNumber).ToList();
             if (outside.Count > 0)
                 parts.Add($"content outside the sections (row {RowList(outside)})");
+
+            var covered = source.QuestionRows.Concat(source.HeaderRows).Concat(outside).ToHashSet();
+            var ruleRows = RowsOutside(ruleAreas, covered);
+            if (ruleRows.Count > 0)
+                parts.Add($"rules outside the sections (row {string.Join(", ", ruleRows)})");
 
             var textColumn = source.Layout.OwnColumns.First(c => c.Field == "textColumn").Column;
             var besideHeaders = rows
@@ -121,6 +153,11 @@ public static class DiffSheetReader
             var unnamed = rows.Where(r => source.QuestionRows.Contains(r.RowNumber))
                 .SelectMany(r => r.CellsByColumn).Where(c => !named.Contains(c.Key) && HasContent(c.Value))
                 .Select(c => c.Key).Distinct().OrderBy(ColumnIndex).ToList();
+            // Further right the cells are not read one by one.
+            if (ruleAreas.Where(a => source.QuestionRows.Any(r => r >= a.FirstRow && r <= a.LastRow))
+                .Any(a => Enumerable.Range(MaxBlockColumns + 1, Math.Max(0, a.LastColumn - MaxBlockColumns))
+                    .Any(c => c >= a.FirstColumn && !named.Contains(A1Address.ColumnLetters(c)))))
+                unnamed.Add($"right of {A1Address.ColumnLetters(MaxBlockColumns)}");
             if (unnamed.Count > 0)
                 parts.Add($"content or rules in columns the layout file does not name (column {string.Join(", ", unnamed)})");
 
@@ -180,6 +217,26 @@ public static class DiffSheetReader
     private static bool HasContent(ExcelCellStructure cell)
         => !string.IsNullOrWhiteSpace(cell.TextValue) || CellRules.Of(cell).HasAny;
 
+    // Rows with a rule that are none of the given rows, as "57-200". An area can span a million rows, so the
+    // gaps between the given rows are looked at, not every row.
+    private static IReadOnlyList<string> RowsOutside(IReadOnlyList<ExcelRuleArea> areas, IReadOnlySet<int> rows)
+    {
+        var gaps = new List<(int First, int Last)>();
+        int next = 1;
+        foreach (int row in rows.Order().Append(int.MaxValue))
+        {
+            if (row > next) gaps.Add((next, row - 1));
+            next = row + 1;
+            if (row == int.MaxValue) break;
+        }
+        return gaps
+            .Select(g => (g, Hits: areas.Where(a => a.FirstRow <= g.Last && a.LastRow >= g.First).ToList()))
+            .Where(x => x.Hits.Count > 0)
+            .Select(x => (First: Math.Max(x.g.First, x.Hits.Min(a => a.FirstRow)),
+                          Last: Math.Min(x.g.Last, x.Hits.Max(a => a.LastRow))))
+            .Select(r => r.First == r.Last ? $"{r.First}" : $"{r.First}-{r.Last}").ToList();
+    }
+
     // "2, 11-12, 30"
     private static string RowList(IReadOnlyList<int> rows)
     {
@@ -196,6 +253,4 @@ public static class DiffSheetReader
 
     private static int ColumnIndex(string letters)
         => A1Address.TryParseCell(letters + "1", out _, out int index, out _, out _) ? index : int.MaxValue;
-
-    private sealed record ListSource(string Formula, IReadOnlyList<string>? Items);
 }

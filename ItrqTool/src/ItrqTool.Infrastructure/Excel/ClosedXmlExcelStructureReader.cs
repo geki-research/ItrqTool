@@ -1,4 +1,5 @@
 using ClosedXML.Excel;
+using ClosedXML.Parser;
 using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
 using ItrqTool.Infrastructure.Excel;
@@ -67,6 +68,9 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
     }
 
     public IReadOnlyList<string>? ResolveDefinedNameValues(string filePath, string sheetName, string name)
+        => ReadDefinedNameTexts(filePath, sheetName, name)?.Select(t => t.Trim()).ToList();
+
+    public IReadOnlyList<string>? ReadDefinedNameTexts(string filePath, string sheetName, string name)
     {
         using var workbook = RobustWorkbookLoader.Open(filePath);
 
@@ -84,10 +88,22 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
             .SelectMany(r => r.Cells())
             .Select(c => c.GetString())
             .Where(t => !string.IsNullOrWhiteSpace(t))
-            .Select(t => t.Trim())
             .ToList();
 
         return values.Count == 0 ? null : values;     // all-blank → NotCheckable
+    }
+
+    public IReadOnlyList<ExcelRuleArea> GetRuleAreas(string filePath, string sheetName)
+    {
+        using var workbook = RobustWorkbookLoader.Open(filePath);
+        if (!workbook.TryGetWorksheet(sheetName, out var worksheet)) return [];
+        return worksheet.DataValidations.SelectMany(dv => dv.Ranges)
+            .Concat(worksheet.ConditionalFormats.SelectMany(cf => cf.Ranges))
+            .Select(r => r.RangeAddress)
+            .Where(a => a.IsValid)
+            .Select(a => new ExcelRuleArea(
+                a.FirstAddress.RowNumber, a.LastAddress.RowNumber, a.FirstAddress.ColumnNumber, a.LastAddress.ColumnNumber))
+            .Distinct().ToList();
     }
 
     public IReadOnlyList<string> GetWorksheetNames(string filePath)
@@ -104,6 +120,8 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
         string? dvFormula = null;
         string? dvOperator = null;
         string? dvFormula2 = null;
+        string? dvRelative = null;
+        string? dvRelative2 = null;
         try
         {
             foreach (var dv in worksheet.DataValidations)
@@ -120,6 +138,8 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
                             ? null
                             : dv.Operator.ToString();
                         dvFormula2 = string.IsNullOrEmpty(dv.MaxValue) ? null : dv.MaxValue;
+                        dvRelative = ToRelative(dvFormula, dv.Ranges);
+                        dvRelative2 = ToRelative(dvFormula2, dv.Ranges);
                         goto dvFound;
                     }
                 }
@@ -138,11 +158,7 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
             // ClosedXML keeps the conditional formats of a sheet in priority order.
             foreach (var cf in worksheet.ConditionalFormats)
                 if (cf.Ranges.Any(range => range.Contains(cell)))
-                    formats.Add(new ExcelConditionalFormat(
-                        cf.ConditionalFormatType.ToString(),
-                        cf.Operator.ToString(),
-                        cf.Values.ContainsKey(1) ? cf.Values[1].Value : null,
-                        cf.Values.ContainsKey(2) ? cf.Values[2].Value : null));
+                    formats.Add(BuildFormat(cf));
         }
         catch (Exception ex)
         {
@@ -169,6 +185,68 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
             dvOperator, dvFormula2, first?.Type, first?.Value, first?.Value2,
             nativeValue,
             formats.Count == 0 ? null : formats,
-            covered);
+            covered,
+            covered ? 1 : cell.MergedRange()?.RowCount() ?? 1,
+            dvRelative, dvRelative2);
+    }
+
+    private static ExcelConditionalFormat BuildFormat(IXLConditionalFormat cf)
+    {
+        // The entry itself can be null: minimum and maximum of a colour scale have no value.
+        string? Value(int key) => cf.Values.TryGetValue(key, out var value) ? value?.Value : null;
+
+        string? relative = null;
+        if (cf.ConditionalFormatType == XLConditionalFormatType.Expression
+            || (cf.ConditionalFormatType == XLConditionalFormatType.CellIs
+                && cf.Values.Values.All(v => v is null || v.IsFormula)))
+        {
+            var first = ToRelative(Value(1), cf.Ranges);
+            var second = ToRelative(Value(2), cf.Ranges);
+            if (first is not null && (second is not null || Value(2) is null))
+                relative = first + "\n" + second;
+        }
+
+        return new ExcelConditionalFormat(
+            cf.ConditionalFormatType.ToString(), cf.Operator.ToString(), Value(1), Value(2))
+        {
+            RelativeValues = relative,
+            Details = DescribeFormat(cf)
+        };
+    }
+
+    // The condition only; how the format looks (colours) is not part of it.
+    private static string? DescribeFormat(IXLConditionalFormat cf)
+    {
+        // "Percent 33, Percent 67"; Minimum and Maximum have no value.
+        string Thresholds() => string.Join(", ", cf.ContentTypes.OrderBy(t => t.Key).Select(t =>
+            $"{(cf.IconSetOperators.TryGetValue(t.Key, out var op) && op == XLCFIconSetOperator.GreaterThan ? "> " : "")}{t.Value}" +
+            (cf.Values.TryGetValue(t.Key, out var v) && !string.IsNullOrEmpty(v?.Value) ? $" {v.Value}" : "")));
+
+        return cf.ConditionalFormatType switch
+        {
+            XLConditionalFormatType.ColorScale => $"colour scale ({Thresholds()})",
+            XLConditionalFormatType.DataBar    => $"data bar ({Thresholds()})",
+            XLConditionalFormatType.IconSet    => $"icon set {cf.IconSetStyle} ({Thresholds()})",
+            XLConditionalFormatType.Top10      =>
+                $"{(cf.Bottom ? "bottom" : "top")} {(cf.Values.TryGetValue(1, out var n) ? n?.Value : null)}{(cf.Percent ? " percent" : "")}",
+            XLConditionalFormatType.TimePeriod => $"date in {cf.TimePeriod}",
+            _ => null
+        };
+    }
+
+    // Excel writes the formula of a rule as it reads in the top left cell of the area the rule applies to.
+    private static string? ToRelative(string? formula, IEnumerable<IXLRange> ranges)
+    {
+        if (string.IsNullOrWhiteSpace(formula)) return null;
+        var addresses = ranges.Select(r => r.RangeAddress).ToList();
+        try
+        {
+            return FormulaConverter.ToR1C1(formula.TrimStart('='),
+                addresses.Min(a => a.FirstAddress.RowNumber), addresses.Min(a => a.FirstAddress.ColumnNumber));
+        }
+        catch (Exception)
+        {
+            return null;    // no formula the parser knows; the rule is then compared as written
+        }
     }
 }

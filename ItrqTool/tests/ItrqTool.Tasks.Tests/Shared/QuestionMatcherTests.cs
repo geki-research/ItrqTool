@@ -77,4 +77,16 @@ public sealed class QuestionMatcherTests
 
         act.Should().Throw<OperationCanceledException>();
     }
+
+    [Fact]
+    public void SameTextSeveralTimes_NumberThenCellsThenOrderDecide()
+    {
+        static MatchKey Twin(string? number, string cells) => new("Please describe the measures", "S", number, cells);
+
+        Pairs([Twin(null, "a"), Twin(null, "b"), Twin(null, "c")], [Twin(null, "x"), Twin(null, "y"), Twin(null, "z")])
+            .Should().Equal([0, 1, 2], "nothing but the order tells them apart");
+        Pairs([Twin(null, "a"), Twin(null, "b")], [Twin(null, "b"), Twin(null, "a")]).Should().Equal(1, 0);
+        Pairs([Twin("1", "a"), Twin("2", "b")], [Twin("2", "a"), Twin("1", "b")]).Should().Equal(1, 0);
+        Pairs([Twin(null, "a"), Twin(null, "b")], [Twin(null, "new"), Twin(null, "a"), Twin(null, "b")]).Should().Equal(-1, 0, 1);
+    }
 }

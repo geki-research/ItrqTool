@@ -435,6 +435,15 @@ function renderChangedCard(c) {
   return html;
 }
 
+// An unchanged question as the previous workbook has it: its place there, not in the current one.
+function asPrevious(u) {
+  return { ...u,
+    section: u.previousSection ?? u.section,
+    chapter: u.previousChapter ?? u.chapter,
+    cells: u.previousCells ?? u.cells
+  };
+}
+
 function renderUnchangedCard(u) {
   return '<div class="entry-card"><dl>' +
     '<dt>Number</dt><dd>' + esc(u.questionNumber) + '</dd>' +
@@ -446,10 +455,10 @@ function renderUnchangedCard(u) {
     '</dl></div>';
 }
 
-function renderEntryDetailCard(entry) {
+function renderEntryDetailCard(entry, side) {
   if (entry.status === 'added' || entry.status === 'removed') return renderAddedRemovedCard(entry.q);
   if (entry.status === 'changed')   return renderChangedCard(entry.q);
-  if (entry.status === 'unchanged') return renderUnchangedCard(entry.q);
+  if (entry.status === 'unchanged') return renderUnchangedCard(side === 'previous' ? asPrevious(entry.q) : entry.q);
   return '';
 }
 
@@ -485,7 +494,7 @@ function renderSheetTab(side) {
       '<td>' + esc(entry.questionNumber) + '</td>' +
       '<td>' + esc(entry.questionText) + '</td>' +
       '</tr>';
-    html += '<tr id="' + detailId + '" class="sheet-entry-detail" style="display:none"><td colspan="4">' + renderEntryDetailCard(entry) + '</td></tr>';
+    html += '<tr id="' + detailId + '" class="sheet-entry-detail" style="display:none"><td colspan="4">' + renderEntryDetailCard(entry, side) + '</td></tr>';
   });
   tbody.innerHTML = html;
 }

@@ -7,7 +7,9 @@ public sealed record HeaderRename(string OldName, string NewName, int Questions)
 /// <summary>
 /// Tells a renamed section (or chapter) from questions that moved: it is renamed when the old name is gone,
 /// the new name did not exist before, and all its matched questions went from the one to the other. A rename
-/// is reported once; the questions in it are not flagged for it (user decision 2026-12-29).
+/// is reported once; the questions in it are not flagged for it (user decision 2026-12-29). A name that only one
+/// year has (the other header is blank, or its layout file names no chapters) says nothing about a move, so it
+/// is reported once as well.
 /// </summary>
 public static class HeaderRenames
 {
@@ -26,7 +28,7 @@ public static class HeaderRenames
             .ToList();
 
         return pairs
-            .Where(p => !after.Contains(p.Old) && !before.Contains(p.New)
+            .Where(p => IsBlank(p.Old) != IsBlank(p.New) || !after.Contains(p.Old) && !before.Contains(p.New)
                         && pairs.Count(o => o.Old == p.Old) == 1
                         && pairs.Count(o => o.New == p.New) == 1)
             .Select(p => new HeaderRename(p.First.Old, p.First.New, p.Count))
@@ -35,6 +37,8 @@ public static class HeaderRenames
 
     /// <summary>True when the name changed and that is not explained by a rename.</summary>
     public static bool IsMove(string oldName, string newName, IReadOnlyList<HeaderRename> renames)
-        => !DiffText.Same(oldName, newName)
+        => !DiffText.Same(oldName, newName) && !IsBlank(oldName) && !IsBlank(newName)
            && !renames.Any(r => DiffText.Same(r.OldName, oldName) && DiffText.Same(r.NewName, newName));
+
+    private static bool IsBlank(string name) => string.IsNullOrWhiteSpace(name);
 }

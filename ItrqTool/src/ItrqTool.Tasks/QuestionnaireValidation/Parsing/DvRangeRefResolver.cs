@@ -113,7 +113,7 @@ public static class DvRangeRefResolver
     }
 
     // The reader wraps a failure to open the workbook (locked, deleted), so the causes are looked at too.
-    private static bool IsFileAccessOrCancellation(Exception? ex)
+    internal static bool IsFileAccessOrCancellation(Exception? ex)
     {
         for (; ex is not null; ex = ex.InnerException)
             if (ex is IOException or UnauthorizedAccessException or OperationCanceledException)

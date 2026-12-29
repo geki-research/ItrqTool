@@ -84,7 +84,7 @@ function diff(oldTokens, newTokens) {
 // Characters nobody can see, made visible in a changed piece of text.
 function showInvisible(s) {
   return s.replace(/ /g, '·').replace(/\u00a0/g, '⍽').replace(/\t/g, '⇥').replace(/\n/g, '↵')
-    .replace(/[\u00ad\u200b-\u200f\u2028\u2029\u2060\ufeff]/g,
+    .replace(/[\u00ad\u1680\u2000-\u200f\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]/g,
       c => '[U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + ']');
 }
 

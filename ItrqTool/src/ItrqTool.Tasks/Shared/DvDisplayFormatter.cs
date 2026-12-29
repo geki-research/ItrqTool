@@ -35,6 +35,13 @@ public static class DvDisplayFormatter
     {
         if (IsAnyValue(dvType))
             return "Any value";
+        if (dvFormula is not null && string.Equals(dvType, "List", StringComparison.OrdinalIgnoreCase))
+        {
+            // Not as below: an inline list can contain a "$", and a formula a comma.
+            var shown = DropdownSource.KindOf(dvFormula) == DropdownSourceKind.Inline
+                ? string.Join(" | ", DvListParser.ParseInline(dvFormula)) : dvFormula;
+            return $"List: {shown}" + (listItems is null ? "" : $" ({string.Join(" | ", listItems)})");
+        }
         var rule = FormatFull(dvType, dvOperator, dvFormula, dvFormula2);
         return listItems is null ? rule : $"{rule} ({string.Join(" | ", listItems)})";
     }

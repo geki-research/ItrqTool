@@ -195,8 +195,8 @@ public sealed class CellRangeDiffTask : IWorkflowTask
             return new HtmlDiffCellRangeChangedCell(
                 c.Address, col, row,
                 c.Cell1.TextValue, c.Cell2.TextValue, c.TextChanged,
-                rules1.DvDisplay, rules2.DvDisplay, c.DvChanged,
-                rules1.CfDisplay, rules2.CfDisplay, c.CfChanged);
+                CellRules.DvDisplays(rules1, rules2).Previous, CellRules.DvDisplays(rules1, rules2).Current, c.DvChanged,
+                CellRules.CfDisplays(rules1, rules2).Previous, CellRules.CfDisplays(rules1, rules2).Current, c.CfChanged);
         }).ToList();
 
         var unchanged = result.Unchanged.Select(u =>

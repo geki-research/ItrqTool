@@ -22,7 +22,7 @@ public sealed class RiskLevelQuestionsConfig : IDiffLayout
     public IReadOnlyDictionary<string, string> AdditionalColumns { get; init => field = value ?? IDiffLayout.NoColumns; } = IDiffLayout.NoColumns;
 
     public IReadOnlyList<(string Field, string Column)> OwnColumns =>
-        [("numberColumn", NumberColumn), ("textColumn", TextColumn), ("answerColumn", AnswerColumn),
+        [("numberColumn", NumberColumn), ("textColumn", TextColumn), (InputColumn is null ? "answerColumn" : "inputColumn", AnswerColumn),
          ("explanationColumn", ExplanationColumn)];
 
     public IReadOnlyList<string> Problems =>

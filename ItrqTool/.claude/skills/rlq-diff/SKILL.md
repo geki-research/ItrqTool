@@ -22,7 +22,7 @@ Shared matching/DV/CF machinery is in the `diff-task-conventions` skill.
   authoritative for signatures). Distinct from CLQ's `AuditQuestion`: **no**
   `ChapterName` (RLQ has sections only) and **no** `OriginalText` (the number is in
   its own column, so there is no prefix to strip). `Cells` holds the answer cell, the
-  rules of the explanation cell (its text is `ExplanationPrompt`) and the additional columns.
+  rules of the number, text and explanation cells, and the additional columns.
 - `RiskLevelQuestionsConfig` — see
   `src/ItrqTool.Tasks/RiskLevelQuestionDiff/RiskLevelQuestionsConfig.cs` (source
   authoritative for signatures). Fields and defaults: `SheetName`, `NumberColumn`
@@ -58,7 +58,7 @@ format as CLQ. Throws `FormatException` on invalid entries (propagates through
   as-is; `null` if cell missing or whitespace.
 - Question text from column C (no prefix strip).
 - Explanation prompt from column E.
-- Text, DV and CF of the answer cell and of the additional columns, and DV/CF of the explanation cell.
+- Text, DV and CF of the answer cell and of the additional columns; DV/CF of the number, text and explanation cells.
 - Section name read from column C on the row indicated by
   `SectionDefinition.SectionRow`.
 

@@ -57,6 +57,7 @@ public record HtmlDiffUnchangedQuestion(
     double  SimilarityScore,    // always 1.0
     double? SecondBestSimilarity,
     string? PreviousChapter = null,      // null: same name in both years
-    string? PreviousSection = null
+    string? PreviousSection = null,
+    IReadOnlyList<HtmlDiffCell>? PreviousCells = null   // the same cells at their previous addresses
 );
 

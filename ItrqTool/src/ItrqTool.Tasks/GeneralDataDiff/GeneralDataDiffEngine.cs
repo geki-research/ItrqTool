@@ -9,7 +9,11 @@ public static class GeneralDataDiffEngine
         IReadOnlyList<GeneralDataQuestion> newQuestions,
         CancellationToken ct = default)
     {
-        static MatchKey Key(GeneralDataQuestion q) => new(q.QuestionText, q.SectionName, q.QuestionNumber);
+        static MatchKey Key(GeneralDataQuestion q) => MatchKey.Of(
+            q.QuestionText, q.SectionName, q.QuestionNumber,
+            q.AnswerCells.Select(c => new DiffCell(c.Column, c.RowOffset, c.Column, 0, c.Text, c.Rules))
+                .Concat(q.ExplanationCells.Select(c => new DiffCell(DiffCells.Explanation, c.RowOffset, "", 0, c.Text, c.Rules)))
+                .Concat(q.OtherCells));
         var matches = QuestionMatcher.Match(
             oldQuestions.Select(Key).ToList(), newQuestions.Select(Key).ToList(), ct);
 
@@ -22,26 +26,30 @@ public static class GeneralDataDiffEngine
             pairs.Select(p => (p.Old.SectionName, p.New.SectionName)).ToList(),
             oldQuestions.Select(q => q.SectionName), newQuestions.Select(q => q.SectionName));
 
+        static QuestionCells CellsOf(GeneralDataQuestion q) => new(q.RowNumber, q.OtherCells);
+        var cellChangesOfPairs = QuestionCellsComparer.Compare(
+            pairs.Select(p => (CellsOf(p.Old), CellsOf(p.New))).ToList(),
+            oldQuestions.Select(CellsOf), newQuestions.Select(CellsOf));
+
         var changed   = new List<ChangedQuestion>();
         var unchanged = new List<UnchangedQuestion>();
-        foreach (var (oldQ, newQ, match) in pairs)
+        foreach (var ((oldQ, newQ, match), cellChanges) in pairs.Zip(cellChangesOfPairs))
         {
             bool textChanged    = !DiffText.Same(oldQ.QuestionText, newQ.QuestionText);
             bool numberChanged  = !string.Equals(oldQ.QuestionNumber, newQ.QuestionNumber, StringComparison.Ordinal);
             bool sectionChanged = HeaderRenames.IsMove(oldQ.SectionName, newQ.SectionName, renames);
             var answerChanges      = DiffAnswerCells(oldQ.AnswerCells, newQ.AnswerCells);
             var explanationChanges = DiffExplanationCells(oldQ.ExplanationCells, newQ.ExplanationCells);
-            var otherChanges       = DiffCells.Compare(oldQ.OtherCells, newQ.OtherCells);
 
             if (textChanged || numberChanged || sectionChanged
-                || answerChanges.Count > 0 || explanationChanges.Count > 0 || otherChanges.Count > 0)
+                || answerChanges.Count > 0 || explanationChanges.Count > 0 || cellChanges.Count > 0)
                 changed.Add(new ChangedQuestion(
                     oldQ, newQ, match.Similarity, match.SecondBest,
                     textChanged, numberChanged,
                     AnswerCellsChanged: answerChanges.Count > 0,
                     ExplanationCellsChanged: explanationChanges.Count > 0,
                     answerChanges, explanationChanges,
-                    sectionChanged, otherChanges));
+                    sectionChanged, cellChanges));
             else
                 unchanged.Add(new UnchangedQuestion(newQ, match.SecondBest, oldQ));
         }

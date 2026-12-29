@@ -269,7 +269,7 @@ function showTab(name) {
 // Answer and explanation cells carry the offset to the question's first row; the report shows addresses.
 function cellsOf(q) {
   const row = q.currentRowNumber ?? q.rowNumber;
-  const explanationColumn = REPORT_DATA.removed.includes(q)
+  const explanationColumn = q.inPrevious || REPORT_DATA.removed.includes(q)
     ? REPORT_DATA.previousExplanationColumn : REPORT_DATA.currentExplanationColumn;
   return [
     ...(q.answerCells || []).map(c => ({ ...c, role: 'Answer', address: c.column + (row + c.rowOffset) })),
@@ -418,6 +418,18 @@ function renderChangedCard(c) {
     '</dl></div>';
 }
 
+// An unchanged question as the previous workbook has it: its place there, not in the current one.
+function asPrevious(u) {
+  return { ...u,
+    section: u.previousSection ?? u.section,
+    answerCells: u.previousAnswerCells ?? u.answerCells,
+    explanationCells: u.previousExplanationCells ?? u.explanationCells,
+    otherCells: u.previousOtherCells ?? u.otherCells,
+    currentRowNumber: u.previousRowNumber,
+    inPrevious: true
+  };
+}
+
 function renderUnchangedCard(u) {
   return '<div class="entry-card"><dl>' +
     '<dt>Number</dt><dd>' + esc(u.questionNumber) + '</dd>' +
@@ -428,10 +440,10 @@ function renderUnchangedCard(u) {
     '</dl></div>';
 }
 
-function renderEntryDetailCard(entry) {
+function renderEntryDetailCard(entry, side) {
   if (entry.status === 'added' || entry.status === 'removed') return renderAddedRemovedCard(entry.q);
   if (entry.status === 'changed')   return renderChangedCard(entry.q);
-  if (entry.status === 'unchanged') return renderUnchangedCard(entry.q);
+  if (entry.status === 'unchanged') return renderUnchangedCard(side === 'previous' ? asPrevious(entry.q) : entry.q);
   return '';
 }
 
@@ -460,7 +472,7 @@ function renderSheetTab(side) {
       '<td>' + esc(entry.questionNumber) + '</td>' +
       '<td>' + esc(entry.questionText) + '</td>' +
       '</tr>';
-    html += '<tr id="' + detailId + '" class="sheet-entry-detail" style="display:none"><td colspan="4">' + renderEntryDetailCard(entry) + '</td></tr>';
+    html += '<tr id="' + detailId + '" class="sheet-entry-detail" style="display:none"><td colspan="4">' + renderEntryDetailCard(entry, side) + '</td></tr>';
   });
   tbody.innerHTML = html;
 }
