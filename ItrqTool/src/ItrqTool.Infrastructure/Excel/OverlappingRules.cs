@@ -102,6 +102,8 @@ internal static class OverlappingRules
         return (overlaps, cuts);
     }
 
+    private const int MaxFormulaLength = 255;   // Excel's limit
+
     private static Area Bounds(IEnumerable<Area> areas) => areas.Aggregate((a, b) => new Area(
         Math.Min(a.Row1, b.Row1), Math.Min(a.Col1, b.Col1), Math.Max(a.Row2, b.Row2), Math.Max(a.Col2, b.Col2)));
 
@@ -117,6 +119,11 @@ internal static class OverlappingRules
                 var range = worksheet.Range(areas[i].Row1, areas[i].Col1, areas[i].Row2, areas[i].Col2);
                 var movedValue = Move(value, cut.Before, areas[i]);
                 var movedMax = Move(max, cut.Before, areas[i]);
+                if (Math.Max(movedValue?.Length ?? 0, movedMax?.Length ?? 0) > MaxFormulaLength)
+                    throw new InvalidOperationException(
+                        $"'{worksheet.Name}'!{cut.Before}: this data-validation rule and an earlier one share cells, and the workbook " +
+                        $"can't be saved correctly, because the formula would become longer than {MaxFormulaLength} characters. " +
+                        "Remove one of the two rules in Excel.");
                 var target = rule;
                 if (i == 0 || (movedValue == value && movedMax == max && rule.Value == value && rule.MaxValue == max))
                     rule.AddRange(range);
@@ -164,7 +171,15 @@ internal static class OverlappingRules
         }
     }
 
+    // Also the messages and the alert: they are part of the rule Excel enforces.
+    private static bool Same(IXLDataValidation a, IXLDataValidation b)
+        => Describe(a) == Describe(b)
+           && (a.IgnoreBlanks, a.InCellDropdown, a.ShowErrorMessage, a.ErrorStyle, a.ErrorTitle, a.ErrorMessage)
+           == (b.IgnoreBlanks, b.InCellDropdown, b.ShowErrorMessage, b.ErrorStyle, b.ErrorTitle, b.ErrorMessage)
+           && (a.ShowInputMessage, a.InputTitle, a.InputMessage) == (b.ShowInputMessage, b.InputTitle, b.InputMessage);
+
     // ClosedXML makes one rule per range out of a rule with several ranges; those follow each other and are equal.
+    // Two separate rules that look the same can't be told apart from that; ClosedXML itself merges them when it saves.
     private static IEnumerable<List<(IXLDataValidation Rule, List<Area> Areas)>> GroupByOriginalRule(
         IEnumerable<IXLDataValidation> rules)
     {
@@ -175,7 +190,7 @@ internal static class OverlappingRules
                 .Select(a => new Area(a.FirstAddress.RowNumber, a.FirstAddress.ColumnNumber,
                     a.LastAddress.RowNumber, a.LastAddress.ColumnNumber)).ToList();
             if (areas.Count == 0) continue;
-            if (group is not null && Describe(group[0].Rule) == Describe(rule)) group.Add((rule, areas));
+            if (group is not null && Same(group[0].Rule, rule)) group.Add((rule, areas));
             else
             {
                 if (group is not null) yield return group;

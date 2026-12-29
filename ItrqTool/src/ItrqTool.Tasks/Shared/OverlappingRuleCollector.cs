@@ -1,4 +1,5 @@
 using ItrqTool.Domain;
+using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 
 namespace ItrqTool.Tasks.Shared;
 
@@ -25,6 +26,17 @@ public sealed class OverlappingRuleCollector(IExcelStructureReader inner) : IExc
                 collector._noted[(path, sheetName)] = noted = new(StringComparer.OrdinalIgnoreCase);
             noted[address] = cell;
         }
+    }
+
+    /// <summary>Reads the rows of a questionnaire and notes every cell inside the sections, whatever its column.</summary>
+    public IReadOnlyList<ExcelRowStructure> ReadRows(string filePath, string sheetName, QuestionnaireLayout layout)
+    {
+        var rows = inner.ReadRows(filePath, sheetName);
+        foreach (var row in rows)
+            if (row.OverlappingRuleCells is { } cells
+                && layout.Sections.Any(s => row.RowNumber >= s.FirstQuestionRow && row.RowNumber <= s.LastQuestionRow))
+                Note(this, filePath, sheetName, cells);
+        return rows;
     }
 
     /// <summary>Runs the task and adds the warnings to its messages.</summary>
@@ -54,8 +66,9 @@ public sealed class OverlappingRuleCollector(IExcelStructureReader inner) : IExc
 
     public IReadOnlyList<ExcelRuleArea> GetRuleAreas(string filePath, string sheetName) => inner.GetRuleAreas(filePath, sheetName);
 
-    public IReadOnlyList<OverlappingRule> GetOverlappingRules(string filePath, string sheetName)
-        => inner.GetOverlappingRules(filePath, sheetName);
+    public IReadOnlyDictionary<string, ExcelCellStructure> ReadOverlappingRuleCells(
+        string filePath, string sheetName, IReadOnlyList<(int First, int Last)> rows)
+        => inner.ReadOverlappingRuleCells(filePath, sheetName, rows);
 
     public IReadOnlyList<string> GetWorksheetNames(string filePath) => inner.GetWorksheetNames(filePath);
 }

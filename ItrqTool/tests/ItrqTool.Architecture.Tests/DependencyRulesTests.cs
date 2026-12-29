@@ -207,7 +207,7 @@ public sealed class DependencyRulesTests
             .SelectMany(f => File.ReadLines(f).Select((line, i) => (File: Path.GetFileName(f), Line: i + 1, Text: line)))
             .Where(l => new[] { "File.ReadAllText", "File.ReadAllLines", "File.OpenText", "new StreamReader" }.Any(l.Text.Contains))
             // Only the identity of a workflow file that was refused already.
-            .Where(l => !(l.File == "JsonWorkflowLoader.cs" && l.Text.Contains("TryReadIdentity(File.ReadAllText(filePath))")))
+            .Where(l => !(l.File == "JsonWorkflowLoader.cs" && l.Text.Contains("TryReadIdentity(File.ReadAllText(filePath, System.Text.Encoding.Latin1))")))
             .Select(l => $"{l.File}:{l.Line}");
 
         direct.Should().BeEmpty();

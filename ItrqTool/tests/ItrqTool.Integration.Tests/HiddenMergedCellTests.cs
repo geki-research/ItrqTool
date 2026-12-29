@@ -25,7 +25,7 @@ public sealed class HiddenMergedCellTests
             wb.SaveAs(Path.Combine(dir, name));
             return Path.Combine(dir, name);
         }
-        var inputs = new Dictionary<string, string> { ["targetTemplate"] = Book("target.xlsx", ws => ws.Range("G2:G4").Merge()) };
+        var inputs = new Dictionary<string, string> { ["targetTemplate"] = Book("target.xlsx", ws => { ws.Range("G2:G4").Merge(); ws.Range("J2:J4").Merge(); ws.Range("K3:K4").Merge(); }) };
         if (source is not null) inputs[input] = Book("source.xlsx", source);
         var output = Path.Combine(dir, "out.xlsx");
         var result = await task.ExecuteAsync(new TaskExecutionContext("i", inputs,
@@ -80,6 +80,7 @@ public sealed class HiddenMergedCellTests
     [Theory]
     [InlineData("G3", "'S'!G3: the data-validation rule has no effect, because the merged area G2:G4 hides this cell; use G2.")]
     [InlineData("G3:G4", "'S'!G3:G4: the data-validation rule has no effect, because the merged area G2:G4 hides these cells; use G2.")]
+    [InlineData("J4:K4", "'S'!J4:K4: the data-validation rule has no effect, because the merged areas J2:J4, K3:K4 hide these cells; use J2, K3.")]
     [InlineData("G2:G4", null)]
     [InlineData("G4:G5", null)]
     public Task StaticValidationRuleInject_WarnsWhenOnlyHiddenCellsGetTheRule(string address, string? warning) => InTempDir(async dir =>

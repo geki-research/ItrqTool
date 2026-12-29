@@ -26,10 +26,10 @@ public sealed class JsonWorkflowLoaderTests
         try
         {
             const string json = """{ "hierarchicalPath": "@", "name": "Prüfung", "tasks": [] }""";
-            File.WriteAllText(Path.Combine(dir, "bad.json"), json.Replace("@", "A:B"), System.Text.Encoding.Latin1);
+            File.WriteAllText(Path.Combine(dir, "bad.json"), json.Replace("@", "A:Büro"), System.Text.Encoding.Latin1);
             File.WriteAllText(Path.Combine(dir, "good.json"), json.Replace("@", "C"));
             // Its working folder contains the refused workflow's, whose results it would delete.
-            File.WriteAllText(Path.Combine(dir, "outer.json"), """{ "hierarchicalPath": "A", "name": "B", "tasks": [] }""");
+            File.WriteAllText(Path.Combine(dir, "outer.json"), """{ "hierarchicalPath": "A", "name": "Büro", "tasks": [] }""");
 
             var result = Loader(dir).LoadAll();
 

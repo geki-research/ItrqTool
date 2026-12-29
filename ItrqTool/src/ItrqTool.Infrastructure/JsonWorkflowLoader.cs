@@ -70,8 +70,8 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
                 }
                 catch (NotUtf8Exception)
                 {
-                    // Not loaded, but results of an earlier run still count.
-                    if (TryReadIdentity(File.ReadAllText(filePath)) is { } unreadable)
+                    // Not loaded, but its folder still counts. Latin-1 has the umlauts of the Windows code page.
+                    if (TryReadIdentity(File.ReadAllText(filePath, System.Text.Encoding.Latin1)) is { } unreadable)
                         allIdentities.Add((filePath, unreadable));
                     throw;
                 }

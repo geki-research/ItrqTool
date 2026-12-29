@@ -44,10 +44,12 @@ public interface IExcelStructureReader
     IReadOnlyList<ExcelRuleArea> GetRuleAreas(string filePath, string sheetName) => [];
 
     /// <summary>
-    /// The cells of the sheet with two different data-validation rules, also blank ones (see
+    /// The cells in the given rows with two different data-validation rules, also blank ones, by address (see
     /// <see cref="ExcelCellStructure.IgnoredDataValidation"/>).
     /// </summary>
-    IReadOnlyList<OverlappingRule> GetOverlappingRules(string filePath, string sheetName) => [];
+    IReadOnlyDictionary<string, ExcelCellStructure> ReadOverlappingRuleCells(
+        string filePath, string sheetName, IReadOnlyList<(int First, int Last)> rows)
+        => new Dictionary<string, ExcelCellStructure>();
 
     /// <summary>
     /// Returns the exact worksheet names present in the workbook, in workbook tab order.
@@ -60,7 +62,9 @@ public interface IExcelStructureReader
 public record ExcelRowStructure(
     int RowNumber,
     // Key = uppercase column letter, e.g. "C", "D"
-    IReadOnlyDictionary<string, ExcelCellStructure> CellsByColumn
+    IReadOnlyDictionary<string, ExcelCellStructure> CellsByColumn,
+    // The row's cells with two different data-validation rules, blank ones included, by address; null: there are none.
+    IReadOnlyDictionary<string, ExcelCellStructure>? OverlappingRuleCells = null
 );
 
 public record ExcelCellStructure(

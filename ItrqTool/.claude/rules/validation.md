@@ -67,8 +67,8 @@ workbook, and only for cells with a conformance check. The previous response's l
 
 **Standard rule — two rules on one cell** (user decisions 2026-12-28 and 2026-12-29, all validators): a cell inside the
 sections with two different data-validation rules gives a Warning in the task's messages, never a finding; the checks use
-the rule Excel enforces. Construct the reader field as `OverlappingRuleCollector` and call its `Note` where a sheet
-reader reads the cells it evaluates. Details: "Two data-validation rules on one cell" in `.claude/rules/tasks.md`.
+the rule Excel enforces. Construct the reader field as `OverlappingRuleCollector` and read the rows with its `ReadRows`
+overload for a layout, or call its `Note` where a sheet reader reads the cells it evaluates. Details: "Two data-validation rules on one cell" in `.claude/rules/tasks.md`.
 
 **Consistency rules** (PO decisions 2026-12-21; GD and RLQ validation): semantic checks between numeric answers of the
 current response come from an optional rule file (`consistencyRulesFullFilename`), never from code, so a shipped version's

@@ -187,13 +187,17 @@ Tasks that process xlsx files inject **`IExcelStructureReader`** from `ItrqTool.
 - `ReadCells(file, sheet, a1Ranges)` — every address in the ranges, INCLUDING blank cells and cells
   that carry only DV/CF (the blank-safe read used for DV patching and header checks).
 - `ResolveDefinedNameValues` / `GetWorksheetNames` — named-range List DV vocabulary; diagnostics.
-- `GetOverlappingRules(file, sheet)` — the cells with two different DV rules, blank ones included.
+- `ReadOverlappingRuleCells(file, sheet, rows)` — the cells with two different DV rules, blank ones included.
 
 Each `ExcelCellStructure` carries the cell text, the DV and CF rule fields, and `NativeValue` (the
 locale-safe CLR value — a `double` for numbers — used for typed inject writes and numeric
 comparisons; never re-stringify it into the text). Inject tasks write through
 `IExcelTemplateWriter.Populate` (or `PopulateSheets` for several sheets in one save), which preserves the
 template's effective cell formatting.
+A missing sheet throws `ArgumentException` (the task converts it to `Succeeded:false`).
+
+**Never reference ClosedXML in `ItrqTool.Tasks`.** This will be caught by the architecture tests.
+See the diff skills for the DV/CF capture, display, and comparison rules.
 
 ### Two data-validation rules on one cell
 
@@ -205,10 +209,10 @@ cause is the auditor's template, not the unit.
   concerned (`OverlappingRule`) for the whole workbook; the task adds `Shared/OverlappingRuleMessages.OnWrite`. A new
   writer that saves a loaded workbook must do the same.
 - **Reading:** the `DataValidation*` fields hold the enforced rule, `IgnoredDataValidation` the other one. Only cells
-  inside the configured sections count. Validations: the task's reader is an `OverlappingRuleCollector`, the sheet
-  readers call `Note` for the cells they evaluate, and the collector adds one Warning per workbook and rule pair to the
-  messages. Diffs: `DiffSheetReader.FindOverlappingRules`, Warning in the messages and in the report. Identity checks:
-  `GetOverlappingRules`, Warning in the messages.
+  inside the configured sections count, in every column. Validations: the task's reader is an `OverlappingRuleCollector`;
+  its `ReadRows` with the layout (CLQ, RLQ, GD) or the sheet readers' `Note` (RLE, GCL, ISA) collects the cells, and it
+  adds one Warning per workbook and rule pair to the messages. Diffs: `DiffSheetReader.FindOverlappingRules`, Warning in the messages and in the report. Identity checks:
+  `ReadOverlappingRuleCells`, Warning in the messages.
 - A test can't create two rules with ClosedXML; use `TaskProbe.AddRule` (integration tests) as the last change to the file.
 
 ### Cells hidden in a merged area
@@ -221,7 +225,3 @@ the area. `StaticValueInject` and `CellRangeInject` don't write a value there an
 Read every JSON file with `JsonTextFile.Read` / `ReadAsync` (Domain), never with `File.ReadAllText`: a file that isn't
 UTF-8 is refused (`NotUtf8Exception`, the message names the file) instead of silently losing its umlauts (user decision
 2026-12-29). Files with a UTF-16 or UTF-32 byte order mark are read. `DependencyRulesTests` checks the source for direct reads.
-A missing sheet throws `ArgumentException` (the task converts it to `Succeeded:false`).
-
-**Never reference ClosedXML in `ItrqTool.Tasks`.** This will be caught by the architecture tests.
-See the diff skills for the DV/CF capture, display, and comparison rules.

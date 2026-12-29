@@ -42,7 +42,9 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
                 result.Add(new ExcelRowStructure(row.RowNumber(), cellsByColumn));
         }
 
-        return result;
+        if (overlaps.Count == 0) return result;
+        return result.Select(row => CellsWithTwoRules(worksheet, overlaps, [(row.RowNumber, row.RowNumber)]) is { Count: > 0 } cells
+            ? row with { OverlappingRuleCells = cells } : row).ToList();
     }
 
     public IReadOnlyDictionary<string, ExcelCellStructure> ReadCells(
@@ -114,12 +116,31 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
         return workbook.Worksheets.Select(w => w.Name).ToList();
     }
 
-    public IReadOnlyList<OverlappingRule> GetOverlappingRules(string filePath, string sheetName)
+    public IReadOnlyDictionary<string, ExcelCellStructure> ReadOverlappingRuleCells(
+        string filePath, string sheetName, IReadOnlyList<(int First, int Last)> rows)
     {
         using var workbook = RobustWorkbookLoader.Open(filePath);
-        if (!workbook.TryGetWorksheet(sheetName, out var worksheet)) return [];
-        return FindOverlaps(worksheet)
-            .Select(o => new OverlappingRule(worksheet.Name, o.Area.ToString(), o.Enforced, o.Ignored)).ToList();
+        return workbook.TryGetWorksheet(sheetName, out var worksheet)
+            ? CellsWithTwoRules(worksheet, FindOverlaps(worksheet), rows)
+            : new Dictionary<string, ExcelCellStructure>();
+    }
+
+    private Dictionary<string, ExcelCellStructure> CellsWithTwoRules(
+        IXLWorksheet worksheet, IReadOnlyList<OverlappingRules.Overlap> overlaps, IReadOnlyList<(int First, int Last)> rows)
+    {
+        var cells = new Dictionary<string, ExcelCellStructure>(StringComparer.OrdinalIgnoreCase);
+        if (overlaps.Count == 0) return cells;
+        // Two rules for whole rows would otherwise give all 16,384 columns.
+        var lastUsed = worksheet.LastColumnUsed()?.ColumnNumber() ?? 1;
+        foreach (var (area, _, _) in overlaps)
+            foreach (var (first, last) in rows)
+                for (var row = Math.Max(first, area.Row1); row <= Math.Min(last, area.Row2); row++)
+                    for (var col = area.Col1; col <= Math.Min(area.Col2, Math.Max(lastUsed, area.Col1 + 50)); col++)
+                    {
+                        var cell = worksheet.Cell(row, col);
+                        cells[cell.Address.ToString()!] = BuildCellStructure(worksheet, cell, overlaps);
+                    }
+        return cells;
     }
 
     private IReadOnlyList<OverlappingRules.Overlap> FindOverlaps(IXLWorksheet worksheet)

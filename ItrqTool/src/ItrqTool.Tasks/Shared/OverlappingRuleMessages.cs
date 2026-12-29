@@ -8,9 +8,14 @@ namespace ItrqTool.Tasks.Shared;
 /// </summary>
 public static class OverlappingRuleMessages
 {
+    private const int MaxRanges = 20;
+
     /// <summary>For a task that wrote a copy of <paramref name="templatePath"/>.</summary>
     public static IEnumerable<TaskMessage> OnWrite(string templatePath, IEnumerable<OverlappingRule>? rules)
-        => (rules ?? []).Select(r => Warning(
+        => (rules ?? [])
+            .GroupBy(r => (r.SheetName, r.Enforced, r.Ignored))
+            .Select(g => g.First() with { Range = Limit(g.Select(r => r.Range).Distinct().ToList()) })
+            .Select(r => Warning(
             $"{Describe(Path.GetFileName(templatePath), r)} The output keeps only the enforced rule."));
 
     public static TaskMessage Warning(string text) => new(MessageSeverity.Warning, text, DateTimeOffset.Now);
@@ -49,8 +54,12 @@ public static class OverlappingRuleMessages
                 parts.Add(rows[i] == first ? $"{column.Key}{first}" : $"{column.Key}{first}:{column.Key}{rows[i]}");
             }
         }
-        return string.Join(", ", parts);
+        return Limit(parts);
     }
+
+    private static string Limit(IReadOnlyList<string> ranges)
+        => ranges.Count <= MaxRanges ? string.Join(", ", ranges)
+            : $"{string.Join(", ", ranges.Take(MaxRanges))} and {ranges.Count - MaxRanges} more";
 
     private static string Format(DvRuleSpec rule)
         => DvDisplayFormatter.FormatFull(rule.Type, rule.Operator, rule.Formula, rule.Formula2, listItems: null);

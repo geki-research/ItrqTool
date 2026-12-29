@@ -1,6 +1,5 @@
 using ItrqTool.Domain;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
-using ItrqTool.Tasks.Shared;
 
 namespace ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 
@@ -37,8 +36,6 @@ public static class DvPatcher
         int lastRow  = questions.Max(q => q.RowNumber);
 
         var cells = reader.ReadCells(filePath, sheetName, [$"{col}{firstRow}:{col}{lastRow}"]);
-        var questionRows = questions.Select(q => $"{col}{q.RowNumber}").ToHashSet(StringComparer.OrdinalIgnoreCase);
-        OverlappingRuleCollector.Note(reader, filePath, sheetName, cells.Where(c => questionRows.Contains(c.Key)));
 
         return questions
             .Select(q =>

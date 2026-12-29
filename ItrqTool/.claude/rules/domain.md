@@ -22,7 +22,7 @@ the file. Index of type family → location:
 | Excel I/O (legacy; `ClosedXmlExcelReader` is a throwing stub — see "Excel reading" in `.claude/rules/tasks.md`): `IExcelReader`, `ExcelSheet`, `ExcelCellValue`, `IExcelWriter`, `ExcelWorkbookData`, `ExcelSheetData` | `IExcelReader.cs`, `ExcelSheet.cs`, `ExcelCellValue.cs`, `IExcelWriter.cs` |
 | Excel structure metadata (the reader every task uses): `IExcelStructureReader`, `ExcelRowStructure`, `ExcelCellStructure` (text, DV type/formula/operator/formula2, `IgnoredDataValidation`, CF operator/type/value/value2, `NativeValue`, `IsCoveredByMerge`, `CoveringRange`); `ResolveDefinedNameValues` resolves a named-range List DV source to its backing-cell values | `IExcelStructureReader.cs` |
 | Template writing (inject tasks): `IExcelTemplateWriter` (`Populate`, multi-sheet `PopulateSheets`, DV rules `ApplyValidationRules`), `CellWriteEntry`, `SheetWriteBatch`, `DvRuleSpec`, `DvWriteEntry`, `SheetRuleBatch` | `IExcelTemplateWriter.cs` |
-| A cell with two DV rules, returned by both workbook writers and `GetOverlappingRules`: `OverlappingRule` | `OverlappingRule.cs` |
+| A cell with two DV rules, returned by both workbook writers: `OverlappingRule` | `OverlappingRule.cs` |
 | Strict UTF-8 reading of JSON files: `JsonTextFile`, `NotUtf8Exception` | `JsonTextFile.cs` |
 | JSON editor file port: `IEditableTextFileStore` (+ `EditableTextFile`, `FileStamp`, …) | `IEditableTextFileStore.cs` |
 | Validation output: `ValidationReport`, `ValidationFinding`, `ValidationCheck`, `FindingEvaluation`; checklist: `IFeedbackChecklistWriter`, `FeedbackChecklistRow`, `FeedbackChecklistWriterOptions`, `ChecklistColumn` | `Validation/*.cs` |

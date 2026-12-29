@@ -225,11 +225,11 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
             // Parse each workbook with its own structure file's geometry.
             var parseMessages = new List<TaskMessage>();
             var cur = GdV01QuestionParser.Parse(
-                _structureReader.ReadRows(currentPath,  config.SheetName), profile.Layout, config, parseMessages);
+                _overlappingRules.ReadRows(currentPath,  config.SheetName, profile.Layout), profile.Layout, config, parseMessages);
             var tmp = GdV01QuestionParser.Parse(
-                _structureReader.ReadRows(templatePath, config.SheetName), profile.Layout, config, parseMessages);
+                _overlappingRules.ReadRows(templatePath, config.SheetName, profile.Layout), profile.Layout, config, parseMessages);
             var prv = GdV01QuestionParser.Parse(
-                _structureReader.ReadRows(previousPath, previousConfig.SheetName), previousLayout, previousConfig, parseMessages);
+                _overlappingRules.ReadRows(previousPath, previousConfig.SheetName, previousLayout), previousLayout, previousConfig, parseMessages);
             messages.AddRange(parseMessages);
 
             // GD-local section-header gate (pre-align, fail-loud). A section-header mismatch in any

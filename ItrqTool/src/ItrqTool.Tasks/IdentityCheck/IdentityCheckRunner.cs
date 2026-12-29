@@ -132,8 +132,8 @@ public sealed class IdentityCheckRunner(
             // Answer cells play no part in the comparison, but this is where the empty templates are looked at.
             if (!halted)
                 foreach (var (sheet, path) in new[] { (current, currentPath), (previous, previousPath) })
-                    messages.AddRange(reader.GetOverlappingRules(path, sheet.SheetName)
-                        .Where(r => IsInSection(r.Range, sheet.SectionRows))
+                    messages.AddRange(OverlappingRuleMessages
+                        .FromCells(sheet.SheetName, reader.ReadOverlappingRuleCells(path, sheet.SheetName, sheet.SectionRows))
                         .Select(r => OverlappingRuleMessages.Warning(OverlappingRuleMessages.Describe(Path.GetFileName(path), r))));
 
             var levels = new List<IdentityReportBuilder.Level>();
@@ -204,12 +204,6 @@ public sealed class IdentityCheckRunner(
             logger.LogError(ex, "{Questionnaire} identity check failed: {Message}", questionnaire, ex.Message);
             return Fail(ex.Message);
         }
-    }
-
-    private static bool IsInSection(string range, IReadOnlyList<(int First, int Last)> sections)
-    {
-        var rows = range.Split(':').Select(a => A1Address.TryParseCell(a, out _, out _, out var row, out _) ? row : 0).ToList();
-        return sections.Any(s => rows[0] <= s.Last && rows[^1] >= s.First);
     }
 
     private static string Describe(string year, StructureNameMismatch m) =>

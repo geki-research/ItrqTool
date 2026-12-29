@@ -146,6 +146,52 @@ public sealed class OverlappingRulesTests : IDisposable
         Rules(Output).Should().NotContain(r => r.Ranges == "");
     }
 
+    // Only the first one rejects a wrong value; the constraint alone doesn't tell them apart.
+    [Fact]
+    public void SameConstraintButOtherAlert_TheFirstKeepsItsCellAndItsAlert()
+    {
+        WriteTemplate(("C5", "\"a,b\""), ("C5:C10", "\"a,b\""));
+        using (var doc = SpreadsheetDocument.Open(Template, isEditable: true))
+        {
+            var ws = doc.WorkbookPart!.WorksheetParts.Single().Worksheet;
+            var first = ws.Descendants<DataValidation>().First();
+            first.ShowErrorMessage = true;
+            first.Error = "Choose a or b.";
+            ws.Descendants<DataValidation>().Last().ShowErrorMessage = false;
+            ws.Save();
+        }
+
+        Save();
+
+        using var saved = SpreadsheetDocument.Open(Output, isEditable: false);
+        saved.WorkbookPart!.WorksheetParts.Single().Worksheet.Descendants<DataValidation>()
+            .Select(d => (d.SequenceOfReferences!.InnerText, d.ShowErrorMessage?.Value ?? false, d.Error?.Value ?? ""))
+            .Should().BeEquivalentTo(new[] { ("C5:C5", true, "Choose a or b."), ("C6:C10", false, "") });
+    }
+
+    [Fact]
+    public void FormulaThatWouldBecomeTooLong_IsRefusedWithTheRange()
+    {
+        var formula = "SUM(" + string.Join(",", Enumerable.Repeat("A1", 80)) + ")>0";   // 246 characters
+        WriteTemplate(("K1:K100", "\"x\""), ("K1:K200", formula));
+
+        FluentActions.Invoking(() => Save()).Should().Throw<InvalidOperationException>()
+            .WithMessage("'S'!K1:K200: this data-validation rule and an earlier one share cells*Remove one of the two rules in Excel.");
+        File.Exists(Output).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Reader_GivesTheCellsOfTheAskedRows_BlankOnesIncluded()
+    {
+        WriteTemplate(("1:1048576", "\"a\""), ("C1:C1048576", "\"b\""));
+        var reader = new ClosedXmlExcelStructureReader(NullLogger<ClosedXmlExcelStructureReader>.Instance);
+
+        reader.ReadOverlappingRuleCells(Template, "S", [(3, 4), (9, 9)]).Keys.Should().BeEquivalentTo("C3", "C4", "C9");
+        var row = reader.ReadRows(Template, "S").Should().ContainSingle().Which;
+        row.OverlappingRuleCells!.Keys.Should().BeEquivalentTo("C1");
+        row.CellsByColumn.Keys.Should().BeEquivalentTo(["Z"], "a blank cell is no content of the row");
+    }
+
     [Fact]
     public void ReplacingARule_LeavesNoRuleWithoutRange()
     {

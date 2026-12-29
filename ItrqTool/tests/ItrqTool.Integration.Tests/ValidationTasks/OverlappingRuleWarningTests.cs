@@ -56,6 +56,14 @@ public sealed class OverlappingRuleWarningTests
     [InlineData("gd " + V02PrevV01, "L11")]
     [InlineData("clq v01", null)]
     [InlineData("clq v02", null)]
+    // Other columns than the answer, also blank cells and columns the structure file doesn't name.
+    [InlineData("clq v01", "F6")]
+    [InlineData("clq v02", "Z6")]
+    [InlineData("rlq " + V01, "G6")]
+    [InlineData("rlq " + V02, "Z6")]
+    [InlineData("rlq " + V02PrevV01, "Z6")]
+    [InlineData("gd " + V01, "G11")]
+    [InlineData("gd " + V02PrevV01, "Z11")]
     [InlineData("gcl01", "C5")]
     [InlineData("gcl02", "C5")]
     [InlineData("rle", "G4")]
@@ -176,7 +184,12 @@ public sealed class OverlappingRuleWarningTests
             "rlq" => RlqStructureLoader.Load(StructureJson(structureFile)).Sections![0]!.FirstDataRow!.Value,
             _     => GdStructureLoader.Load(StructureJson(structureFile), "v01").Sections![0].FirstDataRow,
         };
-        foreach (var range in new[] { $"T{first}", "T3000" })
+        using (var wb = new ClosedXML.Excel.XLWorkbook(current))
+        {
+            wb.Worksheets.First().Range($"S{first}:S{first + 1}").Merge();
+            wb.Save();
+        }
+        foreach (var range in new[] { $"T{first}", "T3000", "U1:U1048576", $"S{first}:S{first + 1}" })
         {
             var sheet = TaskProbe.FirstSheet(current);
             TaskProbe.AddRule(current, sheet, range, "first,1");
@@ -186,9 +199,11 @@ public sealed class OverlappingRuleWarningTests
         var outcome = await RunAsync(taskType, current, previous, structureFile, structureFile, dir);
 
         outcome.Result.Succeeded.Should().BeTrue(string.Join(" | ", outcome.Result.Messages.Select(m => m.Text)));
+        // One rule pair, so one warning: the cell in T, column U only inside the sections, S without the hidden cell.
         outcome.Result.Messages.Where(m => m.Text.Contains("two data-validation rules")).Should().ContainSingle()
             .Which.Should().Match<TaskMessage>(m => m.Severity == MessageSeverity.Warning
-                && m.Text.StartsWith("current.xlsx, ") && m.Text.Contains($"!T{first}:")
+                && m.Text.StartsWith("current.xlsx, ") && m.Text.Contains($"!S{first}, T{first}, U{first}:U") && !m.Text.Contains("U1:")
+                && !m.Text.Contains("3000") && !m.Text.Contains("1048576")
                 && m.Text.Contains("first: List: first | 1") && m.Text.Contains("second: List: second | 2"));
         return 0;
     });

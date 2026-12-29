@@ -182,9 +182,9 @@ public sealed class ControlLevelQuestionValidationV01Task : IWorkflowTask
             }
 
             // Read once: the section-header stop and the parsers use the same rows.
-            var currentRows  = _structureReader.ReadRows(currentPath,  profile.SheetName);
-            var templateRows = _structureReader.ReadRows(templatePath, profile.SheetName);
-            var previousRows = _structureReader.ReadRows(previousPath, previousProfile.SheetName);
+            var currentRows  = _overlappingRules.ReadRows(currentPath,  profile.SheetName, profile.Layout);
+            var templateRows = _overlappingRules.ReadRows(templatePath, profile.SheetName, profile.Layout);
+            var previousRows = _overlappingRules.ReadRows(previousPath, previousProfile.SheetName, previousProfile.Layout);
             ct.ThrowIfCancellationRequested();
 
             // A wrong or empty chapter or section header in any workbook ends the run: the declared rows do not fit the sheet.
