@@ -117,7 +117,12 @@ public static class RlqV02Profile
                     textRowSelector:    q => q.RowNumber,
                     providedBySelector: q => q.ProvidedBy,
                     requestedDataSelector: q => q.RequestedType,
-                    column:             config.TextColumn),
+                    column:             config.TextColumn,
+                    auditorColumns:     AuditorColumn.All(config.QuestionNumberColumn, config.GuidanceColumn,
+                                            config.RequestedTypeColumn, config.RequestedExplanationColumn),
+                    auditorRowsSelector: q => q.ExplanationRows.Select((r, i) => new AuditorRowView(
+                                            RowKey(i), AnswerKey: "", r.RowNumber, q.ProvidedBy, q.RequestedType,
+                                            AuditorColumn.Texts(r.Auditor, r.Requested)))),
                 new FrozenConstraintCell<RlqV02Question>(
                     dvTypeSelector:     q => q.AnswerDvType,
                     dvOperatorSelector: q => q.AnswerDvOperator,
@@ -182,8 +187,11 @@ public static class RlqV02Profile
                 new ExplanationCompletenessCell<RlqV02Question>(
                     q => AllowedEmptyAnswerList.IsAllowedBlank(allowedEmptyAnswers, q.XrefId, null, q.Answer)
                         ? []
-                        : q.ExplanationRows.Select(r => new ExplanationRowView(r.Requested, r.Current, r.RowNumber, q.ProvidedBy, RequestedType: q.RequestedType)),
-                    config.CurrentExplanationColumn),
+                        : q.ExplanationRows.Select((r, i) => new ExplanationRowView(
+                            r.Requested, r.Current, r.RowNumber, q.ProvidedBy, RequestedType: q.RequestedType, Key: RowKey(i))),
+                    config.CurrentExplanationColumn,
+                    // The template decides what is requested (user decision 2026-12-28).
+                    templateRequestsSelector: q => q.ExplanationRows.Select((r, i) => ((string?)RowKey(i), r.Requested))),
                 // Rule 1 — M is conditionally required when L is in the configured trigger set.
                 new ConditionalRequirement<RlqV02Question>(
                     targetValueSelector:  q => q.HowExplanation,
@@ -213,4 +221,7 @@ public static class RlqV02Profile
             // The years are matched by XrefId only, whatever the wording (PO decision 2026-12-21).
             CrossYearByXrefIdOnly: true);
     }
+
+    // The rows of an RLQ question carry one XrefId, so a row is identified by its position in the question.
+    private static string RowKey(int index) => index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

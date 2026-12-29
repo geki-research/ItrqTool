@@ -1,3 +1,5 @@
+using ItrqTool.Tasks.QuestionnaireValidation.Checks;   // AuditorCells
+
 namespace ItrqTool.Tasks.GeneralDataValidationV01;
 
 // One explanation triplet from a single sheet row of a GD question. GD questions are
@@ -12,4 +14,9 @@ namespace ItrqTool.Tasks.GeneralDataValidationV01;
 //
 // GD's own type (deliberately not the RLQ-namespaced RlqExplanationRow) to avoid cross-stack
 // coupling, mirroring its shape.
-public sealed record GdExplanationRow(string? Requested, string? Previous, string? Current, int RowNumber);
+//
+// FullXrefId is the row's whole XrefId (it pairs the row with the template's); Auditor holds the auditor's other
+// cells of the row for the comparison with the template.
+public sealed record GdExplanationRow(
+    string? Requested, string? Previous, string? Current, int RowNumber,
+    string? FullXrefId = null, AuditorCells? Auditor = null);

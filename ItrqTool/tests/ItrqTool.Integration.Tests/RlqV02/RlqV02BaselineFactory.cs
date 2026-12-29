@@ -152,7 +152,10 @@ public static class RlqV02BaselineFactory
 
         WriteOncePerQuestionTemplate(ws, Q3AnchorRow, number: Q3XrefId, text: "Question x3 text");
         foreach (var row in Q3Rows)
+        {
             ws.Cell(row, XrefIdCol).Value = Q3XrefId;
+            ws.Cell(row, ReqExpCol).Value = $"req3_{row}";   // the auditor's text, as in the response
+        }
         ApplyQ3Merges(ws);
 
         ApplyAnswerDv(ws);

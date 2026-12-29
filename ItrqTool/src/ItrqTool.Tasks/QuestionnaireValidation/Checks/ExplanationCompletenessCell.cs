@@ -15,8 +15,13 @@ using ItrqTool.Tasks.QuestionnaireValidation.Findings;
 // ACTUAL worksheet row (ExplanationRowView.RowNumber). A complete row (Current present),
 // a row with no request (Requested blank), and an all-blank triplet all pass silently.
 //
+// The template decides (user decision 2026-12-28): the requested explanation is the auditor's text, so with a
+// templateRequestsSelector the request is read from the template's row of the same Key. A cleared request in the
+// response then no longer hides a missing explanation. Only a row the template does not have (an added question,
+// answer or row) is judged by the response's own request.
+//
 // Input-only: like RequiredInputCellAnyValue this is an input-validity check needing no
-// template or cross-year baseline, so it mirrors that gate exactly — it runs on every
+// cross-year baseline, so it mirrors that gate exactly — it runs on every
 // aligned row except NotEvaluatedMalformedKey rows (covered by the structure sweep).
 //
 // RequestedData: the requested type (F) and this row's requested explanation (I), joined by a
@@ -30,6 +35,7 @@ using ItrqTool.Tasks.QuestionnaireValidation.Findings;
 public sealed class ExplanationCompletenessCell<T> : IExtensionCheck<T> where T : class, IAlignmentIdentity
 {
     private readonly Func<T, IEnumerable<ExplanationRowView>> _explanationRowsSelector;
+    private readonly Func<T, IEnumerable<(string? Key, string? Requested)>>? _templateRequests;
     private readonly string _column;
     private readonly string _incompleteId;
     private readonly IReadOnlyList<FindingDescriptor> _descriptors;
@@ -37,11 +43,13 @@ public sealed class ExplanationCompletenessCell<T> : IExtensionCheck<T> where T 
     public ExplanationCompletenessCell(
         Func<T, IEnumerable<ExplanationRowView>> explanationRowsSelector,
         string column,
-        FindingEvaluation incompleteDefault = FindingEvaluation.Error)
+        FindingEvaluation incompleteDefault = FindingEvaluation.Error,
+        Func<T, IEnumerable<(string? Key, string? Requested)>>? templateRequestsSelector = null)
     {
         ArgumentNullException.ThrowIfNull(explanationRowsSelector);
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("column must be non-empty.", nameof(column));
         _explanationRowsSelector = explanationRowsSelector;
+        _templateRequests = templateRequestsSelector;
         _column = column;
         _incompleteId = "input-cell.explanation.incomplete";
         _descriptors = new[]
@@ -67,20 +75,32 @@ public sealed class ExplanationCompletenessCell<T> : IExtensionCheck<T> where T 
                 continue;
 
             var cur = aq.Current;
+            var templateRequests = TemplateRequests(aq.TemplateMatch);
             foreach (var v in _explanationRowsSelector(cur))
             {
-                // A request (Requested) present but the current explanation (Current) blank → one finding at {column}{row}.
-                if (!string.IsNullOrWhiteSpace(v.Requested)
+                var requested = v.Key is not null && templateRequests.TryGetValue(v.Key, out var t) ? t : v.Requested;
+                // A request (requested) present but the current explanation (Current) blank → one finding at {column}{row}.
+                if (!string.IsNullOrWhiteSpace(requested)
                     && string.IsNullOrWhiteSpace(v.Current))
                 {
                     findings.Add(emitter.Emit(_incompleteId,
                         $"{_column}{v.RowNumber}", cur.QuestionNumber, cur.QuestionText,
-                        requestedData: RequestedDataText.Combine(v.RequestedType, v.Requested), providedBy: v.ProvidedBy,
+                        requestedData: RequestedDataText.Combine(v.RequestedType, requested), providedBy: v.ProvidedBy,
                         $"An explanation was requested but the current explanation at " +
                         $"{_column}{v.RowNumber} is missing."));
                 }
             }
         }
         return findings;
+    }
+
+    private Dictionary<string, string?> TemplateRequests(T? template)
+    {
+        var byKey = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (template is not null && _templateRequests is not null)
+            foreach (var (key, requested) in _templateRequests(template))
+                if (key is not null)
+                    byKey.TryAdd(key, requested);   // keys are unique within a question; first wins is defensive
+        return byKey;
     }
 }

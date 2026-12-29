@@ -1,5 +1,6 @@
 using FluentAssertions;
 using ItrqTool.Domain;
+using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.GeneralDataValidationV01;
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 using Xunit;
@@ -70,7 +71,7 @@ public sealed class GdV01QuestionParserTests
         a.ProvidedBy.Should().Be("Unit A");
         a.MaterialChange.Should().BeNull();        // G-CO has no material-change cell
         // Every row contributes one triplet; a 0-explanation row's triplet is all-blank.
-        a.Explanations.Should().Equal(new GdExplanationRow(null, null, null, 3));
+        a.Explanations.Should().Equal(new GdExplanationRow(null, null, null, 3, "G-CO-1", new AuditorCells("1", null, null)));
     }
 
     [Fact]
@@ -86,7 +87,7 @@ public sealed class GdV01QuestionParserTests
         result.Malformed.Should().BeEmpty();
         var a = result.Questions.Should().ContainSingle().Subject.Answers.Should().ContainSingle().Subject;
         a.AnswerId.Should().BeNull();
-        a.Explanations.Should().Equal(new GdExplanationRow("Please clarify", "last year", "this year", 3));
+        a.Explanations.Should().Equal(new GdExplanationRow("Please clarify", "last year", "this year", 3, "G-EM-01", new AuditorCells("37", null, null)));
     }
 
     [Fact]
@@ -157,14 +158,14 @@ public sealed class GdV01QuestionParserTests
         a1.Answer.Should().Be("5");              // merged value on the anchor row, not overwritten by row 11
         a1.MaterialChange.Should().Be("No");
         a1.Explanations.Should().Equal(
-            new GdExplanationRow("req1", "p1", "c1", 10),
-            new GdExplanationRow("req2", null, "c2", 11));
+            new GdExplanationRow("req1", "p1", "c1", 10, "G-ST-06-01:A-01:E-01", new AuditorCells("12", null, "# vacancies")),
+            new GdExplanationRow("req2", null, "c2", 11, "G-ST-06-01:A-01:E-02", new AuditorCells(null, null, null)));
 
         var a2 = q.Answers[1];
         a2.AnswerId.Should().Be("A-02");
         a2.AnchorRow.Should().Be(12);
         a2.Answer.Should().Be("3");
-        a2.Explanations.Should().Equal(new GdExplanationRow(null, null, null, 12));
+        a2.Explanations.Should().Equal(new GdExplanationRow(null, null, null, 12, "G-ST-06-01:A-02", new AuditorCells(null, null, "avg months")));
     }
 
     [Fact]

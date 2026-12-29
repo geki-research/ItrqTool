@@ -1,5 +1,6 @@
 using FluentAssertions;
 using ItrqTool.Domain;
+using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 using ItrqTool.Tasks.RiskLevelQuestionValidationV01;
 using ItrqTool.Tasks.RiskLevelQuestionValidationV02;
@@ -74,7 +75,7 @@ public sealed class RlqV02QuestionParserTests
         // Every group row contributes one triplet; a 0-explanation question still occupies
         // one row, whose triplet is all-blank.
         q.ExplanationRows.Should().ContainSingle()
-            .Which.Should().Be(new RlqExplanationRow(null, null, null, 3));
+            .Which.Should().Be(new RlqExplanationRow(null, null, null, 3, new AuditorCells("1", "guide", "Text")));
 
         messages.Should().BeEmpty();
     }
@@ -95,7 +96,7 @@ public sealed class RlqV02QuestionParserTests
         var q = result.Should().ContainSingle().Subject;
         q.RowNumber.Should().Be(3);
         q.ExplanationRows.Should().ContainSingle()
-            .Which.Should().Be(new RlqExplanationRow("Please explain", "last year", "this year", 3));
+            .Which.Should().Be(new RlqExplanationRow("Please explain", "last year", "this year", 3, new AuditorCells("1", null, null)));
         messages.Should().BeEmpty();
     }
 
@@ -130,9 +131,9 @@ public sealed class RlqV02QuestionParserTests
         q.ProvidedBy.Should().Be("Unit A");
 
         q.ExplanationRows.Should().Equal(
-            new RlqExplanationRow("req1", "p1", "c1", 3),
-            new RlqExplanationRow("req2", "p2", "c2", 4),
-            new RlqExplanationRow("req3", "p3", "c3", 5));
+            new RlqExplanationRow("req1", "p1", "c1", 3, new AuditorCells("1", "g", "Text")),
+            new RlqExplanationRow("req2", "p2", "c2", 4, new AuditorCells(null, null, null)),
+            new RlqExplanationRow("req3", "p3", "c3", 5, new AuditorCells(null, null, null)));
 
         messages.Should().BeEmpty();
     }

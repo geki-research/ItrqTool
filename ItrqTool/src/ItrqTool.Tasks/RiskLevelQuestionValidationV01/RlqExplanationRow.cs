@@ -1,3 +1,5 @@
+using ItrqTool.Tasks.QuestionnaireValidation.Checks;   // AuditorCells
+
 namespace ItrqTool.Tasks.RiskLevelQuestionValidationV01;
 
 // One explanation triplet from a single sheet row of an RLQ question. RLQ questions are
@@ -11,4 +13,7 @@ namespace ItrqTool.Tasks.RiskLevelQuestionValidationV01;
 // the question's anchor row. It is the last positional field; the once-per-question fields
 // live on the group's first row (RlqV01Question.RowNumber), but each triplet keeps its own
 // row because explanation cells are NOT merged across the group.
-public sealed record RlqExplanationRow(string? Requested, string? Previous, string? Current, int RowNumber);
+//
+// Auditor holds the auditor's other cells of the row for the comparison with the template.
+public sealed record RlqExplanationRow(
+    string? Requested, string? Previous, string? Current, int RowNumber, AuditorCells? Auditor = null);

@@ -232,15 +232,16 @@ public sealed class RlqV01StructurePerturbationTests
                 .And.Contain("expected to follow 'x2'")
                 .And.Contain("found following 'x1'");
 
-            // ── The rest of the exact set: the two texts that differ from the template's for their id, and the
-            //    two answers compared with the other id's previous answer ──
-            report.Findings.Where(f => f != shift).Select(f => (f.Check, f.Evaluation, f.CellAddresses)).Should().BeEquivalentTo(new[]
-            {
-                (ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D7"),
-                (ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D8"),
-                (ValidationCheck.Deviation, FindingEvaluation.Information, "H7"),
-                (ValidationCheck.Deviation, FindingEvaluation.Information, "H8"),
-            });
+            // ── The rest of the exact set: the auditor texts that differ from the template's for their id, and the
+            //    two answers compared with the other id's previous answer. x3 has three rows in the template and one
+            //    here, x2 the reverse, so I9 and I10 are reported for both: missing for x3, additional for x2 ──
+            string[] alteredTexts = ["C7", "D7", "E7", "F7", "I7", "I9", "I10", "C8", "D8", "E8", "F8", "I8", "I9", "I10"];
+            report.Findings.Where(f => f != shift).Select(f => (f.Check, f.Evaluation, f.CellAddresses)).Should().BeEquivalentTo(
+                alteredTexts.Select(cell => (ValidationCheck.FrozenValue, FindingEvaluation.Warning, cell)).Concat(
+                [
+                    (ValidationCheck.Deviation, FindingEvaluation.Information, "H7"),
+                    (ValidationCheck.Deviation, FindingEvaluation.Information, "H8"),
+                ]));
 
             // ── No removed/added findings spuriously fire ──
             report.Findings.Should().NotContain(

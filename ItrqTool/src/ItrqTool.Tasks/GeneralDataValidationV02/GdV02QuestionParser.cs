@@ -1,5 +1,6 @@
 using ItrqTool.Domain;
 using ItrqTool.Tasks.GeneralDataValidationV01;
+using ItrqTool.Tasks.QuestionnaireValidation.Checks;   // AuditorCells
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 
 namespace ItrqTool.Tasks.GeneralDataValidationV02;
@@ -111,7 +112,9 @@ public static class GdV02QuestionParser
                 Requested: GetCellText(row, config.RequestedExplanationColumn),
                 Previous:  GetCellText(row, config.PreviousExplanationColumn),
                 Current:   GetCellText(row, config.CurrentExplanationColumn),
-                RowNumber: row.RowNumber));
+                RowNumber: row.RowNumber,
+                FullXrefId: full,
+                Auditor: new AuditorCells(cText, GetCellText(row, config.GuidanceColumn), GetCellText(row, config.RequestedTypeColumn))));
         }
 
         var duplicatedFulls = validFullXrefs

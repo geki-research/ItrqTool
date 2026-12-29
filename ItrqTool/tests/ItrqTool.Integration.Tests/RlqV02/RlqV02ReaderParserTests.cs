@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using ItrqTool.Domain;
 using ItrqTool.Infrastructure;
+using ItrqTool.Tasks.QuestionnaireValidation.Checks;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.RiskLevelQuestionValidationV01;
 using ItrqTool.Tasks.RiskLevelQuestionValidationV02;
@@ -71,7 +72,7 @@ public sealed class RlqV02ReaderParserTests
             q1.MaterialChange.Should().Be("No");
             q1.ExplanationRows.Should().ContainSingle();
             q1.ExplanationRows[0].Should().Be(
-                new RlqExplanationRow(null, null, "Current explanation for x1.", 6));
+                new RlqExplanationRow(null, null, "Current explanation for x1.", 6, new AuditorCells("x1", "Guidance x1.", "Documentx1")));
 
             // ── Q2: single row ────────────────────────────────────────────────────
             q2.RowNumber.Should().Be(7);
@@ -81,7 +82,7 @@ public sealed class RlqV02ReaderParserTests
             q2.Answer.Should().Be("2");
             q2.ExplanationRows.Should().ContainSingle();
             q2.ExplanationRows[0].Should().Be(
-                new RlqExplanationRow(null, null, "Current explanation for x2.", 7));
+                new RlqExplanationRow(null, null, "Current explanation for x2.", 7, new AuditorCells("x2", "Guidance x2.", "Documentx2")));
 
             // ── Q3: THE multi-row collapse — ONE record, once-per-question from row 8 ──
             q3.RowNumber.Should().Be(8, "once-per-question fields read from the merged group's top row");
@@ -96,9 +97,9 @@ public sealed class RlqV02ReaderParserTests
             q3.SectionName.Should().Be("Section One");
             q3.ExplanationRows.Should().HaveCount(3, "rows 8, 9, 10 each contribute one triplet");
             q3.ExplanationRows.Should().Equal(
-                new RlqExplanationRow("req3_8",  "prev3_8",  "cur3_8",  8),
-                new RlqExplanationRow("req3_9",  "prev3_9",  "cur3_9",  9),
-                new RlqExplanationRow("req3_10", "prev3_10", "cur3_10", 10));
+                new RlqExplanationRow("req3_8",  "prev3_8",  "cur3_8",  8, new AuditorCells("x3", "Guidance x3.", "Documentx3")),
+                new RlqExplanationRow("req3_9",  "prev3_9",  "cur3_9",  9, new AuditorCells(null, null, null)),
+                new RlqExplanationRow("req3_10", "prev3_10", "cur3_10", 10, new AuditorCells(null, null, null)));
 
             // ── Q4: second section ────────────────────────────────────────────────
             q4.RowNumber.Should().Be(13);

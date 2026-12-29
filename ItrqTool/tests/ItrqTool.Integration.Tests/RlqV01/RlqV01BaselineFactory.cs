@@ -120,12 +120,15 @@ public static class RlqV01BaselineFactory
         {
             WriteOncePerQuestionTemplate(ws, row, number: xref, text: $"Question {xref} text");
             ws.Cell(row, XrefIdCol).Value = xref;
-            // Answer (H), explanation (I/J/K) intentionally blank for template
+            // Answer (H) and explanations (J/K) intentionally blank; these questions request none (I)
         }
 
         WriteOncePerQuestionTemplate(ws, Q3AnchorRow, number: Q3XrefId, text: "Question x3 text");
         foreach (var row in Q3Rows)
+        {
             ws.Cell(row, XrefIdCol).Value = Q3XrefId;
+            ws.Cell(row, ReqExpCol).Value = $"req3_{row}";   // the auditor's text, as in the response
+        }
         ApplyQ3Merges(ws);
 
         ApplyAnswerDv(ws);
@@ -291,7 +294,10 @@ public static class RlqV01BaselineFactory
 
         WriteOncePerQuestionTemplate(ws, Q3AnchorRow, number: Q3XrefId, text: "Question x3 text");
         foreach (var row in Q3Rows)
+        {
             ws.Cell(row, XrefIdCol).Value = Q3XrefId;
+            ws.Cell(row, ReqExpCol).Value = $"req3_{row}";   // the auditor's text, as in the response
+        }
         ApplyQ3Merges(ws);
 
         ApplyAnswerDv(ws);
@@ -396,7 +402,10 @@ public static class RlqV01BaselineFactory
 
         WriteOncePerQuestionTemplate(ws, Q3AnchorRow, number: Q3XrefId, text: "Question x3 text");
         foreach (var row in Q3Rows)
+        {
             ws.Cell(row, XrefIdCol).Value = Q3XrefId;
+            ws.Cell(row, ReqExpCol).Value = $"req3_{row}";   // the auditor's text, as in the response
+        }
         ApplyQ3Merges(ws);
 
         ApplyAnswerDv(ws);
@@ -550,7 +559,10 @@ public static class RlqV01BaselineFactory
         }
         WriteOncePerQuestionTemplate(ws, Q3AnchorRow, number: Q3XrefId, text: "Question x3 text");
         foreach (var row in Q3Rows)
+        {
             ws.Cell(row, XrefIdCol).Value = Q3XrefId;
+            ws.Cell(row, ReqExpCol).Value = $"cur_req3_{row}";   // the auditor's text, as in the response
+        }
         ApplyQ3Merges(ws);
 
         ApplyAnswerDvDecimal(ws);

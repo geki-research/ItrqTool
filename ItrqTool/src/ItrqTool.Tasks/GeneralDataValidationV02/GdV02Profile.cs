@@ -131,8 +131,11 @@ public static class GdV02Profile
                     q => q.Answers
                           .Where(a => !AllowedEmptyAnswerList.IsAllowedBlank(allowedEmptyAnswers, q.XrefId, a.AnswerId, a.Answer))
                           .SelectMany(a => a.Explanations.Select(r =>
-                             new ExplanationRowView(r.Requested, r.Current, r.RowNumber, a.ProvidedBy, RequestedType: a.RequestedType))),
-                    config.CurrentExplanationColumn),
+                             new ExplanationRowView(r.Requested, r.Current, r.RowNumber, a.ProvidedBy, RequestedType: a.RequestedType, Key: r.FullXrefId))),
+                    config.CurrentExplanationColumn,
+                    // The template decides what is requested (user decision 2026-12-28).
+                    templateRequestsSelector: q => q.Answers.SelectMany(a => a.Explanations)
+                        .Select(r => (r.FullXrefId, r.Requested))),
 
                 // ── within-year structure (qid grain) ────────────────────────────────
                 new WithinYearStructureCheck<GdV02Question>(
@@ -145,12 +148,17 @@ public static class GdV02Profile
                     q => q.Answers.Select(a => new GdAnswerIdentityView(a.AnswerId, a.AnchorRow, a.ProvidedBy, a.RequestedType)),
                     column: config.XrefIdColumn),
 
-                // ── question text changed in the response (one finding per text cell) ─
+                // ── auditor texts changed in the response (one finding per cell) ──────
                 new QuestionTextAlteredCell<GdV02Question>(
                     textRowSelector:       q => q.TextRow,
                     providedBySelector:    q => q.Answers.FirstOrDefault()?.ProvidedBy,
                     requestedDataSelector: q => q.Answers.FirstOrDefault()?.RequestedType,
-                    column:                config.TextColumn),
+                    column:                config.TextColumn,
+                    auditorColumns:        AuditorColumn.All(config.QuestionNumberColumn, config.GuidanceColumn,
+                                               config.RequestedTypeColumn, config.RequestedExplanationColumn),
+                    auditorRowsSelector:   q => q.Answers.SelectMany(a => a.Explanations.Select(r => new AuditorRowView(
+                                               r.FullXrefId ?? "", a.AnswerId ?? "", r.RowNumber, a.ProvidedBy, a.RequestedType,
+                                               AuditorColumn.Texts(r.Auditor, r.Requested))))),
 
                 // ── Rule 1: M required when L is a configured trigger (per answer) ────
                 new GdV02AnswerConditionalRequirementCell(

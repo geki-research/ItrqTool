@@ -1,4 +1,5 @@
 using ItrqTool.Domain;
+using ItrqTool.Tasks.QuestionnaireValidation.Checks;   // AuditorCells
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 
 namespace ItrqTool.Tasks.GeneralDataValidationV01;
@@ -137,7 +138,9 @@ public static class GdV01QuestionParser
                 Requested: GetCellText(row, config.RequestedExplanationColumn),
                 Previous:  GetCellText(row, config.PreviousExplanationColumn),
                 Current:   GetCellText(row, config.CurrentExplanationColumn),
-                RowNumber: row.RowNumber));
+                RowNumber: row.RowNumber,
+                FullXrefId: full,
+                Auditor: new AuditorCells(cText, GetCellText(row, config.GuidanceColumn), GetCellText(row, config.RequestedTypeColumn))));
         }
 
         // Duplicate full-XrefId detection: one malformed entry per offending row (mirrors the

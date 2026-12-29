@@ -1,4 +1,5 @@
 using ItrqTool.Domain;
+using ItrqTool.Tasks.QuestionnaireValidation.Checks;   // AuditorCells
 using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 
 namespace ItrqTool.Tasks.RiskLevelQuestionValidationV01;
@@ -115,7 +116,10 @@ public static class RlqV01QuestionParser
                 Requested: GetCellText(r, config.RequestedExplanationColumn),
                 Previous:  GetCellText(r, config.PreviousExplanationColumn),
                 Current:   GetCellText(r, config.CurrentExplanationColumn),
-                RowNumber: r.RowNumber))
+                RowNumber: r.RowNumber,
+                Auditor: new AuditorCells(
+                    GetCellText(r, config.QuestionNumberColumn), GetCellText(r, config.GuidanceColumn),
+                    GetCellText(r, config.RequestedTypeColumn))))
             .ToList();
 
         return new RlqV01Question(
