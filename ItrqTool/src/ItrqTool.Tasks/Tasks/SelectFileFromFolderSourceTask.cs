@@ -23,7 +23,7 @@ namespace ItrqTool.Tasks;
 /// with / without extension, alone (keep the name) or inside a name (<c>[[fileNameExclExt]]_prev.xlsx</c>);
 /// the resulting path is reported in <see cref="TaskResult.ProducedOutputPaths"/> so downstream tasks
 /// receive it. Without a placeholder the file is renamed to the declared name. Any other placeholder
-/// left in the name fails the task and nothing is written.
+/// left in the name fails the task and nothing is written; so does a name an earlier task's file already has.
 /// </para>
 /// </summary>
 public sealed class SelectFileFromFolderSourceTask : IWorkflowTask
@@ -127,6 +127,10 @@ public sealed class SelectFileFromFolderSourceTask : IWorkflowTask
             var outputPath = expanded
                 ? Path.Combine(Path.GetDirectoryName(declaredPath)!, outputName)
                 : declaredPath;
+
+            // The session can't know the picked name beforehand, so an earlier task's file is protected here.
+            if (ctx.TakenOutputPaths.TryGetValue(Path.GetFullPath(outputPath), out var otherTask))
+                return Fail(OutputNamePlaceholders.DescribeClash(outputName, ctx.TaskId, otherTask));
 
             ct.ThrowIfCancellationRequested();
 

@@ -178,6 +178,8 @@ public sealed class JsonWorkflowLoaderCheckTests : IDisposable
     [InlineData("""{"hierarchicalPath": "wf1", "name": "WF", "tasks": [{"id": "t", "type": "NoOp", "inputs": {"i": "bad"}, "outputs": {}}]}""")]
     [InlineData("""{"hierarchicalPath": "wf1", "name": "WF", "tasks": [{"id": "t", "type": "NoOp", "inputs": {"i": "t.out"}, "outputs": {}}]}""")]
     [InlineData("""{"hierarchicalPath": "wf1", "name": "WF", "tasks": [""")]
+    [InlineData("""{"hierarchicalPath": "wf1", "name": "WF", "tasks": [{"id": "t", "type": "NoOp", "inputs": {}, "outputs": {"o": "..\\x.txt"}}]}""")]
+    [InlineData("""{"hierarchicalPath": "wf1", "name": "WF", "tasks": [{"id": "t", "type": "NoOp", "inputs": {}, "outputs": {"o": "x.txt", "p": "X.txt"}}]}""")]
     public void Check_GivesTheSameMessageAsLoadAll(string json)
     {
         var path = Path.Combine(_dir, "wf.json");

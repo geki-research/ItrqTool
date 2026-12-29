@@ -124,6 +124,7 @@ public sealed class WorkflowSession
         // Output names may hold placeholders ([[runTimestamp]], [[taskId.outputKey:fileNameInclExt]], …);
         // the graph checked them at load time, so every referenced upstream output is recorded by now.
         var runTime = _timeProvider.GetLocalNow();
+        var taken = TakenOutputPaths(currentNode.Id);
         var outputPaths = new Dictionary<string, string>();
         foreach (var (localKey, fileName) in currentNode.OutputFileNames)
         {
@@ -133,7 +134,11 @@ public sealed class WorkflowSession
             {
                 var resolvedName = OutputNamePlaceholders.Resolve(fileName, RecordedPathOf, runTime);
                 path = Path.Combine(WorkingDirectory, resolvedName);
-                if (Path.GetFullPath(path).Length > MaxPath)
+                if (OutputNamePlaceholders.DescribeInvalidFileName(resolvedName) is { } invalid)
+                    nameError = $"Output '{localKey}': {invalid}";
+                else if (DescribeClash(currentNode.Id, path, taken, outputPaths.Values) is { } clash)
+                    nameError = clash;
+                else if (Path.GetFullPath(path).Length > MaxPath)
                     nameError = $"Output '{localKey}' would be written to '{path}', which is longer than {MaxPath} " +
                                 "characters; shorten the output name or the names it is built from.";
             }
@@ -165,7 +170,8 @@ public sealed class WorkflowSession
             Logger: _logger,
             WorkingDirectory: WorkingDirectory)
         {
-            Parameters = currentNode.Parameters
+            Parameters = currentNode.Parameters,
+            TakenOutputPaths = taken,
         };
 
         var sw = Stopwatch.StartNew();
@@ -184,7 +190,10 @@ public sealed class WorkflowSession
             }
 
             var produced = result.ProducedOutputPaths ?? new Dictionary<string, string>();
-            var error = (produced.Count > 0 ? DescribeInvalidProducedPath(currentNode, produced) : null)
+            var error = (produced.Count > 0
+                            ? DescribeInvalidProducedPath(currentNode, produced)
+                              ?? DescribeProducedClash(currentNode, outputPaths, produced, taken)
+                            : null)
                         ?? DescribeUnfilledTaskPlaceholder(currentNode, outputPaths, produced);
             if (error is not null)
             {
@@ -234,6 +243,53 @@ public sealed class WorkflowSession
             Status = WorkflowSessionStatus.Failed;
             return failed;
         }
+    }
+
+    /// <summary>The files of the tasks that ran before <paramref name="taskId"/>: full path → task id.</summary>
+    private Dictionary<string, string> TakenOutputPaths(string taskId)
+    {
+        var taken = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (otherTask, outputs) in _recordedOutputPaths)
+        {
+            if (otherTask == taskId) continue;
+            foreach (var path in outputs.Values)
+                taken[Path.GetFullPath(path)] = otherTask;
+        }
+        return taken;
+    }
+
+    /// <summary>
+    /// Null unless <paramref name="path"/> is the file of an earlier task or of another output of this one
+    /// (<paramref name="ownPaths"/>); otherwise the message naming both tasks and the file.
+    /// </summary>
+    private static string? DescribeClash(
+        string taskId, string path, IReadOnlyDictionary<string, string> taken, IEnumerable<string> ownPaths)
+    {
+        var full = Path.GetFullPath(path);
+        if (taken.TryGetValue(full, out var otherTask))
+            return OutputNamePlaceholders.DescribeClash(Path.GetFileName(path), taskId, otherTask);
+        return ownPaths.Any(own => string.Equals(Path.GetFullPath(own), full, StringComparison.OrdinalIgnoreCase))
+            ? OutputNamePlaceholders.DescribeClash(Path.GetFileName(path), taskId, taskId)
+            : null;
+    }
+
+    /// <summary>
+    /// The same check for the paths a task reported. The file is already written then, so a task that picks a name
+    /// itself checks <see cref="TaskExecutionContext.TakenOutputPaths"/> first; this one catches a task that did not.
+    /// </summary>
+    private static string? DescribeProducedClash(
+        TaskNode node,
+        IReadOnlyDictionary<string, string> outputPaths,
+        IReadOnlyDictionary<string, string> produced,
+        IReadOnlyDictionary<string, string> taken)
+    {
+        foreach (var (key, path) in produced)
+        {
+            var others = outputPaths.Keys.Where(k => k != key).Select(k => produced.GetValueOrDefault(k, outputPaths[k]));
+            if (DescribeClash(node.Id, path, taken, others) is { } clash)
+                return clash;
+        }
+        return null;
     }
 
     private string? RecordedPathOf(TaskOutputRef reference) =>

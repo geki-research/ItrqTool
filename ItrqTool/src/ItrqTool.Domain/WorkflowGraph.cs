@@ -71,8 +71,40 @@ public sealed class WorkflowGraph
         }
 
         ValidateOutputNamePlaceholders(order, nodeById);
+        ValidateOutputNames(definition.Nodes);
 
         return order;
+    }
+
+    /// <summary>
+    /// d. Output names: each is a plain file name, and no two outputs have the same fixed name, because all outputs of a
+    /// run lie in one folder. Names with a placeholder are only known during the run; the session compares those.
+    /// </summary>
+    private static void ValidateOutputNames(IReadOnlyList<TaskNode> nodes)
+    {
+        var fixedNames = new Dictionary<string, (string TaskId, string OutputKey)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var node in nodes)
+        {
+            foreach (var (outputKey, outputName) in node.OutputFileNames)
+            {
+                var where = $"Task '{node.Id}' output '{outputKey}'";
+
+                if (OutputNamePlaceholders.DescribeInvalidFileName(outputName) is { } invalid)
+                    throw new WorkflowDefinitionException($"{where}: {invalid}");
+
+                if (OutputNamePlaceholders.TryParse(outputName, out var placeholders, out _) && placeholders.Count > 0)
+                    continue;
+
+                if (!fixedNames.TryAdd(outputName, (node.Id, outputKey)))
+                {
+                    var (otherTask, otherKey) = fixedNames[outputName];
+                    throw new WorkflowDefinitionException(
+                        $"{where} has the file name \"{outputName}\", which task '{otherTask}' output '{otherKey}' already " +
+                        "uses; one file would replace the other. Give each output its own name (upper and lower case " +
+                        "count as equal).");
+                }
+            }
+        }
     }
 
     /// <summary>

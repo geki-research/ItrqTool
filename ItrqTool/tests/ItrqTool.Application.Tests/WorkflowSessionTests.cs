@@ -609,4 +609,92 @@ public sealed class WorkflowSessionTests
 
         act.Should().Throw<WorkflowDefinitionException>().WithMessage("*unknown placeholder [[timestamp]]*");
     }
+
+    // ── no task replaces the file of another one ───────────────────────────────
+
+    private static TaskResult Picked(TaskExecutionContext ctx, string name) => SuccessResult() with
+    {
+        ProducedOutputPaths = new Dictionary<string, string> { ["out"] = Path.Combine(ctx.WorkingDirectory, name) },
+    };
+
+    [Theory]
+    [InlineData("report.json")]
+    [InlineData("[[load.out:fileNameInclExt]]")]
+    public async Task RunCurrentTask_OutputNameOfAnEarlierTask_FailsBeforeTheTaskRuns(string output)
+    {
+        var (contexts, status, last) = await RunAll(
+            [Node("load", "[[fileNameInclExt]]"), Node("check", output, "load")],
+            ctx => Picked(ctx, "Report.json"));
+
+        status.Should().Be(WorkflowSessionStatus.Failed);
+        contexts.Should().NotContainKey("check", "it would replace the file of the first task");
+        last!.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error)
+            .Which.Text.Should().Contain("'load'").And.Contain("'check'").And.ContainEquivalentOf("\"report.json\"");
+    }
+
+    [Fact]
+    public async Task RunCurrentTask_TwoOutputsOfOneTaskGetTheSameName_FailsBeforeTheTaskRuns()
+    {
+        var node = new TaskNode("a", "Typea", new Dictionary<string, TaskOutputRef>(),
+            new Dictionary<string, string> { ["x"] = "[[runTimestamp]].txt", ["y"] = "20261217-143005.txt" });
+
+        var (contexts, status, last) = await RunAll([node], _ => SuccessResult());
+
+        status.Should().Be(WorkflowSessionStatus.Failed);
+        contexts.Should().BeEmpty();
+        last!.Messages.Single().Text.Should().Contain("\"20261217-143005.txt\"");
+    }
+
+    [Fact]
+    public async Task RunCurrentTask_ReportedPathOfAnEarlierTask_Fails()
+    {
+        var (_, status, last) = await RunAll(
+            [Node("current", "[[fileNameInclExt]]"), Node("previous", "[[fileNameInclExt]]")],
+            ctx => Picked(ctx, ctx.TaskId == "current" ? "Unit A.xlsx" : "unit a.xlsx"));
+
+        status.Should().Be(WorkflowSessionStatus.Failed);
+        last!.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error)
+            .Which.Text.Should().Contain("'current'").And.Contain("'previous'").And.Contain("\"unit a.xlsx\"");
+    }
+
+    [Fact]
+    public async Task RunCurrentTask_TellsTheTaskWhichFilesAreTaken()
+    {
+        var (contexts, status, _) = await RunAll(
+            [Node("load", "[[fileNameInclExt]]"), Node("check", "check.json"), Node("last", "last.json")],
+            ctx => ctx.TaskId == "load" ? Picked(ctx, "Unit A.xlsx") : SuccessResult());
+
+        status.Should().Be(WorkflowSessionStatus.Completed);
+        contexts["load"].TakenOutputPaths.Should().BeEmpty();
+        contexts["last"].TakenOutputPaths.Select(t => (Path.GetFileName(t.Key), t.Value))
+            .Should().BeEquivalentTo([("Unit A.xlsx", "load"), ("check.json", "check")]);
+        contexts["last"].TakenOutputPaths.ContainsKey(Path.Combine(contexts["last"].WorkingDirectory, "UNIT A.XLSX"))
+            .Should().BeTrue("Windows file names ignore case");
+    }
+
+    // The wrong name is only visible once the upstream file name is filled in.
+    [Fact]
+    public async Task RunCurrentTask_FilledInNameIsNotAPlainFileName_FailsBeforeTheTaskRuns()
+    {
+        var (contexts, status, last) = await RunAll(
+            [Node("load", "[[fileNameInclExt]]"), Node("check", "[[load.out:fileNameExclExt]]", "load")],
+            ctx => Picked(ctx, "Unit A .xlsx"));
+
+        status.Should().Be(WorkflowSessionStatus.Failed);
+        contexts.Should().NotContainKey("check");
+        last!.Messages.Single().Text.Should().Contain("ends with a trailing '.' or space");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Constructor_OutputNameWithAPath_Throws(bool absolute)
+    {
+        var def = new WorkflowDefinition("wf", "WF", null, [Node("a", absolute ? @"C:\data\original.txt" : @"..\original.txt")]);
+
+        var act = () => new WorkflowSession(
+            def, Substitute.For<ITaskRegistry>(), TestWorkDir(), NullLogger<WorkflowSession>.Instance);
+
+        act.Should().Throw<WorkflowDefinitionException>().WithMessage("Task 'a' output 'out': *");
+    }
 }

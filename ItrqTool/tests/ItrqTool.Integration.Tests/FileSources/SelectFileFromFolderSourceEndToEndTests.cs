@@ -92,4 +92,56 @@ public sealed class SelectFileFromFolderSourceEndToEndTests
             try { Directory.Delete(root, recursive: true); } catch (IOException) { }
         }
     }
+
+    // The unit returned its questionnaire under the same name in both years.
+    [Fact]
+    public async Task SameNameInTwoFolders_SecondTaskFailsAndTheFirstFileStays()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ItrqTool-integration", Guid.NewGuid().ToString("N"));
+        var workflowsDir = Directory.CreateDirectory(Path.Combine(root, "workflows")).FullName;
+        var current = Directory.CreateDirectory(Path.Combine(root, "this year")).FullName;
+        var previous = Directory.CreateDirectory(Path.Combine(root, "last year")).FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(current, "Unit A.xlsx"), "this year");
+            File.WriteAllText(Path.Combine(previous, "Unit A.xlsx"), "last year");
+            JsonObject Source(string id, string folder) => new()
+            {
+                ["id"] = id,
+                ["type"] = "SelectFileFromFolderSource",
+                ["inputs"] = new JsonObject(),
+                ["outputs"] = new JsonObject { ["output"] = "[[fileNameInclExt]]" },
+                ["parameters"] = new JsonObject
+                {
+                    ["sourceFolder"] = folder, ["extension"] = "xlsx", ["sortOrder"] = "ascending",
+                },
+            };
+            var workflow = new JsonObject
+            {
+                ["hierarchicalPath"] = "same-name-e2e",
+                ["name"] = "Same name",
+                ["tasks"] = new JsonArray(Source("load-current", current), Source("load-previous", previous)),
+            };
+            File.WriteAllText(Path.Combine(workflowsDir, "wf.json"), workflow.ToJsonString());
+
+            var services = new ServiceCollection();
+            services.AddItrqToolServices(workflowsDir, Path.Combine(root, "data"));
+            using var sp = services.BuildServiceProvider();
+            var loaded = sp.GetRequiredService<IWorkflowLoader>().LoadAll();
+            loaded.Failures.Should().BeEmpty();
+            var session = sp.GetRequiredService<WorkflowSessionFactory>().Create(loaded.Workflows.Single());
+
+            (await session.RunCurrentTaskAsync()).Succeeded.Should().BeTrue();
+            var second = await session.RunCurrentTaskAsync();
+
+            second.Succeeded.Should().BeFalse();
+            second.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error)
+                .Which.Text.Should().Contain("'load-current'").And.Contain("'load-previous'").And.Contain("\"Unit A.xlsx\"");
+            File.ReadAllText(Path.Combine(session.WorkingDirectory, "Unit A.xlsx")).Should().Be("this year");
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
 }

@@ -110,6 +110,28 @@ public static partial class OutputNamePlaceholders
         });
     }
 
+    /// <summary>
+    /// Null when <paramref name="outputName"/> is a plain file name (a placeholder counts as ordinary text, because it is
+    /// replaced by a file name or a time); otherwise the reason. Outputs lie directly in the workflow's working folder.
+    /// </summary>
+    public static string? DescribeInvalidFileName(string outputName)
+    {
+        var violation = FileNameRule.DescribeViolation(PlaceholderRegex().Replace(outputName, "x"));
+        return violation is null
+            ? null
+            : $"the file name \"{outputName}\" {violation}. An output is a plain file name in the workflow's working " +
+              "folder; to put a file elsewhere, add a StaticFileSink task.";
+    }
+
+    /// <summary>The message for two outputs of one run with the same file name (upper and lower case count as equal).</summary>
+    public static string DescribeClash(string fileName, string taskId, string otherTaskId) =>
+        (taskId == otherTaskId
+            ? $"Two outputs of task '{taskId}' have the file name \"{fileName}\"; one would replace the other. "
+            : $"Task '{taskId}' would write \"{fileName}\", but task '{otherTaskId}' already uses this file name; " +
+              "its file would be replaced. ") +
+        "Give each output its own name in the workflow file, for example by adding text to a placeholder: " +
+        "[[fileNameExclExt]]_prev.xlsx.";
+
     /// <summary>The <see cref="OutputNamePlaceholderKind.TaskFileName"/> placeholders still in <paramref name="name"/>.</summary>
     public static IReadOnlyList<string> TaskFileNamePlaceholders(string name) =>
         TryParse(name, out var placeholders, out _)

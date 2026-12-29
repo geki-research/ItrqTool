@@ -182,4 +182,64 @@ public sealed class WorkflowGraphTests
         act.Should().ThrowExactly<WorkflowDefinitionException>()
             .Which.Message.Should().StartWith("Task 'b' output 'out': ").And.Contain(expected);
     }
+
+    // ── output names are plain, distinct file names ────────────────────────────
+
+    private static Action Building(params TaskNode[] nodes) =>
+        () => _ = new WorkflowGraph(new WorkflowDefinition("wf", "WF", null, nodes));
+
+    [Theory]
+    [InlineData(@"C:\Data\current.xlsx", "(':')")]
+    [InlineData(@"..\Other Workflow\current.xlsx", @"('\')")]
+    [InlineData("reports/current.xlsx", "('/')")]
+    [InlineData("current: 2025.xlsx", "(':')")]
+    [InlineData("current?.xlsx", "('?')")]
+    [InlineData("..", "ends with a trailing '.' or space")]
+    [InlineData("current.xlsx ", "ends with a trailing '.' or space")]
+    [InlineData("NUL.xlsx", "is a reserved device name ('NUL')")]
+    [InlineData("", "is empty")]
+    [InlineData("  ", "is empty")]
+    [InlineData(@"..\[[fileNameInclExt]]", @"('\')")]
+    [InlineData("[[runTimestamp]]: a.xlsx", "(':')")]
+    public void OutputName_NotAPlainFileName_ThrowsNamingTaskAndOutput(string output, string expected)
+    {
+        Building(Node("a", "a.csv"), Node("b", output)).Should().ThrowExactly<WorkflowDefinitionException>()
+            .Which.Message.Should().StartWith("Task 'b' output 'out': ").And.Contain(expected);
+    }
+
+    [Theory]
+    [InlineData("Antwort Prüfung (1) [final].xlsx")]
+    [InlineData("[[fileNameInclExt]]")]
+    [InlineData("[[a.out:fileNameExclExt]]_[[runTimestamp]].xlsx")]
+    public void OutputName_PlainFileName_IsAccepted(string output)
+    {
+        Building(Node("a", "a.csv"), Node("b", output, ("in", "a"))).Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData("response.xlsx")]
+    [InlineData("Response.XLSX")]
+    public void OutputName_FixedNameUsedTwice_ThrowsNamingBothTasks(string second)
+    {
+        Building(Node("load-current", "response.xlsx"), Node("load-previous", second))
+            .Should().ThrowExactly<WorkflowDefinitionException>()
+            .Which.Message.Should().Contain("'load-previous'").And.Contain("'load-current'").And.Contain($"\"{second}\"");
+    }
+
+    [Fact]
+    public void OutputName_FixedNameUsedTwiceInOneTask_Throws()
+    {
+        var node = new TaskNode("a", "TypeA", new Dictionary<string, TaskOutputRef>(),
+            new Dictionary<string, string> { ["report"] = "a.json", ["log"] = "A.json" });
+
+        Building(node).Should().ThrowExactly<WorkflowDefinitionException>()
+            .Which.Message.Should().Contain("'report'").And.Contain("'log'");
+    }
+
+    // Two sources that both keep the picked file's name are fine as long as the names differ at run time.
+    [Fact]
+    public void OutputName_SamePlaceholderTwice_IsAcceptedAtLoadTime()
+    {
+        Building(Node("a", "[[fileNameInclExt]]"), Node("b", "[[fileNameInclExt]]")).Should().NotThrow();
+    }
 }

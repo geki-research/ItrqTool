@@ -236,6 +236,26 @@ public sealed class SelectFileFromFolderSourceTaskTests : IDisposable
 
     // ── output name ──────────────────────────────────────────────────────────
 
+    // The unit returned its file under the same name in both years; the earlier task's copy must survive.
+    [Fact]
+    public async Task PickedNameOfAnEarlierTask_FailsAndLeavesItsFileAlone()
+    {
+        Seed("Unit A.xlsx");
+        var taken = Path.Combine(WorkDir, "unit a.xlsx");
+        File.WriteAllText(taken, "this year");
+        var ctx = MakeCtx(outputName: "[[fileNameInclExt]]") with
+        {
+            TakenOutputPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [taken] = "load-current" },
+        };
+
+        var result = await MakeTask().ExecuteAsync(ctx, CancellationToken.None);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error)
+            .Which.Text.Should().Contain("\"Unit A.xlsx\"").And.Contain("'select'").And.Contain("'load-current'");
+        File.ReadAllText(taken).Should().Be("this year");
+    }
+
     [Fact]
     public async Task Placeholder_KeepsSourceNameAndReportsProducedPath()
     {
