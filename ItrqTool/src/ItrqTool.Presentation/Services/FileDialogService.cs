@@ -44,8 +44,9 @@ public sealed class FileDialogService : IFileDialogService
     }
 
     /// <inheritdoc />
-    public bool Confirm(string title, string message)
-        => Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    public bool Confirm(string title, string message, bool defaultYes = true)
+        => Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Question,
+               defaultYes ? MessageBoxResult.Yes : MessageBoxResult.No) == MessageBoxResult.Yes;
 
     /// <inheritdoc />
     public SaveChoice AskSaveDiscardCancel(string title, string message)
@@ -80,12 +81,14 @@ public sealed class FileDialogService : IFileDialogService
         return owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
     }
 
-    private static MessageBoxResult Show(string message, string title, MessageBoxButton buttons, MessageBoxImage image)
+    private static MessageBoxResult Show(
+        string message, string title, MessageBoxButton buttons, MessageBoxImage image,
+        MessageBoxResult defaultResult = MessageBoxResult.None)
     {
         var owner = Owner();
         return owner is null
-            ? MessageBox.Show(message, title, buttons, image)
-            : MessageBox.Show(owner, message, title, buttons, image);
+            ? MessageBox.Show(message, title, buttons, image, defaultResult)
+            : MessageBox.Show(owner, message, title, buttons, image, defaultResult);
     }
 
     private static Window? Owner()

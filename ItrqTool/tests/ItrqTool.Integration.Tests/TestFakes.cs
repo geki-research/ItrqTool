@@ -9,6 +9,7 @@ internal sealed class FakeDialogs : IFileDialogService
     public string? FolderToPick { get; set; }
     public string? SaveFileToPick { get; set; }
     public bool ConfirmAnswer { get; set; } = true;
+    public bool? LastDefaultYes { get; private set; }
     public SaveChoice SaveChoiceAnswer { get; set; } = SaveChoice.Cancel;
     public Queue<SaveChoice> SaveChoiceQueue { get; } = new();
     public List<string> Confirms { get; } = [];
@@ -34,8 +35,9 @@ internal sealed class FakeDialogs : IFileDialogService
         return FolderToPick;
     }
 
-    public bool Confirm(string title, string message)
+    public bool Confirm(string title, string message, bool defaultYes = true)
     {
+        LastDefaultYes = defaultYes;
         Confirms.Add(title + "|" + message);
         return ConfirmAnswer;
     }

@@ -42,7 +42,20 @@ public partial class WorkflowRunViewModel : ObservableObject
     private string _runButtonLabel = "Run";
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunTaskCommand))]
     private bool _canRun;
+
+    /// <summary>
+    /// True from the click on Run until the result is on screen and everything clicked or typed meanwhile has been
+    /// handled. The window discards clicks and keys as long as this is true (see <c>MainWindow</c>).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BackCommand), nameof(OpenWorkingFolderCommand), nameof(EditWorkflowFileCommand),
+        nameof(EditParameterFileCommand), nameof(OpenParameterFolderCommand))]
+    private bool _isTaskRunning;
+
+    /// <summary>The task that is working right now; null when none is, also while its result is being shown.</summary>
+    public string? RunningTaskName { get; private set; }
 
     [ObservableProperty]
     private TaskRowItem? _selectedTask;
@@ -123,16 +136,18 @@ public partial class WorkflowRunViewModel : ObservableObject
             _editor.Open(path, EditorFileRole.Workflow, null);
     }
 
-    private bool CanEditWorkflowFile() => _editor is not null && _definition?.SourceFilePath is not null;
+    private bool CanEditWorkflowFile() => !IsTaskRunning && _editor is not null && _definition?.SourceFilePath is not null;
 
-    [RelayCommand]
+    private bool IsIdle() => !IsTaskRunning;
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private void EditParameterFile(TaskParameterItem? item)
     {
         if (_editor is null || item is null || !item.CanEdit) return;
         _editor.Open(item.ResolvedPath, EditorFileRole.Config, item.Key);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private void OpenParameterFolder(TaskParameterItem? item)
     {
         if (_dialogs is null || item is null || !item.CanOpenFolder) return;
@@ -180,10 +195,8 @@ public partial class WorkflowRunViewModel : ObservableObject
         BackCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(CanGoBack))]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private void Back() => BackRequested?.Invoke();
-
-    private bool CanGoBack() => _session is null || _session.Status != WorkflowSessionStatus.Running;
 
     [RelayCommand]
     private void CopyLog()
@@ -215,38 +228,82 @@ public partial class WorkflowRunViewModel : ObservableObject
         }
     }
 
-    private bool CanOpenWorkingFolder() => _session is not null;
+    private bool CanOpenWorkingFolder() => !IsTaskRunning && _session is not null;
 
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunTaskAsync()
     {
-        if (_session is null) return;
+        if (_session is not { } session) return;
 
-        int runningIndex = _session.CurrentIndex;
+        var sinceClick = Stopwatch.StartNew();
+        int runningIndex = session.CurrentIndex;
 
         Tasks[runningIndex] = Tasks[runningIndex] with { Status = TaskRowStatus.Running };
         CanRun = false;
-        RunTaskCommand.NotifyCanExecuteChanged();
         RunButtonLabel = "Running…";
-        BackCommand.NotifyCanExecuteChanged();
-        await LetWindowRepaintAsync();
+        RunningTaskName = Tasks[runningIndex].DisplayName;
+        IsTaskRunning = true;
 
-        var result = await _session.RunCurrentTaskAsync(CancellationToken.None);
-
-        Tasks[runningIndex] = Tasks[runningIndex] with
+        try
         {
-            Status = result.Succeeded ? TaskRowStatus.Completed : TaskRowStatus.Failed,
-            Duration = FormatDuration(result.Duration),
-            HasWarnings = result.Succeeded && result.Messages.Any(m => m.Severity != MessageSeverity.Info)
-        };
+            await LetWindowRepaintAsync();
 
-        AppendResultToLog(result);
-        // Re-select so the parameter rows are rebuilt (a folder created by the step becomes available).
-        SelectedTask = null;
-        SelectedTask = Tasks[runningIndex];
+            var result = await session.RunCurrentTaskAsync(CancellationToken.None);
+            RunningTaskName = null;
 
-        SyncFromSession();
-        BackCommand.NotifyCanExecuteChanged();
+            Tasks[runningIndex] = Tasks[runningIndex] with
+            {
+                Status = result.Succeeded ? TaskRowStatus.Completed : TaskRowStatus.Failed,
+                Duration = FormatDuration(result.Duration),
+                HasWarnings = result.Succeeded && result.Messages.Any(m => m.Severity != MessageSeverity.Info)
+            };
+
+            AppendResultToLog(result);
+            // Re-select so the parameter rows are rebuilt (a folder created by the step becomes available).
+            SelectedTask = null;
+            SelectedTask = Tasks[runningIndex];
+
+            ShowSessionState();
+        }
+        catch (Exception)
+        {
+            // Not a task's own failure (those are results), but an error around it. The caller reports it; the run ends.
+            ShowSessionState();
+            if (session.Status == WorkflowSessionStatus.Running)
+            {
+                Tasks[runningIndex] = Tasks[runningIndex] with { Status = TaskRowStatus.Failed };
+                RunButtonLabel = "Workflow failed";
+            }
+            throw;
+        }
+        finally
+        {
+            RunningTaskName = null;
+            await DrawAndHandleWaitingInputAsync();
+            IsTaskRunning = false;
+        }
+
+        await WaitForTheSecondClickAsync(sinceClick.Elapsed);
+        // The user may have gone back and opened a workflow meanwhile; that one has set the button already.
+        if (ReferenceEquals(session, _session)) EnableRunIfReady();
+    }
+
+    // The second click of a double click (or of a double tap on Enter) comes up to this long after the first one.
+    private static readonly TimeSpan DoubleClickTime = TimeSpan.FromMilliseconds(500);
+
+    private static async Task WaitForTheSecondClickAsync(TimeSpan sinceClick)
+    {
+        if (SynchronizationContext.Current is DispatcherSynchronizationContext && sinceClick < DoubleClickTime)
+            await Task.Delay(DoubleClickTime - sinceClick);
+    }
+
+    // What was clicked or typed while the task blocked the UI thread is still in the message queue. ContextIdle comes
+    // after Render and Input, and WPF looks into the queue before it runs something of that priority: so the result is
+    // drawn and the waiting input has reached the window, which discards it, before this returns.
+    private static async Task DrawAndHandleWaitingInputAsync()
+    {
+        if (SynchronizationContext.Current is DispatcherSynchronizationContext)
+            await Dispatcher.Yield(DispatcherPriority.ContextIdle);
     }
 
     // Tasks run on the UI thread, so without this the window would freeze before it shows the running state.
@@ -283,6 +340,20 @@ public partial class WorkflowRunViewModel : ObservableObject
 
     private void SyncFromSession()
     {
+        ShowSessionState();
+        EnableRunIfReady();
+    }
+
+    private void EnableRunIfReady()
+    {
+        CanRun = _session?.Status is WorkflowSessionStatus.ReadyToRun or WorkflowSessionStatus.AwaitingReview
+                 && _order.Count > 0;
+        RunTaskCommand.NotifyCanExecuteChanged();
+    }
+
+    // Rows and the text of the Run button; whether it can be clicked is EnableRunIfReady's part.
+    private void ShowSessionState()
+    {
         if (_session is null) return;
 
         for (int i = 0; i < _order.Count; i++)
@@ -302,11 +373,6 @@ public partial class WorkflowRunViewModel : ObservableObject
             WorkflowSessionStatus.Failed => "Workflow failed",
             _ => RunButtonLabel
         };
-
-        CanRun = (_session.Status == WorkflowSessionStatus.ReadyToRun ||
-                  _session.Status == WorkflowSessionStatus.AwaitingReview) &&
-                 _order.Count > 0;
-        RunTaskCommand.NotifyCanExecuteChanged();
     }
 
     private TaskRowStatus ComputeStatus(int i)

@@ -25,8 +25,8 @@ public interface IFileDialogService
     /// <summary>Lets the user pick a folder; null when cancelled.</summary>
     string? PickFolder(string initialDirectory, string title);
 
-    /// <summary>Asks a yes/no question; true for yes.</summary>
-    bool Confirm(string title, string message);
+    /// <summary>Asks a yes/no question; true for yes. <paramref name="defaultYes"/>: which button Enter presses.</summary>
+    bool Confirm(string title, string message, bool defaultYes = true);
 
     /// <summary>Asks Save / Discard / Cancel.</summary>
     SaveChoice AskSaveDiscardCancel(string title, string message);

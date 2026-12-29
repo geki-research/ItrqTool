@@ -23,6 +23,12 @@ public partial class ShellViewModel : ObservableObject
         _listVm.Load();
     }
 
+    /// <summary>True while a task runs or its result is being shown; the main window discards clicks and keys then.</summary>
+    public bool IsTaskRunning => _runVm.IsTaskRunning;
+
+    /// <summary>The task that is working right now, or null.</summary>
+    public string? RunningTaskName => _runVm.RunningTaskName;
+
     private void OnWorkflowSelected(WorkflowDefinition definition)
     {
         _runVm.InitializeFor(definition);
