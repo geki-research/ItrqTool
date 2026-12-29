@@ -95,7 +95,7 @@ public sealed class GdV01ProfileTests
         var profile = GdV01Profile.Build(config);
 
         // Cardinality guard — proof that all 10 extension instances are wired.
-        profile.Extensions.Should().HaveCount(10);
+        profile.Extensions.Should().HaveCount(11);
         profile.HaltOnMalformedKeys.Should().BeTrue();
         profile.IdentityGateCheck.Should().NotBeNull();
         // BaselineDescriptors carries the section-header gate descriptor and the retired text-diverged id

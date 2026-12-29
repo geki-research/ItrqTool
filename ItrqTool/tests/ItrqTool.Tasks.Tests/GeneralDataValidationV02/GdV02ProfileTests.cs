@@ -101,7 +101,7 @@ public sealed class GdV02ProfileTests
         var profile = GdV02Profile.Build(config, "Q");
 
         // Cardinality guard — v01's 10, plus Rule 1 and Rule 2.
-        profile.Extensions.Should().HaveCount(12);
+        profile.Extensions.Should().HaveCount(13);
         profile.HaltOnMalformedKeys.Should().BeTrue();
         profile.IdentityGateCheck.Should().NotBeNull();
         // BaselineDescriptors carries ONLY the section-header gate descriptor (registered so the
@@ -250,7 +250,7 @@ public sealed class GdV02ProfileTests
     // ─────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Catalogue_IsExactlyTheNineteenV02Ids()
+    public void Catalogue_IsExactlyTheTwentyOneV02Ids()
     {
         var profile = GdV02Profile.Build(MakeConfig(), "Q");
 
@@ -278,6 +278,8 @@ public sealed class GdV02ProfileTests
             "structure.question-removed",
             "structure.question-added",
             "structure.question-row-shifted",
+            "structure.answer-removed",
+            "structure.answer-added",
             "static-cell.reference-text-altered",
             "input-cell.material-change-explanation.conditionally-required-missing",
             "config.material-change-explanation.trigger-not-in-dv-list",

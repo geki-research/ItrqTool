@@ -156,6 +156,11 @@ public static class GdV01Profile
                     requestedDataSelector: q => q.Answers.FirstOrDefault()?.RequestedType,
                     column:                config.XrefIdColumn),
 
+                // ── answers missing from or added to a question both workbooks have ──
+                new GdAnswerStructureCheck<GdV01Question>(
+                    q => q.Answers.Select(a => new GdAnswerIdentityView(a.AnswerId, a.AnchorRow, a.ProvidedBy, a.RequestedType)),
+                    column: config.XrefIdColumn),
+
                 // ── question text changed in the response (one finding per text cell) ─
                 new QuestionTextAlteredCell<GdV01Question>(
                     textRowSelector:       q => q.TextRow,
