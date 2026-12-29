@@ -20,11 +20,16 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 /// </summary>
 public static class QuestionParser
 {
+    /// <param name="idColumn">
+    /// Optional: the XrefId column. A row with an id but without question text is then a question (its text was
+    /// emptied); a row with neither is skipped as before. Null = every row without question text is skipped.
+    /// </param>
     public static IReadOnlyList<T> Parse<T>(
         IReadOnlyList<ExcelRowStructure> rows,
         QuestionnaireLayout layout,
         Func<QuestionRowContext, T> recordFactory,
-        ICollection<TaskMessage> messages)
+        ICollection<TaskMessage> messages,
+        string? idColumn = null)
         where T : class, IAlignmentIdentity
     {
         var chapterByRow = layout.Chapters.ToDictionary(c => c.RowNumber);
@@ -58,7 +63,8 @@ public static class QuestionParser
 
             var text = GetCellText(row, layout.QuestionTextColumn) ?? "";
 
-            if (string.IsNullOrWhiteSpace(text))
+            var hasId = idColumn is not null && !string.IsNullOrWhiteSpace(GetCellText(row, idColumn));
+            if (string.IsNullOrWhiteSpace(text) && !hasId)
             {
                 messages.Add(new TaskMessage(MessageSeverity.Warning,
                     $"Row {row.RowNumber}: text column ({layout.QuestionTextColumn}) is blank — row skipped.",

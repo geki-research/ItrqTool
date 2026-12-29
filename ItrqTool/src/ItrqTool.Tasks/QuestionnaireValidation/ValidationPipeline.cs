@@ -90,9 +90,9 @@ public static class ValidationPipeline
                 "The previous profile must declare the same DV roles as the profile.", nameof(previousProfile));
 
         // Parse (×3).
-        var current  = QuestionParser.Parse(currentRows,  profile.Layout,         profile.RecordFactory,         messages);
-        var template = QuestionParser.Parse(templateRows, profile.Layout,         profile.RecordFactory,         messages);
-        var previous = QuestionParser.Parse(previousRows, previousProfile.Layout, previousProfile.RecordFactory, messages);
+        var current  = QuestionParser.Parse(currentRows,  profile.Layout,         profile.RecordFactory,         messages, profile.QuestionIdColumn);
+        var template = QuestionParser.Parse(templateRows, profile.Layout,         profile.RecordFactory,         messages, profile.QuestionIdColumn);
+        var previous = QuestionParser.Parse(previousRows, previousProfile.Layout, previousProfile.RecordFactory, messages, previousProfile.QuestionIdColumn);
 
         // Patch DV per role per workbook. Patch returns a NEW list — REASSIGN each time.
         //    Same order as before (role by role, current → template → previous); the previous workbook

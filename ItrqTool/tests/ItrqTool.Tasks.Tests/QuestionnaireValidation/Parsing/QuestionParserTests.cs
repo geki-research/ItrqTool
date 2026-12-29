@@ -67,6 +67,25 @@ public sealed class QuestionParserTests
     }
 
     [Fact]
+    public void Parse_WithIdColumn_RowWithAnIdButNoText_IsAQuestion()
+    {
+        var rows = new List<ExcelRowStructure>
+        {
+            Row(1, ("C", "Operational Resilience")),
+            Row(2, ("C", "Continuity Planning")),
+            Row(3, ("N", "RES-01")),
+            Row(4, ("C", "   "), ("N", " ")),  // neither text nor id → skipped as before
+        };
+        var messages = new List<TaskMessage>();
+
+        var result = QuestionParser.Parse(rows, SingleSectionLayout(), ClqStyleFactory, messages, idColumn: "n");
+
+        result.Should().ContainSingle().Which.XrefId.Should().Be("RES-01");
+        messages.Should().ContainSingle().Which.Text.Should().StartWith("Row 4: ");
+        QuestionParser.Parse(rows, SingleSectionLayout(), ClqStyleFactory, messages).Should().BeEmpty();
+    }
+
+    [Fact]
     public void Parse_RowsOutsideSectionRange_AreSkipped()
     {
         // Section declares questions 3–5; rows above (none here) and below 5 are not questions.

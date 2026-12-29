@@ -91,7 +91,8 @@ public static class ClqV01Profile
             RunBaseline: (alignment, emitter) => ClqBaselineChecks.Run(
                 alignment, roleMap, config, emitter, previousXrefIdColumn, answerAllowedBlank: Listed),
             Extensions: [],
-            CrossYearByXrefIdOnly: true);
+            CrossYearByXrefIdOnly: true,
+            QuestionIdColumn: config.XrefIdColumn);
     }
 
     private static string? GetCellText(ExcelRowStructure row, string column)

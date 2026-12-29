@@ -11,7 +11,7 @@ namespace ItrqTool.Tasks.RiskLevelQuestionValidationV01;
 /// <para>
 /// The grouping key is the XrefId (column Q), which is repeated identically on every row of
 /// a question. A maximal run of contiguous rows with the same non-blank XrefId is one
-/// question. The other once-per-question fields are merged cells: their value sits on the
+/// question, unless a further row has a question number or text of its own: that starts a new one. The other once-per-question fields are merged cells: their value sits on the
 /// group's FIRST (top) row and reads blank on continuation rows, so they are read from the
 /// first row. The explanation triplet (I / J / K) is per-row and accumulated across the
 /// group in row order.
@@ -81,7 +81,12 @@ public static class RlqV01QuestionParser
                 continue;
             }
 
-            if (groupRows is not null && xref == groupXref)
+            // The number and text cells are merged over the question's rows, so a continuation row has neither. A
+            // row that repeats the id with a number or text of its own is another question with a duplicated id
+            // (user decision 2026-12-28); the identity checks report it.
+            var startsAQuestion = !string.IsNullOrWhiteSpace(GetCellText(row, config.QuestionNumberColumn))
+                                  || !string.IsNullOrWhiteSpace(GetCellText(row, config.TextColumn));
+            if (groupRows is not null && xref == groupXref && !startsAQuestion)
             {
                 groupRows.Add(row); // continuation row of the current question
             }

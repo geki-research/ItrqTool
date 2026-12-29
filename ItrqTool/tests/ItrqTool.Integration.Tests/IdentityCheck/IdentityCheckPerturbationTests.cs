@@ -127,6 +127,22 @@ public sealed class IdentityCheckPerturbationTests : IDisposable
             ("question", null, "R-023", "wording-changed"));
     }
 
+    // Two questions in adjacent rows carry one id: neither can be compared, and the report says so.
+    [Fact]
+    public async Task Rlq_AdjacentQuestionsWithOneId_AreReportedAsUnusable()
+    {
+        var v01 = RlqStructureLoader.Load(StructureJson("rlq-v01.json"));
+        var v02 = RlqStructureLoader.Load(StructureJson("rlq-v02.json"));
+        var previous = RlqQuestions(v01);
+        WriteRlq(Path_("current.xlsx"), v02, Edit(previous, 5, q => q with { Id = "R-004" }));
+        WriteRlq(Path_("previous.xlsx"), v01, previous);
+
+        var o = await RunAsync("RiskLevelQuestionIdentityCheck", Path_("current.xlsx"), Path_("previous.xlsx"),
+            "rlq-v02.json", "rlq-v01.json", _dir);
+
+        o.Report!.Unusable.Select(u => u.Row).Should().Equal(4, 5);
+    }
+
     [Fact]
     public async Task RlqEd_V01ToV02_RenumberedId()
     {

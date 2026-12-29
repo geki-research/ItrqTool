@@ -34,5 +34,8 @@ public sealed record ValidationPipelineProfile<T>(
     // How RunFromParsed(Gated) matches current and previous questions: true = by XrefId only
     // (XrefIdOnlyAligner; all CLQ and RLQ profiles, PO decisions 2026-12-21), false = AlignmentEngine's text-and-key
     // matching (no shipped profile). Profiles that enter pre-aligned (RunFromAlignedGated) are not affected.
-    bool CrossYearByXrefIdOnly = false
+    bool CrossYearByXrefIdOnly = false,
+    // CLQ: the XrefId column, so that a row whose question text was emptied but which still has its id is a
+    // question (user decision 2026-12-28). null = a row without question text is skipped.
+    string? QuestionIdColumn = null
 ) where T : class, IAlignmentIdentity;

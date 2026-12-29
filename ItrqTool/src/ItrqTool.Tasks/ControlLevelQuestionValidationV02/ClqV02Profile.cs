@@ -114,7 +114,8 @@ public static class ClqV02Profile
                     role:               "answer-stability",
                     column:             config.AnswerStabilityColumn),
             ],
-            CrossYearByXrefIdOnly: true);
+            CrossYearByXrefIdOnly: true,
+            QuestionIdColumn: config.XrefIdColumn);
     }
 
     private static string? GetCellText(ExcelRowStructure row, string column)

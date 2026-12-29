@@ -281,7 +281,7 @@ public sealed class ControlLevelQuestionValidationV02PrevV01Task : IWorkflowTask
         string path, IReadOnlyList<ExcelRowStructure> rows, ValidationPipelineProfile<T> profile, ICollection<TaskMessage> messages)
         where T : class, IAlignmentIdentity
     {
-        var parsed = QuestionParser.Parse(rows, profile.Layout, profile.RecordFactory, messages);
+        var parsed = QuestionParser.Parse(rows, profile.Layout, profile.RecordFactory, messages, profile.QuestionIdColumn);
         foreach (var (column, applyDv) in profile.DvRoles)
             parsed = DvPatcher.Patch(_structureReader, path, profile.SheetName, column, parsed, applyDv);
         return parsed;

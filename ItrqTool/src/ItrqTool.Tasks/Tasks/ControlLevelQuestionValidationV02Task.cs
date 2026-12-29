@@ -204,7 +204,7 @@ public sealed class ControlLevelQuestionValidationV02Task : IWorkflowTask
             {
                 var templateQuestions = QuestionParser.Parse(
                     templateRows,
-                    profile.Layout, profile.RecordFactory, new List<TaskMessage>());
+                    profile.Layout, profile.RecordFactory, new List<TaskMessage>(), profile.QuestionIdColumn);
                 if (HasCleanKeys(templateQuestions))
                 {
                     var unknown = allowedEmpty.NotIn(templateQuestions.Select(q => q.XrefId!));
