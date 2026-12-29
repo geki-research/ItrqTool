@@ -20,23 +20,38 @@ public sealed class KnownParametersTests
     {
         var errors = new List<string>();
         KnownParameters.AddUnknown(
-            new Dictionary<string, string> { ["b"] = "", ["x"] = "", ["a"] = "", ["A"] = "" }, ["a", "c"], errors, "b");
+            new Dictionary<string, string> { ["B"] = "", ["y"] = "", ["x"] = "", ["A"] = "" }, ["a", "c"], errors, "b");
 
         errors.Should().Equal(
-            "'A' is not a parameter of this task (known: a, c).",
-            "'x' is not a parameter of this task (known: a, c).");
+            "'x' is not a parameter of this task (known: a, c).",
+            "'y' is not a parameter of this task (known: a, c).");
     }
 
     [Theory]
     [InlineData("consistencyRuleFullFilename")]
     [InlineData("severityOverride")]
-    [InlineData("DeviationMinimumValue")]
+    [InlineData("deviationMinValue")]
     public void GdRlqSettings_MisspeltName_IsAnError(string name)
     {
         ValidationTaskSettings.TryParse(
                 new Dictionary<string, string> { ["deviationThreshold"] = "0.25", [name] = "1" }, withTriggers: false, out var settings)
             .Should().ContainSingle().Which.Should().StartWith($"'{name}' is not a parameter of this task");
         settings.Should().BeNull();
+    }
+
+    // The workflow loader keys the parameters case-insensitively, so another letter case is the same name.
+    [Fact]
+    public void Settings_OtherLetterCase_IsTheSameName()
+    {
+        ValidationTaskSettings.TryParse(
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["DeviationThreshold"] = "0.25" }, withTriggers: false, out var settings)
+            .Should().BeEmpty();
+        settings!.DeviationThreshold.Should().Be(0.25);
+
+        ValidationTaskSettings.TryParse(
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    { ["deviationThreshold"] = "0.25", ["MaterialChangeExplanationTriggers"] = "Yes" }, withTriggers: false, out _)
+            .Should().ContainSingle("the name this task rejects is reported once");
     }
 
     [Theory]

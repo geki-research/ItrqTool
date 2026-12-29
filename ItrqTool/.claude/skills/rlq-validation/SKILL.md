@@ -58,8 +58,8 @@ format and its rules are documented in the `identity-check` skill, which shares 
 `ToV02Config` map a file plus the settings to the unchanged `RlqV01Config` / `RlqV02Config` (parser,
 profile, patcher and checks are unchanged); `ToWorksheetSchema()` feeds the structure gate.
 
-- **Section names are not checked by validation** (user decision 2026-12-15, VCP: findings unchanged).
-  `expectedName` is used by the identity check only; v02's names are assumed equal to v01's.
+- **Section names stop the run** when a header row differs from its `expectedName` (user decision 2026-12-28; not checked
+  before), see "Section header stop".
 - Task settings: `QuestionnaireValidation/Config/ValidationTaskSettings` (shared with GD) — `deviationThreshold`
   (invariant decimal, finite, ≥ 0: a **relative fraction**, `0.25` = 25 %: a confidently-matched answer whose
   value moved by `|cur − prev| / |prev|` ≥ the fraction is flagged; WholeNumber/Decimal answers only;
@@ -259,7 +259,8 @@ requested format (F) and requested explanation (I) are compared the same way, ro
 `RlqExplanationRow` / `GdExplanationRow`), so an emptied cell counts although a merged value is carried down. RLQ pairs the
 rows of a question by position, GD by the full XrefId (`AuditorRowView.Key`). A text in a row only one workbook has is
 reported too: `(row missing; template row 10)` at the template's row, or `(no such row)`. So two questions with swapped ids
-give one finding per differing text, besides the row-shift finding.
+give one finding per differing text, besides the row-shift finding. Known limit of the pairing by position: when a middle
+row of a question is missing, its texts are compared with the next row's, and the last row is reported as missing.
 
 **New in v02 (the three exact-set additions):**
 

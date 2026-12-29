@@ -137,7 +137,7 @@ public sealed class GdV01PreviousStructurePerturbationTests
             report.Halted.Should().BeTrue();
             // The findings name the workbook that failed — the previous response, not the current one.
             GdV01Assert.Exactly(report.Findings,
-                new GdV01ExpectedFinding(ValidationCheck.Structure, FindingEvaluation.Fatal, report.Findings[0].CellAddresses,
+                new GdV01ExpectedFinding(ValidationCheck.Structure, FindingEvaluation.Fatal, "Q2",
                     "worksheet 'General Data' in workbook 'previous.xlsx' does not match"),
                 new GdV01ExpectedFinding(ValidationCheck.Structure, FindingEvaluation.Fatal, "D10",
                     "Section header in the previous response at D10 is blank"));

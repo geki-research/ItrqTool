@@ -80,12 +80,16 @@ public sealed class IsaDateOrderCheck : IExtensionCheck<IsaRow>
         }
     }
 
-    private static readonly string[] TextDateFormats =
+    private static readonly string[] TextDates =
     [
-        "d.M.yyyy", "d.M.yy", "d. M. yyyy", "yyyy-M-d", "yyyy/M/d", "d/M/yyyy", "M/d/yyyy", "d/M/yy", "d-M-yyyy",
+        "d.M.yyyy", "d.M.yy", "d. M. yyyy", "yyyy-M-d", "yyyy/M/d", "d/M/yyyy", "M/d/yyyy", "d/M/yy", "d-M-yyyy", "d-M-yy",
         "d MMM yyyy", "d MMMM yyyy", "d. MMM yyyy", "d. MMMM yyyy", "d-MMM-yyyy", "d-MMM-yy",
-        "MMM d, yyyy", "MMMM d, yyyy",
+        "MMM d, yyyy", "MMMM d, yyyy", "MMM d yyyy", "MMMM d yyyy",
     ];
+
+    // Each also with a time, as exports write it.
+    private static readonly string[] TextDateFormats =
+        [.. TextDates, .. TextDates.Select(f => f + " H:mm"), .. TextDates.Select(f => f + " H:mm:ss")];
 
     // English and German month names; de-AT for "Jänner".
     private static readonly CultureInfo[] TextDateCultures =

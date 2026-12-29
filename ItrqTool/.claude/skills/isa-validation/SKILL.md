@@ -87,7 +87,7 @@ year, with or without a cessation date. No current used row with the same name (
 → one finding per distinct name, naming last year's cell. Previous rows with a cessation date or without a
 name are not checked. Only a date counts as a cessation date (user decision 2026-12-28; before, any text did): a date
 cell, or a text in one of the fixed formats of `IsaDateOrderCheck.HoldsDate` (`31.12.2025`, `2025-12-31`, `31/12/2025`,
-`31 December 2025`, German month names). A row whose cessation cell repeats the column header is not an agreement.
+`31 December 2025`, German month names, each also with a time). A row whose cessation cell repeats the column header is not an agreement.
 
 Messages: `Missing data.` / `Missing data: the placeholder '…' was not replaced.`; not-conformant and
 rule-changed via `DvRuleMessages`; `The date of cessation at D5 (2020-01-01) is earlier than the date of

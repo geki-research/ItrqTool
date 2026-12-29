@@ -9,6 +9,7 @@ using ItrqTool.Infrastructure.Excel;
 using ItrqTool.Integration.Tests.GclV02;
 using ItrqTool.Tasks;
 using ItrqTool.Tasks.GrossCostsLossesValidation;
+using ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 using static ItrqTool.Integration.Tests.ValidationTasks.ValidationTrio;
 
 namespace ItrqTool.Integration.Tests.ValidationTasks;
@@ -62,8 +63,7 @@ public sealed class UnreadableListTests
     {
         var report = await Gd(version, current: List("L11", "#REF!$A$2:$A$16"));
 
-        report.Findings.Should().NotBeEmpty();
-        report.Findings.Should().OnlyContain(f => f.CellAddresses == "L11", Dump(report.Findings));
+        report.Findings.Select(f => (f.Check, f.CellAddresses)).Should().BeEquivalentTo(new[] { (ValidationCheck.FrozenConstraint, "L11"), (ValidationCheck.InputConformance, "L11") }, Dump(report.Findings));
     }
 
     [Theory]
@@ -180,4 +180,28 @@ public sealed class UnreadableListTests
 
         reads.Should().Be(expectedReads);
     }
+
+    // A workbook that can no longer be opened is not an unreadable list: it still ends the task.
+    [Theory]
+    [InlineData(true, "Lists!$A$1:$A$2")]
+    [InlineData(true, "SomeName")]
+    [InlineData(false, "Lists!$A$1:$A$2")]
+    [InlineData(false, "SomeName")]
+    public Task LockedOrMissingWorkbook_StillFails(bool exists, string source) => InTempDir<object?>(dir =>
+    {
+        var path = Path.Combine(dir, "response.xlsx");
+        if (exists)
+        {
+            using var wb = new XLWorkbook();
+            wb.AddWorksheet("Lists").Cell("A1").Value = "Yes";
+            wb.SaveAs(path);
+        }
+        using var locked = exists ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None) : null;
+
+        var resolve = () => DvRangeRefResolver.Resolve(
+            Reader(), path, "Sheet", ["a question"], _ => "List", _ => source, _ => null, (q, _) => q);
+
+        resolve.Should().Throw<Exception>();
+        return Task.FromResult<object?>(null);
+    });
 }

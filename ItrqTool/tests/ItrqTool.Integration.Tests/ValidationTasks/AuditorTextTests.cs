@@ -127,6 +127,23 @@ public sealed class AuditorTextTests
             Altered("I12", "requested explanation", "(no such row)", Request));
     }
 
+    // The parts of an id are compared trimmed, so a space after the colon is still the same row.
+    [Theory]
+    [InlineData(V01)]
+    [InlineData(V02)]
+    public async Task Gd_SpaceWithinTheId_IsTheSameRow(string version)
+    {
+        void Spaced(IXLWorksheet ws) => ws.Cell(version == V01 ? "Q11" : "R11").Value = "Q2: A-01";
+
+        (await Gd(version, Spaced)).Findings.Should().BeEmpty();
+
+        var report = await Gd(version,
+            ws => { Spaced(ws); ws.Cell("I11").Clear(XLClearOptions.Contents); ws.Cell("K11").Clear(XLClearOptions.Contents); },
+            ws => ws.Cell("I11").Value = Request);
+        GdV01Assert.Exactly(report.Findings,
+            Altered("I11", "requested explanation", Request, "(empty)"), Incomplete("K11"));
+    }
+
     // An answer only one workbook has is reported as such, not once more per text.
     [Fact]
     public async Task Gd_MissingAnswer_ItsTextsAreNotReported()

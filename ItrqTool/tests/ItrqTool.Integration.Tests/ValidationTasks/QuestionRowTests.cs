@@ -56,6 +56,25 @@ public sealed class QuestionRowTests
             findings.Should().OnlyContain(f => f.QuestionNumber == "1.1" && !string.IsNullOrWhiteSpace(f.QuestionText));
         });
 
+    // CLQ v02: the checks of the answer-stability column name the question, too.
+    [Fact]
+    public Task ClqV02_EmptiedQuestionText_TheStabilityFindingNamesTheQuestion() =>
+        ClqCrossVersionFixture.With(V02, async t =>
+        {
+            ClqCrossVersionFixture.Edit(t.CurrentPath, ws =>
+            {
+                ws.Cell("D6").Clear(XLClearOptions.Contents);
+                ws.Cell("K6").Clear(XLClearOptions.Contents);
+            });
+
+            var findings = (await t.Run()).Findings;
+
+            GdV01Assert.Exactly(findings,
+                new GdV01ExpectedFinding(ValidationCheck.FrozenValue, FindingEvaluation.Warning, "D6", "question text"),
+                new GdV01ExpectedFinding(ValidationCheck.MissingResponse, FindingEvaluation.Error, "K6", "is empty"));
+            findings.Should().OnlyContain(f => f.QuestionNumber == "1.1" && !string.IsNullOrWhiteSpace(f.QuestionText));
+        });
+
     // CLQ: last year's text cell is empty, its id and answer are there. The years are matched by id.
     [Theory]
     [InlineData(V01)]

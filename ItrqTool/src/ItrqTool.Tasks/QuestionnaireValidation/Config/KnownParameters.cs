@@ -3,7 +3,8 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 /// <summary>
 /// The parameter names a validation or identity-check node may carry. A name the task does not know stops the
 /// task (user decision 2026-12-28): ignoring it would switch an optional check off without a word, e.g. a
-/// misspelt <c>consistencyRulesFullFilename</c>. Names are case-sensitive, as everywhere in the workflow file.
+/// misspelt <c>consistencyRulesFullFilename</c>. Letter case doesn't matter, as in the workflow
+/// loader, which keys the parameters case-insensitively.
 /// </summary>
 public static class KnownParameters
 {
@@ -51,7 +52,8 @@ public static class KnownParameters
         ArgumentNullException.ThrowIfNull(known);
         ArgumentNullException.ThrowIfNull(errors);
         foreach (var name in parameters.Keys
-                     .Where(k => !known.Contains(k, StringComparer.Ordinal) && !reportedElsewhere.Contains(k, StringComparer.Ordinal))
+                     .Where(k => !known.Contains(k, StringComparer.OrdinalIgnoreCase)
+                                 && !reportedElsewhere.Contains(k, StringComparer.OrdinalIgnoreCase))
                      .Order(StringComparer.Ordinal))
             errors.Add($"'{name}' is not a parameter of this task (known: {string.Join(", ", known)}).");
     }

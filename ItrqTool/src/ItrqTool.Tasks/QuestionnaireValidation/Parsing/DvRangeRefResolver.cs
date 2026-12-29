@@ -106,10 +106,19 @@ public static class DvRangeRefResolver
                     return null;
             }
         }
-        catch (Exception ex) when (ex is not (IOException or UnauthorizedAccessException or OperationCanceledException))
+        catch (Exception ex) when (!IsFileAccessOrCancellation(ex))
         {
             return null;
         }
+    }
+
+    // The reader wraps a failure to open the workbook (locked, deleted), so the causes are looked at too.
+    private static bool IsFileAccessOrCancellation(Exception? ex)
+    {
+        for (; ex is not null; ex = ex.InnerException)
+            if (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+                return true;
+        return false;
     }
 
     // Parses a (=-stripped, trimmed) DV range-ref formula into (sheetName, a1Range).

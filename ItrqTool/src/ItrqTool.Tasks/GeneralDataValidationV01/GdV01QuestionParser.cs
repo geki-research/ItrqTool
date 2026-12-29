@@ -139,7 +139,7 @@ public static class GdV01QuestionParser
                 Previous:  GetCellText(row, config.PreviousExplanationColumn),
                 Current:   GetCellText(row, config.CurrentExplanationColumn),
                 RowNumber: row.RowNumber,
-                FullXrefId: full,
+                FullXrefId: string.Join(':', full.Split(':').Select(s => s.Trim())),   // ids are compared trimmed
                 Auditor: new AuditorCells(cText, GetCellText(row, config.GuidanceColumn), GetCellText(row, config.RequestedTypeColumn))));
         }
 

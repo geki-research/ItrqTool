@@ -98,21 +98,21 @@ public static class ClqV02Profile
                 alignment, roleMap, config, emitter, previousXrefIdColumn, answerAllowedBlank: Listed),
             Extensions:
             [
-                new RequiredInputCell<ClqV02Question>(
+                new ClqV02NamedByTemplate(new RequiredInputCell<ClqV02Question>(
                     valueSelector:      q => q.AnswerStability,
                     providedBySelector: q => q.ProvidedBy,
                     role:               "answer-stability",
                     column:             config.AnswerStabilityColumn,
                     allowed:            config.AllowedStabilityAnswers,
-                    allowedBlank:       Listed),
-                new FrozenConstraintCell<ClqV02Question>(
+                    allowedBlank:       Listed)),
+                new ClqV02NamedByTemplate(new FrozenConstraintCell<ClqV02Question>(
                     dvTypeSelector:     q => q.AnswerStabilityDvType,
                     dvOperatorSelector: q => q.AnswerStabilityDvOperator,
                     dvFormulaSelector:  q => q.AnswerStabilityDvFormula,
                     dvFormula2Selector: q => q.AnswerStabilityDvFormula2,
                     providedBySelector: q => q.ProvidedBy,
                     role:               "answer-stability",
-                    column:             config.AnswerStabilityColumn),
+                    column:             config.AnswerStabilityColumn)),
             ],
             CrossYearByXrefIdOnly: true,
             QuestionIdColumn: config.XrefIdColumn);

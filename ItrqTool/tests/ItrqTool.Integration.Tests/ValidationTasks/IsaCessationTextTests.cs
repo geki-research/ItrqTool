@@ -35,6 +35,9 @@ public sealed class IsaCessationTextTests
     [InlineData("31. Dezember 2024")]
     [InlineData("5. Jänner 2025")]
     [InlineData(" 31.12.2024 ")]
+    [InlineData("31.12.2024 00:00")]
+    [InlineData("2024-12-31 00:00:00")]
+    [InlineData("December 31 2024")]
     public async Task ADateEnteredAsText_EndsTheAgreement(string text)
     {
         var report = await Isa(previous: ws => ws.Cell("D6").Value = text);
