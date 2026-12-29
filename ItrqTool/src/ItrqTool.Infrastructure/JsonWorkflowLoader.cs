@@ -49,7 +49,10 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
 
         var workflows = new List<WorkflowDefinition>();
         var failures = new List<WorkflowLoadFailure>();
-        var seenIdentities = new HashSet<string>(StringComparer.Ordinal);
+        // Windows folder names ignore case, so identities do too: both workflows would use one working folder.
+        var loadedFrom = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // Also the workflows with an error of their own: results of an earlier run may still be in their folder.
+        var allIdentities = new List<(string FilePath, IReadOnlyList<string> Segments)>();
 
         var files = Directory
             .GetFiles(_workflowsDirectoryPath, "*.json", SearchOption.TopDirectoryOnly)
@@ -61,15 +64,18 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
             try
             {
                 var definition = ParseFile(filePath);
+                allIdentities.Add((filePath, definition.IdentitySegments));
                 _ = new WorkflowGraph(definition);
                 ValidateResolvedPathLength(definition, _workflowDataRoot);
 
-                if (!seenIdentities.Add(definition.IdentityKey))
+                if (!loadedFrom.TryAdd(definition.IdentityKey, filePath))
                 {
                     failures.Add(new WorkflowLoadFailure(
                         filePath,
                         $"Duplicate workflow identity '{definition.HierarchicalPath}' / '{definition.Name}' " +
-                        "(already defined by an earlier file); each (hierarchicalPath, name) must be unique."));
+                        $"(already defined by '{Path.GetFileName(loadedFrom[definition.IdentityKey])}'); each " +
+                        "(hierarchicalPath, name) must be unique; upper and lower case count as equal, because both " +
+                        "workflows would use the same working folder."));
                     continue;
                 }
 
@@ -82,7 +88,40 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
             }
         }
 
+        RejectFoldersThatContainOthers(workflows, failures, allIdentities);
+
         return new WorkflowLoadResult(workflows, failures);
+    }
+
+    // The first task of a run empties the workflow's working folder, subfolders included. A workflow whose folder
+    // contains another one's (path "A", name "B" and path "A:B", name "C") would delete the results in there. Only the
+    // outer one is refused: the inner ones harm nobody.
+    private void RejectFoldersThatContainOthers(
+        List<WorkflowDefinition> workflows,
+        List<WorkflowLoadFailure> failures,
+        IReadOnlyList<(string FilePath, IReadOnlyList<string> Segments)> allIdentities)
+    {
+        foreach (var outer in workflows.ToList())
+        {
+            var folder = outer.IdentitySegments;
+            var inside = allIdentities
+                .Where(other => other.Segments.Count > folder.Count &&
+                                other.Segments.Take(folder.Count).SequenceEqual(folder, StringComparer.OrdinalIgnoreCase))
+                .Select(other => $"'{other.Segments[^1]}' ({Path.GetFileName(other.FilePath)})")
+                .ToList();
+            if (inside.Count == 0)
+                continue;
+
+            var message =
+                $"The working folder '{string.Join('\\', folder)}' of this workflow contains the folder of " +
+                $"{string.Join(", ", inside)}. Running this workflow would delete the results in there, so it is not " +
+                "loaded. Change its hierarchicalPath or name.";
+            _logger.LogWarning("Workflow '{FilePath}' is not loaded: {Reason}", outer.SourceFilePath, message);
+            workflows.Remove(outer);
+            failures.Add(new WorkflowLoadFailure(outer.SourceFilePath!, message));
+        }
+
+        failures.Sort((a, b) => string.CompareOrdinal(Path.GetFileName(a.FilePath), Path.GetFileName(b.FilePath)));
     }
 
     public string? Check(string text, string filePath)
@@ -170,46 +209,13 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
         };
     }
 
-    // Windows-illegal filename characters (superset of the original '/','\','.' check).
-    private static readonly char[] IllegalPathChars = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
-
-    private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-    };
-
-    // Returns null when the segment is filesystem-legal; otherwise a human-readable reason.
-    private static string? DescribeSegmentViolation(string segment)
-    {
-        if (string.IsNullOrWhiteSpace(segment))
-            return "is an empty segment";
-
-        foreach (var c in segment)
-        {
-            if (c < ' ')
-                return "contains a control character";
-            if (Array.IndexOf(IllegalPathChars, c) >= 0)
-                return $"contains an illegal path character ('{c}')";
-        }
-
-        if (segment[^1] is '.' or ' ')
-            return "ends with a trailing '.' or space";
-
-        var dotIndex = segment.IndexOf('.');
-        var baseName = dotIndex >= 0 ? segment[..dotIndex] : segment;
-        if (ReservedDeviceNames.Contains(baseName))
-            return $"is a reserved device name ('{baseName}')";
-
-        return null;
-    }
+    private const string EmptySegment = "is an empty segment";
 
     private static void ValidateIdSegments(string id)
     {
         foreach (var segment in id.Split(':'))
         {
-            var violation = DescribeSegmentViolation(segment);
+            var violation = FileNameRule.DescribeViolation(segment, EmptySegment);
             if (violation is not null)
                 throw new ArgumentException(
                     $"Workflow hierarchicalPath '{id}' segment '{segment}' {violation}.");
@@ -218,7 +224,7 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
 
     private static void ValidateNameSegment(string name)
     {
-        var violation = DescribeSegmentViolation(name);
+        var violation = FileNameRule.DescribeViolation(name, EmptySegment);
         if (violation is not null)
             throw new ArgumentException($"Workflow name '{name}' {violation}.");
     }

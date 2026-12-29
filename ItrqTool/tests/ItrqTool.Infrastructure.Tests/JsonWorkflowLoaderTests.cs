@@ -696,6 +696,97 @@ public sealed class JsonWorkflowLoaderTests
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
 
+    // ── Working folders: one per workflow, none inside another ─────────────────
+
+    /// <summary>Writes one file per (file name, hierarchicalPath, name) and loads the folder.</summary>
+    private static WorkflowLoadResult LoadFolder(params (string File, string Path, string Name)[] workflows)
+    {
+        var dir = TestWorkDir();
+        Directory.CreateDirectory(dir);
+        try
+        {
+            foreach (var (file, path, name) in workflows)
+                File.WriteAllText(Path.Combine(dir, file),
+                    $$"""{"hierarchicalPath": "{{path}}", "name": "{{name}}", "tasks": []}""");
+            return Loader(dir).LoadAll();
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void LoadAll_IdentitiesThatDifferOnlyInCase_SecondFileFailsNamingTheFirst()
+    {
+        var result = LoadFolder(
+            ("a.json", "Audit:Stage 0", "RLQ Validation"),
+            ("b.json", "Audit:stage 0", "RLQ validation"));
+
+        result.Workflows.Should().ContainSingle().Which.HierarchicalPath.Should().Be("Audit:Stage 0");
+        var failure = result.Failures.Should().ContainSingle().Subject;
+        Path.GetFileName(failure.FilePath).Should().Be("b.json");
+        failure.ErrorMessage.Should().Contain("Duplicate workflow identity").And.Contain("a.json");
+    }
+
+    // Running the outer workflow would delete the results of the ones inside, so only the outer one is refused.
+    [Theory]
+    [InlineData("a-outer.json")]
+    [InlineData("z-outer.json")]
+    public void LoadAll_WorkflowFolderContainsOthers_OnlyTheOuterOneFails(string outerFile)
+    {
+        var result = LoadFolder(
+            (outerFile, "ITRQ", "Stage 0"),
+            ("b.json", "ITRQ:Stage 0", "RLQ Validation"),
+            ("c.json", "ITRQ:stage 0:Part 1", "CLQ Validation"),
+            ("d.json", "ITRQ", "Stage 1"));
+
+        result.Workflows.Select(w => w.Name).Should().BeEquivalentTo("RLQ Validation", "CLQ Validation", "Stage 1");
+        var failure = result.Failures.Should().ContainSingle().Subject;
+        Path.GetFileName(failure.FilePath).Should().Be(outerFile);
+        failure.ErrorMessage.Should().Contain("b.json").And.Contain("c.json").And.NotContain("d.json");
+    }
+
+    [Fact]
+    public void LoadAll_ThreeLevels_EveryFolderThatContainsAnotherFails()
+    {
+        var result = LoadFolder(("a.json", "A", "B"), ("b.json", "A:B", "C"), ("c.json", "A:B:C", "D"));
+
+        result.Workflows.Should().ContainSingle().Which.Name.Should().Be("D");
+        result.Failures.Select(f => Path.GetFileName(f.FilePath)).Should().BeEquivalentTo("a.json", "b.json");
+    }
+
+    [Fact]
+    public void LoadAll_InnerWorkflowHasAnErrorOfItsOwn_OuterOneStillFails()
+    {
+        var dir = TestWorkDir();
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "outer.json"),
+                """{"hierarchicalPath": "ITRQ", "name": "Stage 0", "tasks": []}""");
+            File.WriteAllText(Path.Combine(dir, "inner.json"),
+                """{"hierarchicalPath": "ITRQ:Stage 0", "name": "RLQ", "tasks": [{"id": "a", "type": "T", "inputs": {"in": "ghost.out"}, "outputs": {}}]}""");
+
+            var result = Loader(dir).LoadAll();
+
+            result.Workflows.Should().BeEmpty();
+            result.Failures.Should().HaveCount(2);
+            result.Failures.Single(f => f.FilePath.EndsWith("outer.json")).ErrorMessage
+                .Should().Contain("inner.json", "its results may still be there from an earlier run");
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void LoadAll_SimilarFolderNames_AreNotNested()
+    {
+        var result = LoadFolder(
+            ("a.json", "ITRQ", "Stage 1"),
+            ("b.json", "ITRQ:Stage 10", "RLQ"),
+            ("c.json", "ITRQ:Stage 1 old", "RLQ"));
+
+        result.Failures.Should().BeEmpty();
+        result.Workflows.Should().HaveCount(3);
+    }
+
     // ── Filesystem hardening — segment legality (BL-061) ───────────────────────
 
     [Fact]
