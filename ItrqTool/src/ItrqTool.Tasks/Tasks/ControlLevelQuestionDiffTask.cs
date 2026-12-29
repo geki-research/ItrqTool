@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
 using ItrqTool.Domain.Reporting;
@@ -12,11 +11,6 @@ namespace ItrqTool.Tasks;
 public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
 {
     private const string DefaultReportTitle = "Control Level Questions Diff Report";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
 
     private readonly IExcelStructureReader _structureReader;
     private readonly IHtmlReportWriter _htmlReportWriter;
@@ -91,7 +85,7 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
             // hard error. Intercept it at the deserialization site, before the Change-2 branch,
             // so null never falls through to the zero-content Warning.
             var previousConfigJson = await File.ReadAllTextAsync(previousConfigPath, ct);
-            var previousConfig = JsonSerializer.Deserialize<ControlLevelQuestionsConfig>(previousConfigJson, JsonOptions);
+            var previousConfig = DiffLayoutFile.Parse<ControlLevelQuestionsConfig>(previousConfigJson, previousConfigPath);
             if (previousConfig is null)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -101,7 +95,7 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
             }
 
             var currentConfigJson = await File.ReadAllTextAsync(currentConfigPath, ct);
-            var currentConfig = JsonSerializer.Deserialize<ControlLevelQuestionsConfig>(currentConfigJson, JsonOptions);
+            var currentConfig = DiffLayoutFile.Parse<ControlLevelQuestionsConfig>(currentConfigJson, currentConfigPath);
             if (currentConfig is null)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -123,31 +117,48 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
 
             // 5. Read workbook rows
             _logger.LogInformation("Reading previous workbook: {Path}", previousPath);
-            var previousRows = _structureReader.ReadRows(previousPath, previousConfig.SheetName);
+            var previousSheet = Source("Previous", previousPath, previousConfig);
+            var previousRows = DiffSheetReader.ReadRows(_structureReader, previousSheet);
 
             _logger.LogInformation("Reading current workbook: {Path}", currentPath);
-            var currentRows = _structureReader.ReadRows(currentPath, currentConfig.SheetName);
+            var currentSheet = Source("Current", currentPath, currentConfig);
+            var currentRows = DiffSheetReader.ReadRows(_structureReader, currentSheet);
+
+            ct.ThrowIfCancellationRequested();
+
+            // What cannot be compared (warnings) and what is not compared (notices) goes into the messages and
+            // the report alike.
+            var warnings = new List<string>();
+            var notices = new List<string>();
+            var previousLists = DiffSheetReader.ReadLists(_structureReader, previousSheet, previousRows, warnings);
+            var currentLists = DiffSheetReader.ReadLists(_structureReader, currentSheet, currentRows, warnings);
+            var additionalNames = DiffSheetReader.PairAdditionalColumns(previousConfig, currentConfig, notices);
+            notices.AddRange(DiffSheetReader.FindUncovered(
+                _structureReader, previousSheet, previousRows, currentSheet, currentRows));
+            messages.AddRange(DiffReportMapping.Messages(warnings, notices));
 
             ct.ThrowIfCancellationRequested();
 
             // 6. Parse rows into AuditQuestion lists. Each parser surfaces config↔workbook
             // mismatches (uncovered content, expected-but-unusable question rows) into the
             // shared message list; these colour the live log but do NOT fail the task.
-            var previousQuestions = ParseQuestions(previousRows, previousConfig, messages);
-            var currentQuestions = ParseQuestions(currentRows, currentConfig, messages);
+            var previousQuestions = ParseQuestions(
+                previousRows, previousConfig, messages, previousLists, additionalNames);
+            var currentQuestions = ParseQuestions(
+                currentRows, currentConfig, messages, currentLists, additionalNames);
 
             _logger.LogInformation("Parsed {PreviousCount} questions from previous workbook.", previousQuestions.Count);
             _logger.LogInformation("Parsed {CurrentCount} questions from current workbook.", currentQuestions.Count);
 
             // 7. Diff
             _logger.LogInformation("Running QuestionDiffEngine.");
-            var diff = QuestionDiffEngine.Diff(previousQuestions, currentQuestions);
+            var diff = QuestionDiffEngine.Diff(previousQuestions, currentQuestions, ct);
 
             ct.ThrowIfCancellationRequested();
 
             // 8. Build and write report
             var reportPath = ctx.OutputPaths["report"];
-            var reportData = BuildReportData(reportTitle, previousPath, currentPath, diff);
+            var reportData = BuildReportData(reportTitle, previousPath, currentPath, diff, [.. warnings, .. notices]);
             _htmlReportWriter.WriteReport(reportData, reportPath);
 
             // 9. Curated messages
@@ -174,6 +185,15 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
 
     // ── helpers ────────────────────────────────────────────────────────────────
 
+    private static DiffSheetSource Source(string label, string path, ControlLevelQuestionsConfig config)
+    {
+        var headers = config.ChapterRows.Concat(config.ParsedSections.Select(s => s.SectionRow)).ToHashSet();
+        var questions = config.ParsedSections
+            .SelectMany(s => Enumerable.Range(s.FirstQuestionRow, s.LastQuestionRow - s.FirstQuestionRow + 1))
+            .Where(r => !headers.Contains(r)).ToHashSet();
+        return new DiffSheetSource(label, path, config.SheetName, config, questions, headers);
+    }
+
     private static bool TryGetParam(TaskExecutionContext ctx, string key, out string value)
     {
         if (ctx.Parameters.TryGetValue(key, out var v) && !string.IsNullOrEmpty(v))
@@ -188,7 +208,9 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
     private static IReadOnlyList<AuditQuestion> ParseQuestions(
         IReadOnlyList<ExcelRowStructure> rows,
         ControlLevelQuestionsConfig config,
-        ICollection<TaskMessage> messages)
+        ICollection<TaskMessage> messages,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> lists,
+        IReadOnlyList<string> additionalNames)
     {
         var parsedSections = config.ParsedSections; // throws FormatException on bad config
         var chapterSet = new HashSet<int>(config.ChapterRows);
@@ -218,18 +240,9 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
             var section = parsedSections.FirstOrDefault(s =>
                 row.RowNumber >= s.FirstQuestionRow && row.RowNumber <= s.LastQuestionRow);
 
-            // Drop 2: row outside every declared section. The config under-specifies the
-            // workbook — surface a Warning only when the row actually carries content,
-            // so blank spacer rows don't flood the log.
+            // A row outside every declared section is not compared; FindUncovered reports that it is there.
             if (section is null)
-            {
-                if (RowHasContent(row))
-                    messages.Add(new(MessageSeverity.Warning,
-                        $"Row {row.RowNumber}: populated content lies outside every declared " +
-                        "section range and is not included in the diff.",
-                        DateTimeOffset.Now));
                 continue;
-            }
 
             var sectionLabel = SectionLabel(section, headerText);
 
@@ -259,15 +272,10 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
             var chapterText = chapterRow > 0 && headerText.TryGetValue(chapterRow, out var ct) ? ct : "";
             var sectionText = headerText.TryGetValue(section.SectionRow, out var st) ? st : "";
 
-            row.CellsByColumn.TryGetValue(inputCol, out var inputCell);
-            string? dvType     = inputCell?.DataValidationType;
-            string? dvFormula  = inputCell?.DataValidationFormula;
-            string? cfOperator = inputCell?.ConditionalFormattingOperator;
-            string? dvOperator = inputCell?.DataValidationOperator;
-            string? dvFormula2 = inputCell?.DataValidationFormula2;
-            string? cfType     = inputCell?.ConditionalFormattingType;
-            string? cfValue    = inputCell?.ConditionalFormattingValue;
-            string? cfValue2   = inputCell?.ConditionalFormattingValue2;
+            var cells = new List<DiffCell>();
+            if (DiffCells.From(DiffCells.Answer, 0, inputCol, row, lists) is { } answerCell)
+                cells.Add(answerCell);
+            cells.AddRange(DiffSheetReader.AdditionalCells(config, additionalNames, 0, row, lists));
 
             questions.Add(new AuditQuestion(
                 chapterText,
@@ -276,14 +284,7 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
                 originalText,
                 AuditQuestion.ExtractNumber(originalText),
                 row.RowNumber,
-                dvType,
-                dvFormula,
-                cfOperator,
-                dvOperator,
-                dvFormula2,
-                cfType,
-                cfValue,
-                cfValue2));
+                cells));
         }
 
         // Missing-row symmetry (#11): the sheet-walk above is sheet-driven — it can only see
@@ -314,10 +315,6 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
         return questions;
     }
 
-    // A row "has content" if any of its cells carries a non-blank text value.
-    private static bool RowHasContent(ExcelRowStructure row) =>
-        row.CellsByColumn.Values.Any(c => !string.IsNullOrWhiteSpace(c.TextValue));
-
     // Operator-facing label for a section: its header text when available, else its row.
     private static string SectionLabel(SectionDefinition section, IReadOnlyDictionary<int, string> headerText) =>
         headerText.TryGetValue(section.SectionRow, out var st) && !string.IsNullOrWhiteSpace(st)
@@ -328,7 +325,8 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
         string title,
         string previousWorkbookPath,
         string currentWorkbookPath,
-        DiffResult diff)
+        DiffResult diff,
+        IReadOnlyList<string> notices)
     {
         var added = diff.Added
             .Select(a => new HtmlDiffQuestion(
@@ -337,8 +335,7 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
                 a.Question.SectionName,
                 a.Question.RowNumber,
                 a.Question.QuestionText,
-                DvDisplayFormatter.FormatFull(a.Question.DvType, a.Question.DvOperator, a.Question.DvFormula, a.Question.DvFormula2),
-                CfDisplayFormatter.Format(a.Question.CfType, a.Question.CfOperator, a.Question.CfValue, a.Question.CfValue2)))
+                DiffReportMapping.Cells(a.Question.Cells)))
             .ToList();
 
         var removed = diff.Removed
@@ -348,8 +345,7 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
                 r.Question.SectionName,
                 r.Question.RowNumber,
                 r.Question.QuestionText,
-                DvDisplayFormatter.FormatFull(r.Question.DvType, r.Question.DvOperator, r.Question.DvFormula, r.Question.DvFormula2),
-                CfDisplayFormatter.Format(r.Question.CfType, r.Question.CfOperator, r.Question.CfValue, r.Question.CfValue2)))
+                DiffReportMapping.Cells(r.Question.Cells)))
             .ToList();
 
         var changed = diff.Changed
@@ -360,32 +356,32 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
                 CurrentRowNumber:     c.NewQuestion.RowNumber,
                 PreviousNumber:       c.OldQuestion.QuestionNumber,
                 CurrentNumber:        c.NewQuestion.QuestionNumber,
-                c.OldQuestion.QuestionText,
-                c.NewQuestion.QuestionText,
+                ShownText(c, c.OldQuestion),
+                ShownText(c, c.NewQuestion),
                 c.SimilarityScore,
                 SecondBestSimilarity: c.SecondBestSimilarity,
-                OldDvDisplay: DvDisplayFormatter.FormatFull(c.OldQuestion.DvType, c.OldQuestion.DvOperator, c.OldQuestion.DvFormula, c.OldQuestion.DvFormula2),
-                NewDvDisplay: DvDisplayFormatter.FormatFull(c.NewQuestion.DvType, c.NewQuestion.DvOperator, c.NewQuestion.DvFormula, c.NewQuestion.DvFormula2),
-                OldCfDisplay: CfDisplayFormatter.Format(c.OldQuestion.CfType, c.OldQuestion.CfOperator, c.OldQuestion.CfValue, c.OldQuestion.CfValue2),
-                NewCfDisplay: CfDisplayFormatter.Format(c.NewQuestion.CfType, c.NewQuestion.CfOperator, c.NewQuestion.CfValue, c.NewQuestion.CfValue2),
                 TextChanged:   c.TextChanged,
                 NumberChanged: c.NumberChanged,
-                DvChanged:     c.DvChanged,
-                CfChanged:     c.CfChanged))
+                CellChanges:   DiffReportMapping.Changes(c.CellChanges),
+                CurrentChapter: DiffReportMapping.IfDifferent(c.NewQuestion.ChapterName, c.OldQuestion.ChapterName),
+                CurrentSection: DiffReportMapping.IfDifferent(c.NewQuestion.SectionName, c.OldQuestion.SectionName),
+                ChapterChanged: c.ChapterChanged,
+                SectionChanged: c.SectionChanged))
             .ToList();
 
         var unchanged = diff.Unchanged
             .Select(u => new HtmlDiffUnchangedQuestion(
                 u.Question.ChapterName,
                 u.Question.SectionName,
-                u.PreviousRowNumber,
+                u.PreviousQuestion.RowNumber,
                 u.Question.RowNumber,
                 u.Question.QuestionNumber,
                 u.Question.QuestionText,
-                DvDisplayFormatter.FormatFull(u.Question.DvType, u.Question.DvOperator, u.Question.DvFormula, u.Question.DvFormula2),
-                CfDisplayFormatter.Format(u.Question.CfType, u.Question.CfOperator, u.Question.CfValue, u.Question.CfValue2),
+                DiffReportMapping.Cells(u.Question.Cells),
                 SimilarityScore:      1.0,
-                SecondBestSimilarity: u.SecondBestSimilarity))
+                SecondBestSimilarity: u.SecondBestSimilarity,
+                PreviousChapter:      DiffReportMapping.IfDifferent(u.PreviousQuestion.ChapterName, u.Question.ChapterName),
+                PreviousSection:      DiffReportMapping.IfDifferent(u.PreviousQuestion.SectionName, u.Question.SectionName)))
             .ToList();
 
         return new HtmlDiffReportData(
@@ -396,6 +392,16 @@ public sealed class ControlLevelQuestionDiffTask : IWorkflowTask
             added,
             removed,
             changed,
-            unchanged);
+            unchanged,
+            [.. DiffReportMapping.Renames("Chapter", diff.RenamedChapters),
+             .. DiffReportMapping.Renames("Section", diff.RenamedSections)],
+            notices);
     }
+
+    // The text without its number, which has a column of its own; the whole cell text when only the part
+    // around the number differs.
+    private static string ShownText(ChangedQuestion change, AuditQuestion question)
+        => change.TextChanged && DiffText.Same(change.OldQuestion.QuestionText, change.NewQuestion.QuestionText)
+            ? question.OriginalText
+            : question.QuestionText;
 }

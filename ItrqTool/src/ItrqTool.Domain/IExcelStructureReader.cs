@@ -70,5 +70,17 @@ public record ExcelCellStructure(
     string? ConditionalFormattingValue2 = null,
     // Cell's locale-safe native CLR value (double for numeric, string for text, DateTime, bool, null for blank/error).
     // Payload for typed inject writes.
-    object? NativeValue = null
+    object? NativeValue = null,
+    // Every conditional format that applies to the cell, in priority order; the ConditionalFormatting*
+    // members above describe the first one only. Null when the reader found none.
+    IReadOnlyList<ExcelConditionalFormat>? ConditionalFormats = null,
+    // True when a merged cell above or to the left covers this cell: nobody can see or fill it, so a rule
+    // left on it has no effect.
+    bool IsCoveredByMerge = false
 );
+
+/// <summary>
+/// One conditional format of a cell: the ClosedXML names of its type and operator (the operator is
+/// meaningful for type "CellIs" only) and its comparison values.
+/// </summary>
+public sealed record ExcelConditionalFormat(string? Type, string? Operator, string? Value, string? Value2);

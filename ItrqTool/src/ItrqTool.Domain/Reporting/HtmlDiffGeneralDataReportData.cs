@@ -12,7 +12,11 @@ public record HtmlDiffGeneralDataReportData(
     IReadOnlyList<HtmlDiffGeneralDataQuestion>           Added,
     IReadOnlyList<HtmlDiffGeneralDataQuestion>           Removed,
     IReadOnlyList<HtmlDiffGeneralDataChangedQuestion>    Changed,
-    IReadOnlyList<HtmlDiffGeneralDataUnchangedQuestion>  Unchanged
+    IReadOnlyList<HtmlDiffGeneralDataUnchangedQuestion>  Unchanged,
+    IReadOnlyList<HtmlDiffRename>? Renames = null,
+    IReadOnlyList<string>?         Notices = null,         // what the comparison does not cover
+    string PreviousExplanationColumn = "G",
+    string CurrentExplanationColumn  = "G"
 );
 
 /// <summary>
@@ -26,7 +30,8 @@ public record HtmlDiffGeneralDataQuestion(
     string  QuestionText,
     IReadOnlyList<string> RowNumberLabels,           // per-row column B; length = rowspan
     IReadOnlyList<HtmlDiffGeneralDataAnswerCell> AnswerCells,
-    IReadOnlyList<HtmlDiffGeneralDataExplanationCell> ExplanationCells
+    IReadOnlyList<HtmlDiffGeneralDataExplanationCell> ExplanationCells,
+    IReadOnlyList<HtmlDiffCell>? OtherCells = null   // further rows' number and text, additional columns
 );
 
 public record HtmlDiffGeneralDataAnswerCell(
@@ -58,12 +63,15 @@ public record HtmlDiffGeneralDataChangedQuestion(
     string  NewText,
     double  SimilarityScore,
     double? SecondBestSimilarity,
-    bool    TextChanged,                             // base similarity < 1.0 on QuestionText
+    bool    TextChanged,                             // differs in more than its line-break style
     bool    NumberChanged,
     bool    AnswerCellsChanged,                      // AnswerCellChanges is non-empty
     bool    ExplanationCellsChanged,                 // ExplanationCellChanges is non-empty
     IReadOnlyList<HtmlDiffAnswerCellChange>      AnswerCellChanges,
-    IReadOnlyList<HtmlDiffExplanationCellChange> ExplanationCellChanges
+    IReadOnlyList<HtmlDiffExplanationCellChange> ExplanationCellChanges,
+    IReadOnlyList<HtmlDiffCellChange>? OtherCellChanges = null,
+    string? CurrentSection = null,                   // null: same name as in the previous year
+    bool    SectionChanged = false                   // moved; stays false when the section was only renamed
 );
 
 /// <summary>
@@ -116,5 +124,7 @@ public record HtmlDiffGeneralDataUnchangedQuestion(
     IReadOnlyList<HtmlDiffGeneralDataAnswerCell> AnswerCells,
     IReadOnlyList<HtmlDiffGeneralDataExplanationCell> ExplanationCells,
     double  SimilarityScore,                         // always 1.0
-    double? SecondBestSimilarity
+    double? SecondBestSimilarity,
+    IReadOnlyList<HtmlDiffCell>? OtherCells = null,
+    string? PreviousSection = null                   // null: same name in both years
 );

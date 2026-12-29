@@ -1,4 +1,4 @@
-using ItrqTool.Tasks.GeneralDataDiff;
+using ItrqTool.Tasks.Shared;
 
 namespace ItrqTool.Tasks.GeneralDataInject;
 
@@ -8,14 +8,13 @@ namespace ItrqTool.Tasks.GeneralDataInject;
 /// here, so the two can never drift apart on what "identical" means.
 /// </summary>
 /// <remarks>
-/// It delegates scoring to the <see cref="ItrqTool.Tasks.GeneralDataDiff"/> copy of
-/// <c>TextSimilarity</c> — the same-domain copy the GD-diff precedent itself uses, and the one
-/// with a dedicated test file (<c>GeneralDataTextSimilarityTests</c>). The
+/// It delegates scoring to <see cref="ItrqTool.Tasks.Shared.TextSimilarity"/>, the one the question
+/// diffs use. The
 /// <c>QuestionnaireValidation.Alignment</c> copy is deliberately NOT used: reaching into the
 /// validation core's namespace from inject blurs a boundary this work respects, and — concretely —
 /// <c>GdInjectAligner</c> already imports that namespace for the alignment model, so an unqualified
 /// <c>TextSimilarity</c> there would be an ambiguous reference. Confining the
-/// <c>using ItrqTool.Tasks.GeneralDataDiff;</c> to this one file removes that ambiguity at source.
+/// <c>using ItrqTool.Tasks.Shared;</c> to this one file removes that ambiguity at source.
 /// No copy of TextSimilarity is made here; this is a null-guarding adapter over the existing one.
 /// </remarks>
 internal static class GdInjectTextComparison
@@ -34,7 +33,7 @@ internal static class GdInjectTextComparison
     /// </para>
     /// </summary>
     public static bool AreIdentical(string? current, string? previous)
-        => Shared.DriftMessageFormatter.AreIdentical(current, previous);
+        => DriftMessageFormatter.AreIdentical(current, previous);
 
     /// <summary>
     /// Base similarity of the two question texts, in [0.0, 1.0]. This is the RAW

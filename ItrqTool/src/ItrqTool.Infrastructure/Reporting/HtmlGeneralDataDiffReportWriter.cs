@@ -162,18 +162,7 @@ tbody tr:hover { background: #f1f5f9; }
 .entry-card dt { font-weight: 600; color: #475569; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
 .entry-card dd { font-size: 13px; color: #1e293b; }
 
-/* General Data per-cell rendering */
-.cell-line { padding: 1px 0; font-size: 12px; }
-.cell-line-exp { color: #475569; }
-.cell-coord { display: inline-block; min-width: 38px; font-weight: 600; color: #6366f1; font-size: 11px; }
-.cell-dv { color: #6b21a8; font-size: 11px; }
-.cell-cf { color: #9d174d; font-size: 11px; }
-.cell-diff { width: 100%; border-collapse: collapse; margin: 2px 0; font-size: 12px; }
-.cell-diff th { padding: 4px 8px; font-size: 10px; background: #f1f5f9; }
-.cell-diff td { padding: 4px 8px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
-.badge-cells { background: #ede9fe; color: #5b21b6; }
-.badge-expl  { background: #ffe4e6; color: #9f1239; }
-</style>
+{{DiffReportParts.Css}}</style>
 </head>
 <body>
 <h1>{{title}}</h1>
@@ -201,6 +190,8 @@ tbody tr:hover { background: #f1f5f9; }
     <div class="label">Unchanged</div>
   </div>
 </div>
+
+<div class="notes" id="notes"></div>
 
 <div class="search-bar">
   <input type="text" id="searchInput" placeholder="Filter visible rows…" oninput="applyFilter()"/>
@@ -230,6 +221,7 @@ tbody tr:hover { background: #f1f5f9; }
 </div>
 
 <div id="tab-changed" class="tab-panel">
+  <div class="kind-bar" id="kindBar"></div>
   <div class="tbl-wrap"><table id="tbl-changed">
     <thead><tr><th>#</th><th>Changes</th><th>Section</th><th>Prev №</th><th>Curr №</th><th>Old Text</th><th>New Text</th><th>Similarity</th><th>Cell Changes</th></tr></thead>
     <tbody id="tbody-changed"></tbody>
@@ -273,178 +265,31 @@ function showTab(name) {
   applyFilter();
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-function esc(s) {
-  if (!s) return '<span class="em">—</span>';
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+{{DiffReportParts.Js}}
+// Answer and explanation cells carry the offset to the question's first row; the report shows addresses.
+function cellsOf(q) {
+  const row = q.currentRowNumber ?? q.rowNumber;
+  const explanationColumn = REPORT_DATA.removed.includes(q)
+    ? REPORT_DATA.previousExplanationColumn : REPORT_DATA.currentExplanationColumn;
+  return [
+    ...(q.answerCells || []).map(c => ({ ...c, role: 'Answer', address: c.column + (row + c.rowOffset) })),
+    ...(q.explanationCells || []).map(c => ({ ...c, role: 'Requested explanation', address: explanationColumn + (row + c.rowOffset) })),
+    ...(q.otherCells || [])
+  ];
 }
 
-function escPlain(s) {
-  if (s == null) return '';
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
-
-// ── Word-level diff ───────────────────────────────────────────────────────────
-function tokenize(text) { return text.split(/\s+/).filter(t => t.length > 0); }
-
-function lcs(a, b) {
-  const m = a.length, n = b.length;
-  const dp = Array.from({length: m+1}, () => new Array(n+1).fill(0));
-  for (let i = 1; i <= m; i++)
-    for (let j = 1; j <= n; j++)
-      dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1] + 1 : Math.max(dp[i-1][j], dp[i][j-1]);
-  return dp;
-}
-
-function diff(oldTokens, newTokens) {
-  const dp = lcs(oldTokens, newTokens);
-  const result = {old: [], neu: []};
-  let i = oldTokens.length, j = newTokens.length;
-  while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && oldTokens[i-1] === newTokens[j-1]) {
-      result.old.unshift({type:'eq', text: oldTokens[i-1]});
-      result.neu.unshift({type:'eq', text: newTokens[j-1]});
-      i--; j--;
-    } else if (j > 0 && (i === 0 || dp[i][j-1] >= dp[i-1][j])) {
-      result.neu.unshift({type:'add', text: newTokens[j-1]});
-      j--;
-    } else {
-      result.old.unshift({type:'del', text: oldTokens[i-1]});
-      i--;
-    }
-  }
-  return result;
-}
-
-function renderDiff(oldText, newText) {
-  const oldTok = tokenize(oldText || '');
-  const newTok = tokenize(newText || '');
-  const d = diff(oldTok, newTok);
-  const renderTokens = (tokens, delClass, addClass) =>
-    tokens.map(t => {
-      const s = escPlain(t.text);
-      if (t.type === 'del') return '<span class="' + delClass + '">' + s + '</span>';
-      if (t.type === 'add') return '<span class="' + addClass + '">' + s + '</span>';
-      return s;
-    }).join(' ');
-  return {
-    oldHtml: renderTokens(d.old, 'diff-del', 'diff-add'),
-    newHtml: renderTokens(d.neu, 'diff-del', 'diff-add')
-  };
-}
-
-function simClass(score) {
-  if (score >= 0.80) return 'sim-green';
-  if (score >= 0.60) return 'sim-amber';
-  return 'sim-red';
-}
-
-function renderSimCell(score, secondBest) {
-  const pct = Math.round(score * 100) + '%';
-  const cls = simClass(score);
-  let html = '<span class="sim-cell"><span class="sim-primary ' + cls + '">' + pct + '</span>';
-  if (secondBest != null) {
-    const secondPct = Math.round(secondBest * 100) + '%';
-    html += '<span class="sim-secondary">' + secondPct + '</span>';
-    if ((score - secondBest) < 0.10) {
-      html += '<span class="badge badge-ambiguous">~</span>';
-    }
-  }
-  html += '</span>';
-  return html;
-}
-
-// ── Search / filter ───────────────────────────────────────────────────────────
-function applyFilter() {
-  const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
-  const tbodyId = {
-    added:            'tbody-added',
-    removed:          'tbody-removed',
-    changed:          'tbody-changed',
-    unchanged:        'tbody-unchanged',
-    'current-sheet':  'tbody-current-sheet',
-    'previous-sheet': 'tbody-previous-sheet'
-  }[currentTab];
-  const tbody = document.getElementById(tbodyId);
-  if (!tbody) return;
-  Array.from(tbody.rows).forEach(row => {
-    // Detail rows: visibility is managed in lockstep with their parent entry row.
-    if (row.classList.contains('sheet-entry-detail')) return;
-    // Colspan-only rows (separators, no-data placeholders): always visible.
-    if (row.cells.length === 1 && row.cells[0].colSpan > 1) { row.style.display = ''; return; }
-    // Regular data row: filter by concatenated text.
-    const text = Array.from(row.cells).map(c => c.textContent).join(' ').toLowerCase();
-    const visible = !q || text.includes(q);
-    row.style.display = visible ? '' : 'none';
-    // For sheet entry rows, sync the corresponding detail row.
-    if (row.classList.contains('sheet-entry-row')) {
-      const detailId = row.getAttribute('data-detail-id');
-      if (detailId) {
-        const detail = document.getElementById(detailId);
-        if (detail) {
-          detail.style.display = (!visible) ? 'none' : (row.classList.contains('expanded') ? '' : 'none');
-        }
-      }
-    }
+function cellChangesOf(c) {
+  const locate = (ch, role, previousColumn, currentColumn) => ({
+    ...ch, role: role,
+    previousAddress: ch.oldText == null ? null : previousColumn + (c.previousRowNumber + ch.rowOffset),
+    currentAddress: ch.newText == null ? null : currentColumn + (c.currentRowNumber + ch.rowOffset)
   });
-}
-
-function toggleDetail(rowId, detailId) {
-  const row = document.getElementById(rowId);
-  const detail = document.getElementById(detailId);
-  if (!row || !detail) return;
-  const expanded = row.classList.toggle('expanded');
-  detail.style.display = expanded ? '' : 'none';
-}
-
-// ── Cell rendering (compact list for Added/Removed/Unchanged) ──────────────────
-function renderCellList(answerCells, explanationCells) {
-  const parts = [];
-  (answerCells || []).forEach(c => {
-    let s = '<div class="cell-line"><span class="cell-coord">' + escPlain(c.column) + '[' + c.rowOffset + ']</span> ' + escPlain(c.text);
-    if (c.dvDisplay && c.dvDisplay !== '—') s += ' <span class="cell-dv">' + escPlain(c.dvDisplay) + '</span>';
-    if (c.cfDisplay && c.cfDisplay !== '—') s += ' <span class="cell-cf">CF:' + escPlain(c.cfDisplay) + '</span>';
-    s += '</div>';
-    parts.push(s);
-  });
-  (explanationCells || []).forEach(c => {
-    let s = '<div class="cell-line cell-line-exp"><span class="cell-coord">G[' + c.rowOffset + ']</span> ' + escPlain(c.text);
-    if (c.dvDisplay && c.dvDisplay !== '—') s += ' <span class="cell-dv">' + escPlain(c.dvDisplay) + '</span>';
-    if (c.cfDisplay && c.cfDisplay !== '—') s += ' <span class="cell-cf">CF:' + escPlain(c.cfDisplay) + '</span>';
-    s += '</div>';
-    parts.push(s);
-  });
-  return parts.length ? parts.join('') : '<span class="em">—</span>';
-}
-
-// ── Per-cell change rendering (for Changed tab) ────────────────────────────────
-function renderCellChangeRow(coord, ch) {
-  let coordCell = escPlain(coord);
-  let labelCell;
-  if (ch.oldText == null) {
-    coordCell += ' <span class="status-badge status-badge-added">new</span>';
-    labelCell = '<span class="diff-add">' + escPlain(ch.newText) + '</span>';
-  } else if (ch.newText == null) {
-    coordCell += ' <span class="status-badge status-badge-removed">gone</span>';
-    labelCell = '<span class="diff-del">' + escPlain(ch.oldText) + '</span>';
-  } else if (ch.textChanged) {
-    const d = renderDiff(ch.oldText, ch.newText);
-    labelCell = d.oldHtml + ' → ' + d.newHtml;
-  } else {
-    labelCell = '<span class="cell-unchanged">' + escPlain(ch.oldText) + '</span>';
-  }
-  const dvCell = ch.dvChanged ? (esc(ch.oldDvDisplay) + ' → ' + esc(ch.newDvDisplay)) : '<span class="cell-unchanged">—</span>';
-  const cfCell = ch.cfChanged ? (esc(ch.oldCfDisplay) + ' → ' + esc(ch.newCfDisplay)) : '<span class="cell-unchanged">—</span>';
-  return '<tr><td>' + coordCell + '</td><td>' + labelCell + '</td><td>' + dvCell + '</td><td>' + cfCell + '</td></tr>';
-}
-
-function renderCellChanges(answerChanges, explanationChanges) {
-  const rows = [];
-  (answerChanges || []).forEach(ch => rows.push(renderCellChangeRow(ch.column + '[' + ch.rowOffset + ']', ch)));
-  (explanationChanges || []).forEach(ch => rows.push(renderCellChangeRow('G[' + ch.rowOffset + ']', ch)));
-  if (!rows.length) return '<span class="cell-unchanged">no cell changes</span>';
-  return '<table class="cell-diff"><thead><tr><th>Cell</th><th>Label (old → new)</th><th>DV</th><th>CF</th></tr></thead><tbody>' +
-    rows.join('') + '</tbody></table>';
+  return [
+    ...(c.answerCellChanges || []).map(ch => locate(ch, 'Answer', ch.column, ch.column)),
+    ...(c.explanationCellChanges || []).map(ch => locate(ch, 'Requested explanation',
+      REPORT_DATA.previousExplanationColumn, REPORT_DATA.currentExplanationColumn)),
+    ...(c.otherCellChanges || [])
+  ];
 }
 
 // ── Tables ─────────────────────────────────────────────────────────────────────
@@ -458,7 +303,7 @@ function renderAdded() {
     '<td>' + esc(q.section) + '</td>' +
     '<td>' + q.rowNumber + '</td>' +
     '<td>' + esc(q.questionText) + '</td>' +
-    '<td>' + renderCellList(q.answerCells, q.explanationCells) + '</td>' +
+    '<td>' + renderCellList(q) + '</td>' +
     '</tr>'
   ).join('');
 }
@@ -473,7 +318,7 @@ function renderRemoved() {
     '<td>' + esc(q.section) + '</td>' +
     '<td>' + q.rowNumber + '</td>' +
     '<td>' + esc(q.questionText) + '</td>' +
-    '<td>' + renderCellList(q.answerCells, q.explanationCells) + '</td>' +
+    '<td>' + renderCellList(q) + '</td>' +
     '</tr>'
   ).join('');
 }
@@ -484,21 +329,16 @@ function renderChanged() {
   tbody.innerHTML = REPORT_DATA.changed.map((c, i) => {
     const d = renderDiff(c.oldText, c.newText);
     const sim = renderSimCell(c.similarityScore, c.secondBestSimilarity);
-    let badges = '';
-    if (c.textChanged)             badges += '<span class="badge badge-text">T</span>';
-    if (c.numberChanged)           badges += '<span class="badge badge-num">#</span>';
-    if (c.answerCellsChanged)      badges += '<span class="badge badge-cells">cells</span>';
-    if (c.explanationCellsChanged) badges += '<span class="badge badge-expl">expl</span>';
-    return '<tr>' +
+    return '<tr data-kinds="' + kindsOf(c).map(k => k.key).join(' ') + '">' +
       '<td>' + (i+1) + '</td>' +
-      '<td>' + (badges || '<span class="em">—</span>') + '</td>' +
-      '<td>' + esc(c.section) + '</td>' +
+      '<td>' + renderBadges(c) + '</td>' +
+      '<td>' + renderHeaderName(c.section, c.currentSection, c.sectionChanged) + '</td>' +
       '<td>' + esc(c.previousNumber) + '</td>' +
       '<td>' + esc(c.currentNumber) + '</td>' +
       '<td>' + d.oldHtml + '</td>' +
       '<td>' + d.newHtml + '</td>' +
       '<td>' + sim + '</td>' +
-      '<td>' + renderCellChanges(c.answerCellChanges, c.explanationCellChanges) + '</td>' +
+      '<td>' + renderCellChanges(c) + '</td>' +
       '</tr>';
   }).join('');
 }
@@ -509,13 +349,13 @@ function renderUnchanged() {
   tbody.innerHTML = REPORT_DATA.unchanged.map((u, i) =>
     '<tr>' +
     '<td>' + (i+1) + '</td>' +
-    '<td>' + esc(u.section) + '</td>' +
+    '<td>' + renderHeaderName(u.previousSection ?? u.section, u.previousSection == null ? null : u.section, false) + '</td>' +
     '<td>' + u.previousRowNumber + '</td>' +
     '<td>' + u.currentRowNumber + '</td>' +
     '<td>' + esc(u.questionNumber) + '</td>' +
     '<td>' + esc(u.questionText) + '</td>' +
     '<td>' + renderSimCell(u.similarityScore, u.secondBestSimilarity) + '</td>' +
-    '<td>' + renderCellList(u.answerCells, u.explanationCells) + '</td>' +
+    '<td>' + renderCellList(u) + '</td>' +
     '</tr>'
   ).join('');
 }
@@ -529,7 +369,7 @@ function buildSheetEntries(side) {
       questionNumber: q.questionNumber, questionText: q.questionText, q: q
     }));
     REPORT_DATA.changed.forEach(c => entries.push({
-      status: 'changed', rowNumber: c.currentRowNumber, section: c.section,
+      status: 'changed', rowNumber: c.currentRowNumber, section: c.currentSection ?? c.section,
       questionNumber: c.currentNumber, questionText: c.newText, q: c
     }));
     REPORT_DATA.unchanged.forEach(u => entries.push({
@@ -546,7 +386,7 @@ function buildSheetEntries(side) {
       questionNumber: c.previousNumber, questionText: c.oldText, q: c
     }));
     REPORT_DATA.unchanged.forEach(u => entries.push({
-      status: 'unchanged', rowNumber: u.previousRowNumber, section: u.section,
+      status: 'unchanged', rowNumber: u.previousRowNumber, section: u.previousSection ?? u.section,
       questionNumber: u.questionNumber, questionText: u.questionText, q: u
     }));
   }
@@ -559,27 +399,22 @@ function renderAddedRemovedCard(q) {
     '<dt>Number</dt><dd>' + esc(q.questionNumber) + '</dd>' +
     '<dt>Section</dt><dd>' + esc(q.section) + '</dd>' +
     '<dt>Text</dt><dd>' + esc(q.questionText) + '</dd>' +
-    '<dt>Cells</dt><dd>' + renderCellList(q.answerCells, q.explanationCells) + '</dd>' +
+    '<dt>Cells</dt><dd>' + renderCellList(q) + '</dd>' +
     '</dl></div>';
 }
 
 function renderChangedCard(c) {
   const d = renderDiff(c.oldText, c.newText);
   const sim = renderSimCell(c.similarityScore, c.secondBestSimilarity);
-  let badges = '';
-  if (c.textChanged)             badges += '<span class="badge badge-text">T</span>';
-  if (c.numberChanged)           badges += '<span class="badge badge-num">#</span>';
-  if (c.answerCellsChanged)      badges += '<span class="badge badge-cells">cells</span>';
-  if (c.explanationCellsChanged) badges += '<span class="badge badge-expl">expl</span>';
   return '<div class="entry-card"><dl>' +
-    '<dt>Changes</dt><dd>' + (badges || '<span class="em">—</span>') + '</dd>' +
-    '<dt>Section</dt><dd>' + esc(c.section) + '</dd>' +
+    '<dt>Changes</dt><dd>' + renderBadges(c) + '</dd>' +
+    '<dt>Section</dt><dd>' + renderHeaderName(c.section, c.currentSection, c.sectionChanged) + '</dd>' +
     '<dt>Prev №</dt><dd>' + esc(c.previousNumber) + '</dd>' +
     '<dt>Curr №</dt><dd>' + esc(c.currentNumber) + '</dd>' +
     '<dt>Old Text</dt><dd>' + d.oldHtml + '</dd>' +
     '<dt>New Text</dt><dd>' + d.newHtml + '</dd>' +
     '<dt>Similarity</dt><dd>' + sim + '</dd>' +
-    '<dt>Cell Changes</dt><dd>' + renderCellChanges(c.answerCellChanges, c.explanationCellChanges) + '</dd>' +
+    '<dt>Cell Changes</dt><dd>' + renderCellChanges(c) + '</dd>' +
     '</dl></div>';
 }
 
@@ -588,7 +423,7 @@ function renderUnchangedCard(u) {
     '<dt>Number</dt><dd>' + esc(u.questionNumber) + '</dd>' +
     '<dt>Section</dt><dd>' + esc(u.section) + '</dd>' +
     '<dt>Text</dt><dd>' + esc(u.questionText) + '</dd>' +
-    '<dt>Cells</dt><dd>' + renderCellList(u.answerCells, u.explanationCells) + '</dd>' +
+    '<dt>Cells</dt><dd>' + renderCellList(u) + '</dd>' +
     '<dt>Similarity</dt><dd>' + renderSimCell(u.similarityScore, u.secondBestSimilarity) + '</dd>' +
     '</dl></div>';
 }
@@ -631,6 +466,8 @@ function renderSheetTab(side) {
 }
 
 // ── Init ────────────────────────────────────────────────────────────────────────
+renderNotes();
+renderKindBar();
 renderAdded();
 renderRemoved();
 renderChanged();

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
 using ItrqTool.Domain.Reporting;
@@ -12,11 +11,6 @@ namespace ItrqTool.Tasks;
 public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
 {
     private const string DefaultReportTitle = "Risk Level Questions Diff Report";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
 
     private readonly IExcelStructureReader _structureReader;
     private readonly IHtmlReportWriter _htmlReportWriter;
@@ -91,7 +85,7 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
             // hard error. Intercept it at the deserialization site, before the Change-2 branch,
             // so null never falls through to the zero-content Warning.
             var previousConfigJson = await File.ReadAllTextAsync(previousConfigPath, ct);
-            var previousConfig = JsonSerializer.Deserialize<RiskLevelQuestionsConfig>(previousConfigJson, JsonOptions);
+            var previousConfig = DiffLayoutFile.Parse<RiskLevelQuestionsConfig>(previousConfigJson, previousConfigPath);
             if (previousConfig is null)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -101,7 +95,7 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
             }
 
             var currentConfigJson = await File.ReadAllTextAsync(currentConfigPath, ct);
-            var currentConfig = JsonSerializer.Deserialize<RiskLevelQuestionsConfig>(currentConfigJson, JsonOptions);
+            var currentConfig = DiffLayoutFile.Parse<RiskLevelQuestionsConfig>(currentConfigJson, currentConfigPath);
             if (currentConfig is null)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -123,31 +117,48 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
 
             // 5. Read workbook rows
             _logger.LogInformation("Reading previous workbook: {Path}", previousPath);
-            var previousRows = _structureReader.ReadRows(previousPath, previousConfig.SheetName);
+            var previousSheet = Source("Previous", previousPath, previousConfig);
+            var previousRows = DiffSheetReader.ReadRows(_structureReader, previousSheet);
 
             _logger.LogInformation("Reading current workbook: {Path}", currentPath);
-            var currentRows = _structureReader.ReadRows(currentPath, currentConfig.SheetName);
+            var currentSheet = Source("Current", currentPath, currentConfig);
+            var currentRows = DiffSheetReader.ReadRows(_structureReader, currentSheet);
+
+            ct.ThrowIfCancellationRequested();
+
+            // What cannot be compared (warnings) and what is not compared (notices) goes into the messages and
+            // the report alike.
+            var warnings = new List<string>();
+            var notices = new List<string>();
+            var previousLists = DiffSheetReader.ReadLists(_structureReader, previousSheet, previousRows, warnings);
+            var currentLists = DiffSheetReader.ReadLists(_structureReader, currentSheet, currentRows, warnings);
+            var additionalNames = DiffSheetReader.PairAdditionalColumns(previousConfig, currentConfig, notices);
+            notices.AddRange(DiffSheetReader.FindUncovered(
+                _structureReader, previousSheet, previousRows, currentSheet, currentRows));
+            messages.AddRange(DiffReportMapping.Messages(warnings, notices));
 
             ct.ThrowIfCancellationRequested();
 
             // 6. Parse rows into RiskLevelQuestion lists. Each parser surfaces config↔workbook
             // mismatches (declared-but-missing / unusable question rows) into the shared message
             // list; these colour the live log but do NOT fail the task.
-            var previousQuestions = ParseQuestions(previousRows, previousConfig, messages);
-            var currentQuestions = ParseQuestions(currentRows, currentConfig, messages);
+            var previousQuestions = ParseQuestions(
+                previousRows, previousConfig, messages, previousLists, additionalNames);
+            var currentQuestions = ParseQuestions(
+                currentRows, currentConfig, messages, currentLists, additionalNames);
 
             _logger.LogInformation("Parsed {PreviousCount} questions from previous workbook.", previousQuestions.Count);
             _logger.LogInformation("Parsed {CurrentCount} questions from current workbook.", currentQuestions.Count);
 
             // 7. Diff
             _logger.LogInformation("Running QuestionDiffEngine.");
-            var diff = QuestionDiffEngine.Diff(previousQuestions, currentQuestions);
+            var diff = QuestionDiffEngine.Diff(previousQuestions, currentQuestions, ct);
 
             ct.ThrowIfCancellationRequested();
 
             // 8. Build and write report
             var reportPath = ctx.OutputPaths["report"];
-            var reportData = BuildReportData(reportTitle, previousPath, currentPath, diff);
+            var reportData = BuildReportData(reportTitle, previousPath, currentPath, diff, [.. warnings, .. notices]);
             _htmlReportWriter.WriteReport(reportData, reportPath);
 
             // 9. Curated messages
@@ -174,6 +185,13 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
 
     // ── helpers ────────────────────────────────────────────────────────────────
 
+    private static DiffSheetSource Source(string label, string path, RiskLevelQuestionsConfig config)
+        => new(label, path, config.SheetName, config,
+            config.ParsedSections
+                .SelectMany(s => Enumerable.Range(s.FirstQuestionRow, s.LastQuestionRow - s.FirstQuestionRow + 1))
+                .ToHashSet(),
+            config.ParsedSections.Select(s => s.SectionRow).ToHashSet());
+
     private static bool TryGetParam(TaskExecutionContext ctx, string key, out string value)
     {
         if (ctx.Parameters.TryGetValue(key, out var v) && !string.IsNullOrEmpty(v))
@@ -188,7 +206,9 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
     private static IReadOnlyList<RiskLevelQuestion> ParseQuestions(
         IReadOnlyList<ExcelRowStructure> rows,
         RiskLevelQuestionsConfig config,
-        ICollection<TaskMessage> messages)
+        ICollection<TaskMessage> messages,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> lists,
+        IReadOnlyList<string> additionalNames)
     {
         var parsedSections = config.ParsedSections; // throws FormatException on bad config
         var textCol = config.TextColumn.ToUpperInvariant();
@@ -254,15 +274,13 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
                 row.CellsByColumn.TryGetValue(explanationCol, out var explanationCell);
                 var explanationPrompt = explanationCell?.TextValue ?? "";
 
-                row.CellsByColumn.TryGetValue(answerCol, out var answerCell);
-                string? dvType     = answerCell?.DataValidationType;
-                string? dvFormula  = answerCell?.DataValidationFormula;
-                string? cfOperator = answerCell?.ConditionalFormattingOperator;
-                string? dvOperator = answerCell?.DataValidationOperator;
-                string? dvFormula2 = answerCell?.DataValidationFormula2;
-                string? cfType     = answerCell?.ConditionalFormattingType;
-                string? cfValue    = answerCell?.ConditionalFormattingValue;
-                string? cfValue2   = answerCell?.ConditionalFormattingValue2;
+                var cells = new List<DiffCell>();
+                if (DiffCells.From(DiffCells.Answer, 0, answerCol, row, lists) is { } answerCell)
+                    cells.Add(answerCell);
+                // Its text is compared as ExplanationPrompt, so the cell stands for its rules only.
+                cells.Add(new DiffCell(DiffCells.Explanation, 0, explanationCol, rowNum, "",
+                    explanationCell is null ? CellRules.None : CellRules.Of(explanationCell, lists)));
+                cells.AddRange(DiffSheetReader.AdditionalCells(config, additionalNames, 0, row, lists));
 
                 questions.Add(new RiskLevelQuestion(
                     sectionText,
@@ -270,14 +288,7 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
                     explanationPrompt,
                     questionNumber,
                     rowNum,
-                    dvType,
-                    dvFormula,
-                    cfOperator,
-                    dvOperator,
-                    dvFormula2,
-                    cfType,
-                    cfValue,
-                    cfValue2));
+                    cells));
             }
         }
 
@@ -288,7 +299,8 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
         string title,
         string previousWorkbookPath,
         string currentWorkbookPath,
-        DiffResult diff)
+        DiffResult diff,
+        IReadOnlyList<string> notices)
     {
         var added = diff.Added
             .Select(a => new HtmlDiffQuestion(
@@ -297,8 +309,8 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
                 a.Question.SectionName,
                 a.Question.RowNumber,
                 a.Question.QuestionText,
-                DvDisplayFormatter.FormatFull(a.Question.DvType, a.Question.DvOperator, a.Question.DvFormula, a.Question.DvFormula2),
-                CfDisplayFormatter.Format(a.Question.CfType, a.Question.CfOperator, a.Question.CfValue, a.Question.CfValue2)))
+                DiffReportMapping.Cells(a.Question.Cells),
+                Explanation: a.Question.ExplanationPrompt))
             .ToList();
 
         var removed = diff.Removed
@@ -308,8 +320,8 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
                 r.Question.SectionName,
                 r.Question.RowNumber,
                 r.Question.QuestionText,
-                DvDisplayFormatter.FormatFull(r.Question.DvType, r.Question.DvOperator, r.Question.DvFormula, r.Question.DvFormula2),
-                CfDisplayFormatter.Format(r.Question.CfType, r.Question.CfOperator, r.Question.CfValue, r.Question.CfValue2)))
+                DiffReportMapping.Cells(r.Question.Cells),
+                Explanation: r.Question.ExplanationPrompt))
             .ToList();
 
         var changed = diff.Changed
@@ -324,31 +336,28 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
                 c.NewQuestion.QuestionText,
                 c.SimilarityScore,
                 SecondBestSimilarity: c.SecondBestSimilarity,
-                OldDvDisplay: DvDisplayFormatter.FormatFull(c.OldQuestion.DvType, c.OldQuestion.DvOperator, c.OldQuestion.DvFormula, c.OldQuestion.DvFormula2),
-                NewDvDisplay: DvDisplayFormatter.FormatFull(c.NewQuestion.DvType, c.NewQuestion.DvOperator, c.NewQuestion.DvFormula, c.NewQuestion.DvFormula2),
-                OldCfDisplay: CfDisplayFormatter.Format(c.OldQuestion.CfType, c.OldQuestion.CfOperator, c.OldQuestion.CfValue, c.OldQuestion.CfValue2),
-                NewCfDisplay: CfDisplayFormatter.Format(c.NewQuestion.CfType, c.NewQuestion.CfOperator, c.NewQuestion.CfValue, c.NewQuestion.CfValue2),
                 TextChanged:   c.TextChanged,
                 NumberChanged: c.NumberChanged,
-                DvChanged:     c.DvChanged,
-                CfChanged:     c.CfChanged,
+                CellChanges:   DiffReportMapping.Changes(c.CellChanges),
                 OldExplanation:     c.OldQuestion.ExplanationPrompt,
                 NewExplanation:     c.NewQuestion.ExplanationPrompt,
-                ExplanationChanged: c.ExplanationChanged))
+                ExplanationChanged: c.ExplanationChanged,
+                CurrentSection:     DiffReportMapping.IfDifferent(c.NewQuestion.SectionName, c.OldQuestion.SectionName),
+                SectionChanged:     c.SectionChanged))
             .ToList();
 
         var unchanged = diff.Unchanged
             .Select(u => new HtmlDiffUnchangedQuestion(
                 Chapter: "",
                 u.Question.SectionName,
-                u.PreviousRowNumber,
+                u.PreviousQuestion.RowNumber,
                 u.Question.RowNumber,
                 u.Question.QuestionNumber,
                 u.Question.QuestionText,
-                DvDisplayFormatter.FormatFull(u.Question.DvType, u.Question.DvOperator, u.Question.DvFormula, u.Question.DvFormula2),
-                CfDisplayFormatter.Format(u.Question.CfType, u.Question.CfOperator, u.Question.CfValue, u.Question.CfValue2),
+                DiffReportMapping.Cells(u.Question.Cells),
                 SimilarityScore:      1.0,
-                SecondBestSimilarity: u.SecondBestSimilarity))
+                SecondBestSimilarity: u.SecondBestSimilarity,
+                PreviousSection:      DiffReportMapping.IfDifferent(u.PreviousQuestion.SectionName, u.Question.SectionName)))
             .ToList();
 
         return new HtmlDiffReportData(
@@ -359,6 +368,8 @@ public sealed class RiskLevelQuestionDiffTask : IWorkflowTask
             added,
             removed,
             changed,
-            unchanged);
+            unchanged,
+            [.. DiffReportMapping.Renames("Section", diff.RenamedSections)],
+            notices);
     }
 }

@@ -690,7 +690,7 @@ public sealed class ControlLevelQuestionDiffTaskTests
             captured.Should().NotBeNull();
             captured!.Changed.Should().HaveCount(1);
 
-            var c = captured.Changed[0];
+            var c = captured.Changed[0].CellChanges.Should().ContainSingle().Subject;
             c.DvChanged.Should().BeTrue();
             c.CfChanged.Should().BeTrue();
             c.OldDvDisplay.Should().Be("Decimal, greater than, 0");
@@ -932,7 +932,7 @@ public sealed class ControlLevelQuestionDiffTaskTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_ContentOutsideAllSections_EmitsWarning_StillSucceeds()
+    public async Task ExecuteAsync_ContentOutsideAllSections_IsReportedOncePerWorkbookAsInfo()
     {
         var dir = TestWorkDir();
         Directory.CreateDirectory(dir);
@@ -951,8 +951,9 @@ public sealed class ControlLevelQuestionDiffTaskTests
 
             result.Succeeded.Should().BeTrue();
             result.Messages.Should().Contain(m =>
-                m.Severity == MessageSeverity.Warning &&
-                m.Text.Contains("Row 5") && m.Text.Contains("outside every declared"));
+                m.Severity == MessageSeverity.Info &&
+                m.Text.Contains("content outside the sections (row 5)"));
+            result.Messages.Should().NotContain(m => m.Severity == MessageSeverity.Warning);
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }

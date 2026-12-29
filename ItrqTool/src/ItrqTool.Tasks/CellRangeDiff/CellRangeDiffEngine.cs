@@ -11,7 +11,9 @@ public static class CellRangeDiffEngine
         IReadOnlyDictionary<string, ExcelCellStructure> file1,
         IReadOnlyDictionary<string, ExcelCellStructure> file2,
         IReadOnlyList<string> orderedAddresses,
-        CompareScope scope)
+        CompareScope scope,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? lists1 = null,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? lists2 = null)
     {
         var changed = new List<ChangedCell>();
         var unchanged = new List<UnchangedCell>();
@@ -32,17 +34,10 @@ public static class CellRangeDiffEngine
 
             if (scope == CompareScope.ValueAndDvCf)
             {
-                dvChanged = DvComparer.IsDvChangedFull(
-                    c1.DataValidationType, c1.DataValidationOperator,
-                    c1.DataValidationFormula, c1.DataValidationFormula2,
-                    c2.DataValidationType, c2.DataValidationOperator,
-                    c2.DataValidationFormula, c2.DataValidationFormula2);
-
-                cfChanged = CfComparer.IsCfChanged(
-                    c1.ConditionalFormattingType, c1.ConditionalFormattingOperator,
-                    c1.ConditionalFormattingValue, c1.ConditionalFormattingValue2,
-                    c2.ConditionalFormattingType, c2.ConditionalFormattingOperator,
-                    c2.ConditionalFormattingValue, c2.ConditionalFormattingValue2);
+                var rules1 = CellRules.Of(c1, lists1);
+                var rules2 = CellRules.Of(c2, lists2);
+                dvChanged = CellRules.DvDiffers(rules1, rules2);
+                cfChanged = CellRules.CfDiffers(rules1, rules2);
             }
 
             if (textChanged || dvChanged || cfChanged)

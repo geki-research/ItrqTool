@@ -60,7 +60,7 @@ public sealed class HtmlQuestionDiffReportWriterTests
             {
                 Added =
                 [
-                    new HtmlDiffQuestion(null, "Chapter 1", "Section A", 1, questionText, "List", "—")
+                    new HtmlDiffQuestion(null, "Chapter 1", "Section A", 1, questionText, [new("Answer", "D1", "", "List", "—")])
                 ]
             };
 
@@ -100,14 +100,9 @@ public sealed class HtmlQuestionDiffReportWriterTests
                         NewText: newText,
                         SimilarityScore: 0.75,
                         SecondBestSimilarity: null,
-                        OldDvDisplay: "—",
-                        NewDvDisplay: "—",
-                        OldCfDisplay: "—",
-                        NewCfDisplay: "—",
                         TextChanged: true,
                         NumberChanged: false,
-                        DvChanged: false,
-                        CfChanged: false)
+                        CellChanges: [])
                 ]
             };
 
@@ -177,7 +172,7 @@ public sealed class HtmlQuestionDiffReportWriterTests
             {
                 Unchanged =
                 [
-                    new HtmlDiffUnchangedQuestion("Chapter 1", "Section A", 1, 1, null, questionText, "—", "—", 1.0, null)
+                    new HtmlDiffUnchangedQuestion("Chapter 1", "Section A", 1, 1, null, questionText, [], 1.0, null)
                 ]
             };
 
@@ -257,14 +252,11 @@ public sealed class HtmlQuestionDiffReportWriterTests
                         NewText: "What is the risk level?",
                         SimilarityScore: 0.8,
                         SecondBestSimilarity: null,
-                        OldDvDisplay: "List: Yes | No",
-                        NewDvDisplay: "List: Yes | No | N/A",
-                        OldCfDisplay: "—",
-                        NewCfDisplay: "—",
                         TextChanged: true,
                         NumberChanged: false,
-                        DvChanged: true,
-                        CfChanged: false)
+                        CellChanges: [new("Answer", "D1", "D1", "", "",
+                            "List: Yes | No", "List: Yes | No | N/A", "—", "—",
+                            TextChanged: false, DvChanged: true, CfChanged: false)])
                 ]
             };
 
@@ -301,14 +293,9 @@ public sealed class HtmlQuestionDiffReportWriterTests
                         NewText: "What is the risk level?",
                         SimilarityScore: 0.8,
                         SecondBestSimilarity: null,
-                        OldDvDisplay: "—",
-                        NewDvDisplay: "—",
-                        OldCfDisplay: "—",
-                        NewCfDisplay: "—",
                         TextChanged: true,
                         NumberChanged: false,
-                        DvChanged: false,
-                        CfChanged: false)
+                        CellChanges: [])
                 ]
             };
 
@@ -345,14 +332,9 @@ public sealed class HtmlQuestionDiffReportWriterTests
                         NewText: "What is the risk level?",
                         SimilarityScore: 0.8,
                         SecondBestSimilarity: null,
-                        OldDvDisplay: "—",
-                        NewDvDisplay: "—",
-                        OldCfDisplay: "—",
-                        NewCfDisplay: "—",
                         TextChanged: true,
                         NumberChanged: false,
-                        DvChanged: false,
-                        CfChanged: false)
+                        CellChanges: [])
                 ]
             };
 
@@ -381,7 +363,7 @@ public sealed class HtmlQuestionDiffReportWriterTests
             {
                 Unchanged =
                 [
-                    new HtmlDiffUnchangedQuestion("Chapter 2", "Section B", 1, 1, "2.1", questionText, "List: Yes | No", "—", 1.0, null)
+                    new HtmlDiffUnchangedQuestion("Chapter 2", "Section B", 1, 1, "2.1", questionText, [new("Answer", "D1", "", "List: Yes | No", "—")], 1.0, null)
                 ]
             };
 
@@ -404,10 +386,8 @@ public sealed class HtmlQuestionDiffReportWriterTests
             content.Should().Contain("sim-green", because: "simClass must return sim-green for high similarity scores");
             fnBody.Should().Contain("cell-unchanged");
 
-            var unchangedSpanCount = 0;
-            var idx = 0;
-            while ((idx = fnBody.IndexOf(">unchanged<", idx, StringComparison.Ordinal)) >= 0) { unchangedSpanCount++; idx++; }
-            unchangedSpanCount.Should().BeGreaterThanOrEqualTo(2, because: "DV and CF columns both show 'unchanged'");
+            fnBody.Should().Contain(">unchanged<", because: "the Changes column says so");
+            fnBody.Should().Contain("renderCellList", because: "the cells with their rules are listed");
 
             fnBody.Should().NotContain("badge-text", because: "unchanged rows never emit change badges");
             fnBody.Should().NotContain("badge-dv");
@@ -495,14 +475,9 @@ public sealed class HtmlQuestionDiffReportWriterTests
                         NewText: "What is risk level?",
                         SimilarityScore: 0.75,
                         SecondBestSimilarity: 0.65,
-                        OldDvDisplay: "—",
-                        NewDvDisplay: "—",
-                        OldCfDisplay: "—",
-                        NewCfDisplay: "—",
                         TextChanged: true,
                         NumberChanged: false,
-                        DvChanged: false,
-                        CfChanged: false)
+                        CellChanges: [])
                 ]
             };
 
@@ -603,14 +578,9 @@ public sealed class HtmlQuestionDiffReportWriterTests
                         NewText: "Same question text",
                         SimilarityScore: 1.0,
                         SecondBestSimilarity: null,
-                        OldDvDisplay: "—",
-                        NewDvDisplay: "—",
-                        OldCfDisplay: "—",
-                        NewCfDisplay: "—",
                         TextChanged: false,
                         NumberChanged: false,
-                        DvChanged: false,
-                        CfChanged: false,
+                        CellChanges: [],
                         OldExplanation: oldExplanation,
                         NewExplanation: newExplanation,
                         ExplanationChanged: true)
@@ -669,14 +639,9 @@ public sealed class HtmlQuestionDiffReportWriterTests
                         NewText: newText,
                         SimilarityScore: 0.75,
                         SecondBestSimilarity: null,
-                        OldDvDisplay: "—",
-                        NewDvDisplay: "—",
-                        OldCfDisplay: "—",
-                        NewCfDisplay: "—",
                         TextChanged: true,
                         NumberChanged: false,
-                        DvChanged: false,
-                        CfChanged: false,
+                        CellChanges: [],
                         OldExplanation: null,
                         NewExplanation: null,
                         ExplanationChanged: false)
@@ -726,14 +691,9 @@ public sealed class HtmlQuestionDiffReportWriterTests
                         NewText: newText,
                         SimilarityScore: 0.85,
                         SecondBestSimilarity: null,
-                        OldDvDisplay: "—",
-                        NewDvDisplay: "—",
-                        OldCfDisplay: "—",
-                        NewCfDisplay: "—",
                         TextChanged: true,
                         NumberChanged: false,
-                        DvChanged: false,
-                        CfChanged: false)
+                        CellChanges: [])
                 ]
             };
 
@@ -782,14 +742,9 @@ public sealed class HtmlQuestionDiffReportWriterTests
                         NewText: "Same question text",
                         SimilarityScore: 1.0,
                         SecondBestSimilarity: null,
-                        OldDvDisplay: "—",
-                        NewDvDisplay: "—",
-                        OldCfDisplay: "—",
-                        NewCfDisplay: "—",
                         TextChanged: false,
                         NumberChanged: false,
-                        DvChanged: false,
-                        CfChanged: false,
+                        CellChanges: [],
                         OldExplanation: oldExplanation,
                         NewExplanation: newExplanation,
                         ExplanationChanged: true)
@@ -985,8 +940,7 @@ public sealed class HtmlQuestionDiffReportWriterTests
                         Section: "Sec1",
                         RowNumber: 1,
                         QuestionText: "<script>alert('PWN')</script>",
-                        DvDisplay: "—",
-                        CfDisplay: "—")
+                        Cells: [])
                 ]
             };
             var filePath = Path.Combine(dir, "report.html");

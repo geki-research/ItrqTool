@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
 using ItrqTool.Domain.Reporting;
@@ -12,11 +11,6 @@ namespace ItrqTool.Tasks;
 public sealed class GeneralDataDiffTask : IWorkflowTask
 {
     private const string DefaultReportTitle = "General Data Diff Report";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
 
     private readonly IExcelStructureReader _structureReader;
     private readonly IHtmlGeneralDataDiffReportWriter _htmlReportWriter;
@@ -87,7 +81,7 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
             // hard error. Intercept it at the deserialization site, before the Change-2 branch,
             // so null never falls through to the zero-content Warning.
             var previousConfigJson = await File.ReadAllTextAsync(previousConfigPath, ct);
-            var previousConfig = JsonSerializer.Deserialize<GeneralDataConfig>(previousConfigJson, JsonOptions);
+            var previousConfig = DiffLayoutFile.Parse<GeneralDataConfig>(previousConfigJson, previousConfigPath);
             if (previousConfig is null)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -97,7 +91,7 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
             }
 
             var currentConfigJson = await File.ReadAllTextAsync(currentConfigPath, ct);
-            var currentConfig = JsonSerializer.Deserialize<GeneralDataConfig>(currentConfigJson, JsonOptions);
+            var currentConfig = DiffLayoutFile.Parse<GeneralDataConfig>(currentConfigJson, currentConfigPath);
             if (currentConfig is null)
             {
                 messages.Add(new(MessageSeverity.Error,
@@ -118,29 +112,47 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
                     DateTimeOffset.Now));
 
             _logger.LogInformation("Reading previous workbook: {Path}", previousPath);
-            var previousRows = _structureReader.ReadRows(previousPath, previousConfig.SheetName);
+            var previousSheet = Source("Previous", previousPath, previousConfig);
+            var previousRows = DiffSheetReader.ReadRows(_structureReader, previousSheet);
 
             _logger.LogInformation("Reading current workbook: {Path}", currentPath);
-            var currentRows = _structureReader.ReadRows(currentPath, currentConfig.SheetName);
+            var currentSheet = Source("Current", currentPath, currentConfig);
+            var currentRows = DiffSheetReader.ReadRows(_structureReader, currentSheet);
+
+            ct.ThrowIfCancellationRequested();
+
+            // What cannot be compared (warnings) and what is not compared (notices) goes into the messages and
+            // the report alike.
+            var warnings = new List<string>();
+            var notices = new List<string>();
+            var previousLists = DiffSheetReader.ReadLists(_structureReader, previousSheet, previousRows, warnings);
+            var currentLists = DiffSheetReader.ReadLists(_structureReader, currentSheet, currentRows, warnings);
+            var additionalNames = DiffSheetReader.PairAdditionalColumns(previousConfig, currentConfig, notices);
+            notices.AddRange(DiffSheetReader.FindUncovered(
+                _structureReader, previousSheet, previousRows, currentSheet, currentRows));
+            messages.AddRange(DiffReportMapping.Messages(warnings, notices));
 
             ct.ThrowIfCancellationRequested();
 
             // The parser surfaces config↔workbook mismatches (expected-but-unusable question
             // rows, absent span rows) into the shared message list; these colour the live log
             // but do NOT fail the task.
-            var previousQuestions = GeneralDataQuestionParser.Parse(previousRows, previousConfig, messages);
-            var currentQuestions  = GeneralDataQuestionParser.Parse(currentRows, currentConfig, messages);
+            var previousQuestions = GeneralDataQuestionParser.Parse(
+                previousRows, previousConfig, messages, previousLists, additionalNames);
+            var currentQuestions  = GeneralDataQuestionParser.Parse(
+                currentRows, currentConfig, messages, currentLists, additionalNames);
 
             _logger.LogInformation("Parsed {PreviousCount} questions from previous workbook.", previousQuestions.Count);
             _logger.LogInformation("Parsed {CurrentCount} questions from current workbook.", currentQuestions.Count);
 
             _logger.LogInformation("Running GeneralDataDiffEngine.");
-            var diff = GeneralDataDiffEngine.Diff(previousQuestions, currentQuestions);
+            var diff = GeneralDataDiffEngine.Diff(previousQuestions, currentQuestions, ct);
 
             ct.ThrowIfCancellationRequested();
 
             var reportPath = ctx.OutputPaths["report"];
-            var reportData = BuildReportData(reportTitle, previousPath, currentPath, diff);
+            var reportData = BuildReportData(reportTitle, previousPath, currentPath, diff, [.. warnings, .. notices],
+                previousConfig.ExplanationColumn, currentConfig.ExplanationColumn);
             _htmlReportWriter.WriteReport(reportData, reportPath);
 
             messages.Add(new(MessageSeverity.Info,
@@ -164,6 +176,12 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
         }
     }
 
+    private static DiffSheetSource Source(string label, string path, GeneralDataConfig config)
+        => new(label, path, config.SheetName, config,
+            config.ParsedSections.SelectMany(s => s.Questions)
+                .SelectMany(q => Enumerable.Range(q.FirstRow, q.RowSpan)).ToHashSet(),
+            config.ParsedSections.Select(s => s.SectionRow).ToHashSet());
+
     private static bool TryGetParam(TaskExecutionContext ctx, string key, out string value)
     {
         if (ctx.Parameters.TryGetValue(key, out var v) && !string.IsNullOrEmpty(v))
@@ -179,7 +197,10 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
         string title,
         string previousWorkbookPath,
         string currentWorkbookPath,
-        DiffResult diff)
+        DiffResult diff,
+        IReadOnlyList<string> notices,
+        string previousExplanationColumn,
+        string currentExplanationColumn)
     {
         var added = diff.Added
             .Select(a => MapQuestion(a.Question))
@@ -205,7 +226,10 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
                 AnswerCellsChanged:       c.AnswerCellsChanged,
                 ExplanationCellsChanged:  c.ExplanationCellsChanged,
                 AnswerCellChanges:        c.AnswerCellChanges.Select(MapAnswerChange).ToList(),
-                ExplanationCellChanges:   c.ExplanationCellChanges.Select(MapExplanationChange).ToList()))
+                ExplanationCellChanges:   c.ExplanationCellChanges.Select(MapExplanationChange).ToList(),
+                OtherCellChanges:         DiffReportMapping.Changes(c.OtherCellChanges),
+                CurrentSection:           DiffReportMapping.IfDifferent(c.NewQuestion.SectionName, c.OldQuestion.SectionName),
+                SectionChanged:           c.SectionChanged))
             .ToList();
 
         var unchanged = diff.Unchanged
@@ -219,7 +243,9 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
                 AnswerCells:           u.Question.AnswerCells.Select(MapAnswerCell).ToList(),
                 ExplanationCells:      u.Question.ExplanationCells.Select(MapExplanationCell).ToList(),
                 SimilarityScore:       1.0,
-                SecondBestSimilarity:  u.SecondBestSimilarity))
+                SecondBestSimilarity:  u.SecondBestSimilarity,
+                OtherCells:            DiffReportMapping.Cells(u.Question.OtherCells),
+                PreviousSection:       DiffReportMapping.IfDifferent(u.PreviousQuestion.SectionName, u.Question.SectionName)))
             .ToList();
 
         return new HtmlDiffGeneralDataReportData(
@@ -230,7 +256,11 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
             added,
             removed,
             changed,
-            unchanged);
+            unchanged,
+            [.. DiffReportMapping.Renames("Section", diff.RenamedSections)],
+            notices,
+            previousExplanationColumn.ToUpperInvariant(),
+            currentExplanationColumn.ToUpperInvariant());
     }
 
     private static HtmlDiffGeneralDataQuestion MapQuestion(GeneralDataQuestion q)
@@ -241,22 +271,23 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
             QuestionText:     q.QuestionText,
             RowNumberLabels:  q.RowNumberLabels,
             AnswerCells:      q.AnswerCells.Select(MapAnswerCell).ToList(),
-            ExplanationCells: q.ExplanationCells.Select(MapExplanationCell).ToList());
+            ExplanationCells: q.ExplanationCells.Select(MapExplanationCell).ToList(),
+            OtherCells:       DiffReportMapping.Cells(q.OtherCells));
 
     private static HtmlDiffGeneralDataAnswerCell MapAnswerCell(GeneralDataAnswerCell c)
         => new(
             RowOffset:  c.RowOffset,
             Column:     c.Column,
             Text:       c.Text,
-            DvDisplay:  DvDisplayFormatter.FormatFull(c.DvType, c.DvOperator, c.DvFormula, c.DvFormula2),
-            CfDisplay:  CfDisplayFormatter.Format(c.CfType, c.CfOperator, c.CfValue, c.CfValue2));
+            DvDisplay:  c.Rules.DvDisplay,
+            CfDisplay:  c.Rules.CfDisplay);
 
     private static HtmlDiffGeneralDataExplanationCell MapExplanationCell(GeneralDataExplanationCell c)
         => new(
             RowOffset:  c.RowOffset,
             Text:       c.Text,
-            DvDisplay:  DvDisplayFormatter.FormatFull(c.DvType, c.DvOperator, c.DvFormula, c.DvFormula2),
-            CfDisplay:  CfDisplayFormatter.Format(c.CfType, c.CfOperator, c.CfValue, c.CfValue2));
+            DvDisplay:  c.Rules.DvDisplay,
+            CfDisplay:  c.Rules.CfDisplay);
 
     private static HtmlDiffAnswerCellChange MapAnswerChange(AnswerCellChange ch)
         => new(
@@ -264,10 +295,10 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
             Column:         ch.Column,
             OldText:        ch.OldText,
             NewText:        ch.NewText,
-            OldDvDisplay:   DvDisplayFormatter.FormatFull(ch.OldDvType, ch.OldDvOperator, ch.OldDvFormula, ch.OldDvFormula2),
-            NewDvDisplay:   DvDisplayFormatter.FormatFull(ch.NewDvType, ch.NewDvOperator, ch.NewDvFormula, ch.NewDvFormula2),
-            OldCfDisplay:   CfDisplayFormatter.Format(ch.OldCfType, ch.OldCfOperator, ch.OldCfValue, ch.OldCfValue2),
-            NewCfDisplay:   CfDisplayFormatter.Format(ch.NewCfType, ch.NewCfOperator, ch.NewCfValue, ch.NewCfValue2),
+            OldDvDisplay:   (ch.OldCell?.Rules ?? CellRules.None).DvDisplay,
+            NewDvDisplay:   (ch.NewCell?.Rules ?? CellRules.None).DvDisplay,
+            OldCfDisplay:   (ch.OldCell?.Rules ?? CellRules.None).CfDisplay,
+            NewCfDisplay:   (ch.NewCell?.Rules ?? CellRules.None).CfDisplay,
             TextChanged:    ch.TextChanged,
             DvChanged:      ch.DvChanged,
             CfChanged:      ch.CfChanged);
@@ -277,10 +308,10 @@ public sealed class GeneralDataDiffTask : IWorkflowTask
             RowOffset:     ch.RowOffset,
             OldText:       ch.OldText,
             NewText:       ch.NewText,
-            OldDvDisplay:  DvDisplayFormatter.FormatFull(ch.OldDvType, ch.OldDvOperator, ch.OldDvFormula, ch.OldDvFormula2),
-            NewDvDisplay:  DvDisplayFormatter.FormatFull(ch.NewDvType, ch.NewDvOperator, ch.NewDvFormula, ch.NewDvFormula2),
-            OldCfDisplay:  CfDisplayFormatter.Format(ch.OldCfType, ch.OldCfOperator, ch.OldCfValue, ch.OldCfValue2),
-            NewCfDisplay:  CfDisplayFormatter.Format(ch.NewCfType, ch.NewCfOperator, ch.NewCfValue, ch.NewCfValue2),
+            OldDvDisplay:  (ch.OldCell?.Rules ?? CellRules.None).DvDisplay,
+            NewDvDisplay:  (ch.NewCell?.Rules ?? CellRules.None).DvDisplay,
+            OldCfDisplay:  (ch.OldCell?.Rules ?? CellRules.None).CfDisplay,
+            NewCfDisplay:  (ch.NewCell?.Rules ?? CellRules.None).CfDisplay,
             TextChanged:   ch.TextChanged,
             DvChanged:     ch.DvChanged,
             CfChanged:     ch.CfChanged);

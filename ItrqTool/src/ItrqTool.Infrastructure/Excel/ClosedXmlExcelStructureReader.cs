@@ -132,33 +132,27 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
                 "Could not read data validation for cell {Address}", cell.Address);
         }
 
-        string? cfOperator = null;
-        string? cfType = null;
-        string? cfValue = null;
-        string? cfValue2 = null;
+        var formats = new List<ExcelConditionalFormat>();
         try
         {
+            // ClosedXML keeps the conditional formats of a sheet in priority order.
             foreach (var cf in worksheet.ConditionalFormats)
-            {
-                foreach (var range in cf.Ranges)
-                {
-                    if (range.Contains(cell))
-                    {
-                        cfOperator = cf.Operator.ToString();
-                        cfType = cf.ConditionalFormatType.ToString();
-                        cfValue = cf.Values.ContainsKey(1) ? cf.Values[1].Value : null;
-                        cfValue2 = cf.Values.ContainsKey(2) ? cf.Values[2].Value : null;
-                        goto cfFound;
-                    }
-                }
-            }
-            cfFound:;
+                if (cf.Ranges.Any(range => range.Contains(cell)))
+                    formats.Add(new ExcelConditionalFormat(
+                        cf.ConditionalFormatType.ToString(),
+                        cf.Operator.ToString(),
+                        cf.Values.ContainsKey(1) ? cf.Values[1].Value : null,
+                        cf.Values.ContainsKey(2) ? cf.Values[2].Value : null));
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex,
                 "Could not read conditional format for cell {Address}", cell.Address);
         }
+
+        var first = formats.FirstOrDefault();
+        var covered = cell.MergedRange() is { } merged
+            && !merged.FirstCell().Address.Equals(cell.Address);
 
         object? nativeValue = cell.DataType switch
         {
@@ -171,8 +165,10 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
         };
 
         return new ExcelCellStructure(
-            textValue, dvType, dvFormula, cfOperator,
-            dvOperator, dvFormula2, cfType, cfValue, cfValue2,
-            nativeValue);
+            textValue, dvType, dvFormula, first?.Operator,
+            dvOperator, dvFormula2, first?.Type, first?.Value, first?.Value2,
+            nativeValue,
+            formats.Count == 0 ? null : formats,
+            covered);
     }
 }

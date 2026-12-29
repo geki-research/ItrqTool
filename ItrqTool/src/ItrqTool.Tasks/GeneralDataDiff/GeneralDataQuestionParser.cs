@@ -1,4 +1,5 @@
 using ItrqTool.Domain;
+using ItrqTool.Tasks.Shared;
 
 namespace ItrqTool.Tasks.GeneralDataDiff;
 
@@ -9,10 +10,17 @@ namespace ItrqTool.Tasks.GeneralDataDiff;
 /// </summary>
 public static class GeneralDataQuestionParser
 {
+    /// <param name="rows">The sheet's rows, blank cells with a rule included.</param>
+    /// <param name="config">The layout of this sheet.</param>
+    /// <param name="messages">Receives what the layout file declares and the sheet does not have.</param>
+    /// <param name="lists">Items behind dropdown references, see <see cref="DiffSheetReader.ReadLists"/>.</param>
+    /// <param name="additionalNames">The additional columns both years have.</param>
     public static IReadOnlyList<GeneralDataQuestion> Parse(
         IReadOnlyList<ExcelRowStructure> rows,
         GeneralDataConfig config,
-        ICollection<TaskMessage> messages)
+        ICollection<TaskMessage> messages,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? lists = null,
+        IReadOnlyList<string>? additionalNames = null)
     {
         var parsedSections = config.ParsedSections; // throws FormatException on bad per-entry config
         ValidateCrossSection(parsedSections);
@@ -31,7 +39,7 @@ public static class GeneralDataQuestionParser
             rowsByNumber.TryGetValue(section.SectionRow, out var sectionRow);
             var sectionText = sectionRow is not null &&
                               sectionRow.CellsByColumn.TryGetValue(textCol, out var sectionCell)
-                ? sectionCell.TextValue?.Trim() ?? ""
+                ? sectionCell.TextValue ?? ""
                 : "";
 
             var sectionLabel = string.IsNullOrWhiteSpace(sectionText)
@@ -66,7 +74,7 @@ public static class GeneralDataQuestionParser
                 }
 
                 // Drop 3: declared question row present but its text cell is blank.
-                var questionText = textCell.TextValue?.Trim() ?? "";
+                var questionText = textCell.TextValue ?? "";
                 if (string.IsNullOrWhiteSpace(questionText))
                 {
                     messages.Add(new(MessageSeverity.Error,
@@ -80,6 +88,7 @@ public static class GeneralDataQuestionParser
                 var rowNumberLabels = new List<string>(qDef.RowSpan);
                 var answerCells = new List<GeneralDataAnswerCell>();
                 var explanationCells = new List<GeneralDataExplanationCell>();
+                var otherCells = new List<DiffCell>();
 
                 for (int offset = 0; offset < qDef.RowSpan; offset++)
                 {
@@ -109,46 +118,50 @@ public static class GeneralDataQuestionParser
                         continue;
                     }
 
-                    // Answer columns → AnswerCells (only when text non-empty).
+                    // A cell counts when it holds a text or a rule; the input cells of an empty workbook
+                    // can be blank and still carry the rule the auditor changed.
                     foreach (var col in answerCols)
-                    {
-                        if (row.CellsByColumn.TryGetValue(col, out var cell))
+                        if (Included(row, col) is { } cell)
                         {
-                            var text = cell.TextValue?.Trim() ?? "";
-                            if (!string.IsNullOrWhiteSpace(text))
-                            {
-                                answerCells.Add(new GeneralDataAnswerCell(
-                                    offset, col, text,
-                                    cell.DataValidationType,
-                                    cell.DataValidationFormula,
-                                    cell.ConditionalFormattingOperator,
-                                    cell.DataValidationOperator,
-                                    cell.DataValidationFormula2,
-                                    cell.ConditionalFormattingType,
-                                    cell.ConditionalFormattingValue,
-                                    cell.ConditionalFormattingValue2));
-                            }
+                            var rules = CellRules.Of(cell, lists);
+                            answerCells.Add(new GeneralDataAnswerCell(
+                                offset, col, cell.TextValue ?? "",
+                                cell.DataValidationType,
+                                cell.DataValidationFormula,
+                                cell.ConditionalFormattingOperator,
+                                cell.DataValidationOperator,
+                                cell.DataValidationFormula2,
+                                cell.ConditionalFormattingType,
+                                cell.ConditionalFormattingValue,
+                                cell.ConditionalFormattingValue2,
+                                cell.ConditionalFormats,
+                                rules.ListItems));
                         }
-                    }
 
-                    // Explanation column → ExplanationCells (only when text non-empty).
-                    if (row.CellsByColumn.TryGetValue(explanationCol, out var expCell))
+                    if (Included(row, explanationCol) is { } expCell)
+                        explanationCells.Add(new GeneralDataExplanationCell(
+                            offset, expCell.TextValue ?? "",
+                            expCell.DataValidationType,
+                            expCell.DataValidationFormula,
+                            expCell.ConditionalFormattingOperator,
+                            expCell.DataValidationOperator,
+                            expCell.DataValidationFormula2,
+                            expCell.ConditionalFormattingType,
+                            expCell.ConditionalFormattingValue,
+                            expCell.ConditionalFormattingValue2,
+                            expCell.ConditionalFormats,
+                            CellRules.Of(expCell, lists).ListItems));
+
+                    // A further row can have a number and a question text of its own.
+                    if (offset > 0)
                     {
-                        var text = expCell.TextValue?.Trim() ?? "";
-                        if (!string.IsNullOrWhiteSpace(text))
-                        {
-                            explanationCells.Add(new GeneralDataExplanationCell(
-                                offset, text,
-                                expCell.DataValidationType,
-                                expCell.DataValidationFormula,
-                                expCell.ConditionalFormattingOperator,
-                                expCell.DataValidationOperator,
-                                expCell.DataValidationFormula2,
-                                expCell.ConditionalFormattingType,
-                                expCell.ConditionalFormattingValue,
-                                expCell.ConditionalFormattingValue2));
-                        }
+                        if (DiffCells.From(DiffCells.Number, offset, numberCol, row, lists) is { } furtherNumber)
+                            otherCells.Add(furtherNumber with { Text = furtherNumber.Text.Trim() });
+                        if (DiffCells.From(DiffCells.QuestionText, offset, textCol, row, lists) is { } furtherText)
+                            otherCells.Add(furtherText);
                     }
+                    otherCells.AddRange(DiffSheetReader.AdditionalCells(
+                        config, additionalNames ?? [], offset, row, lists));
                 }
 
                 string? questionNumber = string.IsNullOrEmpty(rowNumberLabels[0])
@@ -162,12 +175,19 @@ public static class GeneralDataQuestionParser
                     qDef.FirstRow,
                     rowNumberLabels,
                     answerCells,
-                    explanationCells));
+                    explanationCells,
+                    otherCells));
             }
         }
 
         return questions;
     }
+
+    private static ExcelCellStructure? Included(ExcelRowStructure row, string column)
+        => row.CellsByColumn.TryGetValue(column, out var cell) && !cell.IsCoveredByMerge
+           && (!string.IsNullOrWhiteSpace(cell.TextValue) || CellRules.Of(cell).HasAny)
+            ? cell
+            : null;
 
     private static void ValidateCrossSection(IReadOnlyList<SectionDefinition> sections)
     {

@@ -1,3 +1,5 @@
+using ItrqTool.Tasks.Shared;
+
 namespace ItrqTool.Tasks.GeneralDataDiff;
 
 public sealed record QuestionDefinition(int FirstRow, int RowSpan);
@@ -9,7 +11,7 @@ public sealed record SectionDefinition(int SectionRow, IReadOnlyList<QuestionDef
 /// supports multiple answer columns and a richer SectionRows format that explicitly
 /// enumerates each question's first row and rowspan within a section.
 /// </summary>
-public sealed class GeneralDataConfig
+public sealed class GeneralDataConfig : IDiffLayout
 {
     public string SheetName { get; init; } = "General Data";
     public string NumberColumn { get; init; } = "B";
@@ -28,6 +30,13 @@ public sealed class GeneralDataConfig
     ///     question 6 spans rows 21, 22.
     /// </summary>
     public IReadOnlyList<string> SectionRows { get; init; } = [];
+
+    /// <inheritdoc cref="IDiffLayout.AdditionalColumns"/>
+    public IReadOnlyDictionary<string, string> AdditionalColumns { get; init => field = value ?? IDiffLayout.NoColumns; } = IDiffLayout.NoColumns;
+
+    public IReadOnlyList<(string Field, string Column)> OwnColumns =>
+        [("numberColumn", NumberColumn), ("textColumn", TextColumn),
+         .. AnswerColumns.Select(c => ("answerColumns", c)), ("explanationColumn", ExplanationColumn)];
 
     public IReadOnlyList<SectionDefinition> ParsedSections =>
         SectionRows.Select(ParseEntry).ToList();

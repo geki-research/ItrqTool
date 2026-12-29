@@ -26,6 +26,18 @@ public static class DvComparer
         return false;
     }
 
+    /// <summary>
+    /// Like the overload without items, and additionally compares the items behind a dropdown reference
+    /// (the reference can stay the same while the auditor changes the list it points at). Items that are
+    /// null could not be read; then only the reference is compared.
+    /// </summary>
+    public static bool IsDvChangedFull(
+        string? oldType, string? oldOp, string? oldFormula, string? oldFormula2, IReadOnlyList<string>? oldItems,
+        string? newType, string? newOp, string? newFormula, string? newFormula2, IReadOnlyList<string>? newItems)
+        => IsDvChangedFull(oldType, oldOp, oldFormula, oldFormula2, newType, newOp, newFormula, newFormula2)
+           || (IsDvList(oldType) && oldItems is not null && newItems is not null
+               && !oldItems.Order(StringComparer.Ordinal).SequenceEqual(newItems.Order(StringComparer.Ordinal)));
+
     private static bool IsDvList(string? dvType)
         => string.Equals(dvType, "List", StringComparison.OrdinalIgnoreCase);
 

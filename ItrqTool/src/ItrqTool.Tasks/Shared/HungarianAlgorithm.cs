@@ -1,4 +1,4 @@
-namespace ItrqTool.Tasks.GeneralDataDiff;
+namespace ItrqTool.Tasks.Shared;
 
 public static class HungarianAlgorithm
 {

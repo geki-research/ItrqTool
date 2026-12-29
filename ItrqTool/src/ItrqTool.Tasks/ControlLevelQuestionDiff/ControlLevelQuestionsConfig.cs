@@ -1,8 +1,10 @@
+using ItrqTool.Tasks.Shared;
+
 namespace ItrqTool.Tasks.ControlLevelQuestionDiff;
 
 public sealed record SectionDefinition(int SectionRow, int FirstQuestionRow, int LastQuestionRow);
 
-public sealed class ControlLevelQuestionsConfig
+public sealed class ControlLevelQuestionsConfig : IDiffLayout
 {
     public string SheetName { get; init; } = "Control Level Questions";
     public string TextColumn { get; init; } = "C";
@@ -10,6 +12,12 @@ public sealed class ControlLevelQuestionsConfig
     public IReadOnlyList<int> ChapterRows { get; init; } = [];
     // Each entry: "<sectionRow>:<firstQuestionRow>-<lastQuestionRow>"
     public IReadOnlyList<string> SectionRows { get; init; } = [];
+
+    /// <inheritdoc cref="IDiffLayout.AdditionalColumns"/>
+    public IReadOnlyDictionary<string, string> AdditionalColumns { get; init => field = value ?? IDiffLayout.NoColumns; } = IDiffLayout.NoColumns;
+
+    public IReadOnlyList<(string Field, string Column)> OwnColumns =>
+        [("textColumn", TextColumn), ("inputColumn", InputColumn)];
 
     public IReadOnlyList<SectionDefinition> ParsedSections =>
         SectionRows.Select(ParseEntry).ToList();

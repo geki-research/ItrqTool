@@ -8,7 +8,9 @@ public record HtmlDiffReportData(
     IReadOnlyList<HtmlDiffQuestion>           Added,
     IReadOnlyList<HtmlDiffQuestion>           Removed,
     IReadOnlyList<HtmlDiffChangedQuestion>    Changed,
-    IReadOnlyList<HtmlDiffUnchangedQuestion>  Unchanged
+    IReadOnlyList<HtmlDiffUnchangedQuestion>  Unchanged,
+    IReadOnlyList<HtmlDiffRename>? Renames = null,
+    IReadOnlyList<string>?         Notices = null   // what the comparison does not cover
 );
 
 public record HtmlDiffQuestion(
@@ -17,8 +19,8 @@ public record HtmlDiffQuestion(
     string  Section,
     int     RowNumber,          // row in the sheet the question came from
     string  QuestionText,
-    string  DvDisplay,          // formatted: "—", Excel-words rule, or "List: A | B | C"
-    string  CfDisplay           // formatted: "—", "equal to X", "Formula: …", or type name
+    IReadOnlyList<HtmlDiffCell> Cells,
+    string? Explanation = null  // requested explanation (RLQ)
 );
 
 public record HtmlDiffChangedQuestion(
@@ -32,17 +34,16 @@ public record HtmlDiffChangedQuestion(
     string  NewText,
     double  SimilarityScore,
     double? SecondBestSimilarity,
-    string  OldDvDisplay,       // "—" if no DV
-    string  NewDvDisplay,
-    string  OldCfDisplay,       // formatted CF display; "—" if no CF
-    string  NewCfDisplay,
     bool    TextChanged,
     bool    NumberChanged,
-    bool    DvChanged,
-    bool    CfChanged,          // false when old DvType == "List" (presentational noise)
+    IReadOnlyList<HtmlDiffCellChange> CellChanges,
     string? OldExplanation     = null,
     string? NewExplanation     = null,
-    bool    ExplanationChanged = false
+    bool    ExplanationChanged = false,
+    string? CurrentChapter     = null,   // null: same name as in the previous year
+    string? CurrentSection     = null,
+    bool    ChapterChanged     = false,  // moved; stays false when the chapter or section was only renamed
+    bool    SectionChanged     = false
 );
 
 public record HtmlDiffUnchangedQuestion(
@@ -52,9 +53,10 @@ public record HtmlDiffUnchangedQuestion(
     int     CurrentRowNumber,
     string? QuestionNumber,
     string  QuestionText,
-    string  DvDisplay,          // formatted: "—", Excel-words rule, or "List: A | B | C"
-    string  CfDisplay,          // formatted CF display; "—" if no CF
+    IReadOnlyList<HtmlDiffCell> Cells,
     double  SimilarityScore,    // always 1.0
-    double? SecondBestSimilarity
+    double? SecondBestSimilarity,
+    string? PreviousChapter = null,      // null: same name in both years
+    string? PreviousSection = null
 );
 

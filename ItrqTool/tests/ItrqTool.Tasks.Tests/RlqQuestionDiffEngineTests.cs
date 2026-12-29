@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Xunit;
 using ItrqTool.Tasks.RiskLevelQuestionDiff;
+using ItrqTool.Tasks.Shared;
 
 namespace ItrqTool.Tasks.Tests;
 
@@ -11,12 +12,18 @@ public sealed class RlqQuestionDiffEngineTests
                                         string? explanation = null,
                                         string? dvOp = null, string? dvf2 = null,
                                         string? cfType = null, string? cfVal = null, string? cfVal2 = null)
-        => new("Section", text, explanation ?? "", qn, row, dv, dvf, cf, dvOp, dvf2, cfType, cfVal, cfVal2);
+        => new("Section", text, explanation ?? "", qn, row, Answer(dv, dvf, cf, dvOp, dvf2, cfType, cfVal, cfVal2));
+
+    // The answer cell of a question; its first conditional format is given by type, operator and values.
+    private static DiffCell[] Answer(string? dv, string? dvf, string? cf, string? dvOp = null, string? dvf2 = null,
+                                     string? cfType = null, string? cfVal = null, string? cfVal2 = null)
+        => [new(DiffCells.Answer, 0, "D", 1, "", new CellRules(dv, dvOp, dvf, dvf2,
+            CellRules.FirstFormat(cfType, cf, cfVal, cfVal2)))];
 
     // Helper that accepts an explicit section name (for bonus tests).
     private static RiskLevelQuestion Qs(string text, string section, string? qn = null,
                                          string? explanation = null)
-        => new(section, text, explanation ?? "", qn, 1, null, null, null);
+        => new(section, text, explanation ?? "", qn, 1, []);
 
     [Fact]
     public void Diff_AllIdentical_NoChanges()
@@ -479,13 +486,13 @@ public sealed class RlqQuestionDiffEngineTests
         {
             new RiskLevelQuestion("",
                 "What is the risk level for this control?",
-                "", "1.1", 1, null, null, null)
+                "", "1.1", 1, [])
         };
         var newEmpty = new[]
         {
             new RiskLevelQuestion("",
                 "What is the risk level for this process?",
-                "", "1.1", 1, null, null, null)
+                "", "1.1", 1, [])
         };
         var oldNamed = new[] { Qs("What is the risk level for this control?", "SectionA", "1.1") };
         var newNamed = new[] { Qs("What is the risk level for this process?",  "SectionA", "1.1") };
@@ -580,12 +587,14 @@ public sealed class RlqQuestionDiffEngineTests
     {
         var newQ  = new[] { Qs("abcde", "SectionA", "1.1") };
         var oldQ0 = Q("abcde", qn: "1.1");
-        var oldQ1 = new RiskLevelQuestion("SectionA", "fghij", "", "1.1", 2, null, null, null);
+        var oldQ1 = new RiskLevelQuestion("SectionA", "fghij", "", "1.1", 2, []);
 
         var result = QuestionDiffEngine.Diff([oldQ0, oldQ1], newQ);
 
-        result.Unchanged.Should().HaveCount(1, because: "newQ matches oldQ0 identically");
-        result.Unchanged[0].SecondBestSimilarity.Should().Be(0.0,
+        var match = result.Changed.Should().ContainSingle("newQ matches oldQ0 identically").Subject;
+        match.TextChanged.Should().BeFalse();
+        match.SectionChanged.Should().BeTrue("the question sits in another section");
+        match.SecondBestSimilarity.Should().Be(0.0,
             because: "SecondBestSimilarity is the base score (0.0), not the adjusted score (0.20)");
     }
 

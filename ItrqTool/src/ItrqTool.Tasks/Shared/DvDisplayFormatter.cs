@@ -25,9 +25,23 @@ public static class DvDisplayFormatter
         ["NotBetween"]        = "not between",
     };
 
+    /// <summary>
+    /// The rule in Excel's words. <paramref name="listItems"/> are the items behind a dropdown reference, if
+    /// they were read; they are shown after the reference. A rule without a condition (e.g. one that only shows
+    /// an input message) reads "Any value", so that a diff can show that it was added.
+    /// </summary>
+    public static string FormatFull(string? dvType, string? dvOperator, string? dvFormula, string? dvFormula2,
+        IReadOnlyList<string>? listItems)
+    {
+        if (IsAnyValue(dvType))
+            return "Any value";
+        var rule = FormatFull(dvType, dvOperator, dvFormula, dvFormula2);
+        return listItems is null ? rule : $"{rule} ({string.Join(" | ", listItems)})";
+    }
+
     public static string FormatFull(string? dvType, string? dvOperator, string? dvFormula, string? dvFormula2)
     {
-        if (dvType is null || string.Equals(dvType, "AnyValue", StringComparison.OrdinalIgnoreCase))
+        if (dvType is null || IsAnyValue(dvType))
             return "—";
 
         if (string.Equals(dvType, "List", StringComparison.OrdinalIgnoreCase))
@@ -51,6 +65,9 @@ public static class DvDisplayFormatter
 
         return $"{typeWords}, {opWords}, {valuePart}";
     }
+
+    private static bool IsAnyValue(string? dvType)
+        => string.Equals(dvType, "AnyValue", StringComparison.OrdinalIgnoreCase);
 
     // Renders a List DV: "List" when no formula, "List: A | B | C" for inline lists,
     // "List: <ref>" for range references. Shared by the List branch of FormatFull.

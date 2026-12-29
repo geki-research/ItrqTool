@@ -125,13 +125,23 @@ public sealed class CellRangeDiffTask : IWorkflowTask
                 .ThenBy(a => ParseColIndex(ParseCol(a)))
                 .ToList();
 
-            // 8. Diff
-            var result = CellRangeDiffEngine.Diff(cells1, cells2, allAddresses, scope);
+            // 8. Diff. The items behind dropdown references count as part of the rule.
+            IReadOnlyDictionary<string, IReadOnlyList<string>>? lists1 = null, lists2 = null;
+            if (scope == CompareScope.ValueAndDvCf)
+            {
+                var warnings = new List<string>();
+                lists1 = DiffSheetReader.ReadLists(
+                    _structureReader, "File 1", file1Path, sheet1Name, cells1.Values, warnings);
+                lists2 = DiffSheetReader.ReadLists(
+                    _structureReader, "File 2", file2Path, sheet2Name, cells2.Values, warnings);
+                messages.AddRange(DiffReportMapping.Messages(warnings, []));
+            }
+            var result = CellRangeDiffEngine.Diff(cells1, cells2, allAddresses, scope, lists1, lists2);
 
             // 9. Build and write report
             var reportPath = ctx.OutputPaths["report"];
             var reportData = BuildReportData(
-                reportTitle, file1Path, file2Path, sheet1Name, sheet2Name, scope, result);
+                reportTitle, file1Path, file2Path, sheet1Name, sheet2Name, scope, result, lists1, lists2);
             _htmlReportWriter.WriteReport(reportData, reportPath);
 
             // 10. Curated messages
@@ -170,7 +180,9 @@ public sealed class CellRangeDiffTask : IWorkflowTask
         string file1Path, string file2Path,
         string sheet1Name, string sheet2Name,
         CompareScope scope,
-        CellRangeDiffResult result)
+        CellRangeDiffResult result,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? lists1,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? lists2)
     {
         bool includeVF = scope == CompareScope.ValueAndDvCf;
 
@@ -178,37 +190,22 @@ public sealed class CellRangeDiffTask : IWorkflowTask
         {
             var col = ParseCol(c.Address);
             var row = ParseRow(c.Address);
-            var f1dv = includeVF ? DvDisplayFormatter.FormatFull(
-                c.Cell1.DataValidationType, c.Cell1.DataValidationOperator,
-                c.Cell1.DataValidationFormula, c.Cell1.DataValidationFormula2) : "—";
-            var f2dv = includeVF ? DvDisplayFormatter.FormatFull(
-                c.Cell2.DataValidationType, c.Cell2.DataValidationOperator,
-                c.Cell2.DataValidationFormula, c.Cell2.DataValidationFormula2) : "—";
-            var f1cf = includeVF ? CfDisplayFormatter.Format(
-                c.Cell1.ConditionalFormattingType, c.Cell1.ConditionalFormattingOperator,
-                c.Cell1.ConditionalFormattingValue, c.Cell1.ConditionalFormattingValue2) : "—";
-            var f2cf = includeVF ? CfDisplayFormatter.Format(
-                c.Cell2.ConditionalFormattingType, c.Cell2.ConditionalFormattingOperator,
-                c.Cell2.ConditionalFormattingValue, c.Cell2.ConditionalFormattingValue2) : "—";
+            var rules1 = includeVF ? CellRules.Of(c.Cell1, lists1) : CellRules.None;
+            var rules2 = includeVF ? CellRules.Of(c.Cell2, lists2) : CellRules.None;
             return new HtmlDiffCellRangeChangedCell(
                 c.Address, col, row,
                 c.Cell1.TextValue, c.Cell2.TextValue, c.TextChanged,
-                f1dv, f2dv, c.DvChanged,
-                f1cf, f2cf, c.CfChanged);
+                rules1.DvDisplay, rules2.DvDisplay, c.DvChanged,
+                rules1.CfDisplay, rules2.CfDisplay, c.CfChanged);
         }).ToList();
 
         var unchanged = result.Unchanged.Select(u =>
         {
             var col = ParseCol(u.Address);
             var row = ParseRow(u.Address);
-            var dvDisplay = includeVF ? DvDisplayFormatter.FormatFull(
-                u.Cell.DataValidationType, u.Cell.DataValidationOperator,
-                u.Cell.DataValidationFormula, u.Cell.DataValidationFormula2) : "—";
-            var cfDisplay = includeVF ? CfDisplayFormatter.Format(
-                u.Cell.ConditionalFormattingType, u.Cell.ConditionalFormattingOperator,
-                u.Cell.ConditionalFormattingValue, u.Cell.ConditionalFormattingValue2) : "—";
+            var rules = includeVF ? CellRules.Of(u.Cell, lists1) : CellRules.None;
             return new HtmlDiffCellRangeUnchangedCell(
-                u.Address, col, row, u.Cell.TextValue, dvDisplay, cfDisplay);
+                u.Address, col, row, u.Cell.TextValue, rules.DvDisplay, rules.CfDisplay);
         }).ToList();
 
         return new HtmlDiffCellRangeReportData(

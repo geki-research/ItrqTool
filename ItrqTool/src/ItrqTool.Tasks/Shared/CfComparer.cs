@@ -1,3 +1,5 @@
+using ItrqTool.Domain;
+
 namespace ItrqTool.Tasks.Shared;
 
 public static class CfComparer
@@ -11,4 +13,12 @@ public static class CfComparer
             || !string.Equals(oldValue,  newValue,  StringComparison.Ordinal)
             || !string.Equals(oldValue2, newValue2, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Compares all conditional formats of a cell, in priority order: one more, one less, another order or
+    /// a changed member each count as a change.
+    /// </summary>
+    public static bool IsCfChanged(
+        IReadOnlyList<ExcelConditionalFormat> oldFormats, IReadOnlyList<ExcelConditionalFormat> newFormats)
+        => !oldFormats.SequenceEqual(newFormats);
 }

@@ -6,133 +6,43 @@ public static class QuestionDiffEngine
 {
     public static DiffResult Diff(
         IReadOnlyList<RiskLevelQuestion> oldQuestions,
-        IReadOnlyList<RiskLevelQuestion> newQuestions)
+        IReadOnlyList<RiskLevelQuestion> newQuestions,
+        CancellationToken ct = default)
     {
-        var added     = new List<AddedQuestion>();
-        var removed   = new List<RemovedQuestion>();
+        static MatchKey Key(RiskLevelQuestion q) => new(q.QuestionText, q.SectionName, q.QuestionNumber);
+        var matches = QuestionMatcher.Match(
+            oldQuestions.Select(Key).ToList(), newQuestions.Select(Key).ToList(), ct);
+
+        var pairs = matches
+            .Select((match, i) => (match, New: newQuestions[i]))
+            .Where(p => p.match.PreviousIndex >= 0)
+            .Select(p => (Old: oldQuestions[p.match.PreviousIndex], p.New, p.match))
+            .ToList();
+        var renames = HeaderRenames.Find(
+            pairs.Select(p => (p.Old.SectionName, p.New.SectionName)).ToList(),
+            oldQuestions.Select(q => q.SectionName), newQuestions.Select(q => q.SectionName));
+
         var changed   = new List<ChangedQuestion>();
         var unchanged = new List<UnchangedQuestion>();
-
-        int m = newQuestions.Count;
-        int n = oldQuestions.Count;
-
-        if (m == 0 && n == 0)
-            return new DiffResult(added, removed, changed, unchanged);
-
-        if (m == 0)
+        foreach (var (oldQ, newQ, match) in pairs)
         {
-            foreach (var q in oldQuestions) removed.Add(new RemovedQuestion(q));
-            return new DiffResult(added, removed, changed, unchanged);
-        }
+            bool textChanged        = !DiffText.Same(oldQ.QuestionText, newQ.QuestionText);
+            bool explanationChanged = !DiffText.Same(oldQ.ExplanationPrompt, newQ.ExplanationPrompt);
+            bool numberChanged      = !string.Equals(oldQ.QuestionNumber, newQ.QuestionNumber, StringComparison.Ordinal);
+            bool sectionChanged     = HeaderRenames.IsMove(oldQ.SectionName, newQ.SectionName, renames);
+            var cellChanges         = DiffCells.Compare(oldQ.Cells, newQ.Cells);
 
-        if (n == 0)
-        {
-            foreach (var q in newQuestions) added.Add(new AddedQuestion(q));
-            return new DiffResult(added, removed, changed, unchanged);
-        }
-
-        // Base text similarity matrix — Levenshtein-based; used for scoring and reporting.
-        var baseSim = new double[m, n];
-        for (int i = 0; i < m; i++)
-            for (int j = 0; j < n; j++)
-                baseSim[i, j] = TextSimilarity.Score(newQuestions[i].QuestionText,
-                                                      oldQuestions[j].QuestionText);
-
-        // Adjusted similarity matrix — base + contextual bonuses; used for matching only.
-        // Keeping the two matrices separate ensures reported similarity is never inflated.
-        var adjSim = new double[m, n];
-        const double SectionBonus = 0.10;
-        const double NumberBonus  = 0.10;
-
-        for (int i = 0; i < m; i++)
-        for (int j = 0; j < n; j++)
-        {
-            double bonus = 0.0;
-            var nq = newQuestions[i];
-            var oq = oldQuestions[j];
-
-            if (!string.IsNullOrEmpty(nq.SectionName) &&
-                string.Equals(nq.SectionName, oq.SectionName, StringComparison.Ordinal))
-                bonus += SectionBonus;
-
-            if (!string.IsNullOrEmpty(nq.QuestionNumber) &&
-                string.Equals(nq.QuestionNumber, oq.QuestionNumber, StringComparison.Ordinal))
-                bonus += NumberBonus;
-
-            adjSim[i, j] = bonus > 0.0
-                ? Math.Min(1.0, baseSim[i, j] + bonus)
-                : baseSim[i, j];
-        }
-
-        // Optimal assignment via Hungarian algorithm (uses adjusted scores for tie-breaking)
-        int[] assignment = HungarianAlgorithm.SolveMaximumAssignment(adjSim);
-
-        var matchedOldIndices = new HashSet<int>();
-
-        for (int i = 0; i < m; i++)
-        {
-            int j            = assignment[i];
-            double adjScore  = j >= 0 ? adjSim[i, j]  : 0.0;
-            double baseScore = j >= 0 ? baseSim[i, j] : 0.0;
-            double? secondBest = ComputeSecondBest(baseSim, i, j);
-
-            if (j >= 0 && adjScore >= 0.5)
-            {
-                matchedOldIndices.Add(j);
-                var oldQ = oldQuestions[j];
-                var newQ = newQuestions[i];
-
-                bool textChanged        = baseScore < 1.0;
-                bool explanationChanged = TextSimilarity.Score(
-                                             oldQ.ExplanationPrompt,
-                                             newQ.ExplanationPrompt) < 1.0;
-                bool numberChanged      = !string.Equals(oldQ.QuestionNumber, newQ.QuestionNumber,
-                                                         StringComparison.Ordinal);
-                bool dvChanged          = DvComparer.IsDvChangedFull(
-                                              oldQ.DvType, oldQ.DvOperator, oldQ.DvFormula, oldQ.DvFormula2,
-                                              newQ.DvType, newQ.DvOperator, newQ.DvFormula, newQ.DvFormula2);
-                bool cfChanged          = CfComparer.IsCfChanged(
-                                              oldQ.CfType, oldQ.CfOperator, oldQ.CfValue, oldQ.CfValue2,
-                                              newQ.CfType, newQ.CfOperator, newQ.CfValue, newQ.CfValue2);
-
-                if (textChanged || explanationChanged || numberChanged || dvChanged || cfChanged)
-                    changed.Add(new ChangedQuestion(oldQ, newQ, baseScore, secondBest,
-                                                    textChanged, explanationChanged,
-                                                    numberChanged, dvChanged, cfChanged));
-                else
-                    unchanged.Add(new UnchangedQuestion(newQ, secondBest, oldQ.RowNumber));
-            }
+            if (textChanged || explanationChanged || numberChanged || sectionChanged || cellChanges.Count > 0)
+                changed.Add(new ChangedQuestion(oldQ, newQ, match.Similarity, match.SecondBest,
+                    textChanged, explanationChanged, numberChanged, sectionChanged, cellChanges));
             else
-            {
-                added.Add(new AddedQuestion(newQuestions[i]));
-            }
+                unchanged.Add(new UnchangedQuestion(newQ, match.SecondBest, oldQ));
         }
 
-        for (int j = 0; j < n; j++)
-        {
-            if (!matchedOldIndices.Contains(j))
-                removed.Add(new RemovedQuestion(oldQuestions[j]));
-        }
-
-        return new DiffResult(added, removed, changed, unchanged);
-    }
-
-    // Returns the next-highest BASE similarity in row i excluding the assigned column j.
-    // Returns null when fewer than 2 old questions exist (no second candidate).
-    private static double? ComputeSecondBest(double[,] baseSim, int rowI, int assignedColJ)
-    {
-        int cols = baseSim.GetLength(1);
-        if (cols < 2) return null;
-
-        double best = double.MinValue;
-        bool found  = false;
-
-        for (int j = 0; j < cols; j++)
-        {
-            if (j == assignedColJ) continue;
-            if (!found || baseSim[rowI, j] > best) { best = baseSim[rowI, j]; found = true; }
-        }
-
-        return found ? best : null;
+        var matchedOld = matches.Select(m => m.PreviousIndex).ToHashSet();
+        return new DiffResult(
+            newQuestions.Where((_, i) => matches[i].PreviousIndex < 0).Select(q => new AddedQuestion(q)).ToList(),
+            oldQuestions.Where((_, j) => !matchedOld.Contains(j)).Select(q => new RemovedQuestion(q)).ToList(),
+            changed, unchanged, renames);
     }
 }

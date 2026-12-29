@@ -6,7 +6,7 @@ using ItrqTool.Domain;
 using ItrqTool.Domain.Validation;
 using ItrqTool.Infrastructure;
 using ItrqTool.Tasks;
-using DiffTextSimilarity = ItrqTool.Tasks.ControlLevelQuestionDiff.TextSimilarity;
+using DiffTextSimilarity = ItrqTool.Tasks.Shared.TextSimilarity;
 using ItrqTool.Tasks.ControlLevelQuestionValidationV01;
 using ItrqTool.Tasks.QuestionnaireValidation.Config;
 using ItrqTool.Tasks.Validation;

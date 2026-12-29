@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ItrqTool.Tasks.Shared;
 
 namespace ItrqTool.Tasks.ControlLevelQuestionDiff;
 
@@ -9,18 +10,20 @@ public sealed record AuditQuestion(
     string  OriginalText,      // raw cell text
     string? QuestionNumber,    // e.g. "1.2", null if no prefix
     int     RowNumber,
-    string? DvType,
-    string? DvFormula,         // raw DV formula from ExcelCellStructure.DataValidationFormula
-    string? CfOperator,
-    string? DvOperator = null,
-    string? DvFormula2 = null,
-    string? CfType = null,
-    string? CfValue = null,
-    string? CfValue2 = null
+    // The answer cell and the additional columns that are compared; blank cells without a rule are left out.
+    IReadOnlyList<DiffCell> Cells
 )
 {
     private static readonly Regex PrefixPattern =
         new(@"^\d+\.\d+\)?\s*", RegexOptions.Compiled);
+
+    private static readonly Regex NumberPattern =
+        new(@"^(\s*)\d+\.\d+", RegexOptions.Compiled);
+
+    /// <summary>
+    /// The cell text without its number, everything else as written: ")" and spacing around the number count.
+    /// </summary>
+    public string TextAroundNumber => NumberPattern.Replace(OriginalText, "$1", 1);
 
     public static string StripPrefix(string text)
     {

@@ -355,7 +355,7 @@ public sealed class GeneralDataQuestionParserTests
     // ── Cell-inclusion rule ───────────────────────────────────────────────────
 
     [Fact]
-    public void Parse_AnswerCellWithDvButEmptyText_IsExcluded()
+    public void Parse_AnswerCellWithDvButEmptyText_IsIncluded()
     {
         var rows = new List<ExcelRowStructure>
         {
@@ -371,11 +371,13 @@ public sealed class GeneralDataQuestionParserTests
         var result = GeneralDataQuestionParser.Parse(rows, cfg, []);
 
         result.Should().HaveCount(1);
-        result[0].AnswerCells.Should().BeEmpty();
+        var cell = result[0].AnswerCells.Should().ContainSingle().Subject;
+        cell.Text.Should().BeEmpty();
+        cell.DvType.Should().Be("Decimal");
     }
 
     [Fact]
-    public void Parse_ExplanationCellWithDvButEmptyText_IsExcluded()
+    public void Parse_ExplanationCellWithDvButEmptyText_IsIncluded()
     {
         var rows = new List<ExcelRowStructure>
         {
@@ -391,6 +393,8 @@ public sealed class GeneralDataQuestionParserTests
         var result = GeneralDataQuestionParser.Parse(rows, cfg, []);
 
         result.Should().HaveCount(1);
-        result[0].ExplanationCells.Should().BeEmpty();
+        var cell = result[0].ExplanationCells.Should().ContainSingle().Subject;
+        cell.Text.Should().BeEmpty();
+        cell.DvType.Should().Be("TextLength");
     }
 }

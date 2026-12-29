@@ -214,4 +214,56 @@ public sealed class ClosedXmlExcelStructureReaderReadCellsTests
         result["B2"].DataValidationType.Should().Be("List");
         result["C2"].DataValidationType.Should().Be("List");
     }
+
+    [Fact]
+    public void ReadCells_SeveralConditionalFormats_AllAreReadInPriorityOrder()
+    {
+        var dir = TestWorkDir();
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var filePath = Path.Combine(dir, "formats.xlsx");
+            using (var wb = new XLWorkbook())
+            {
+                var ws = wb.Worksheets.Add("Sheet1");
+                ws.Range("D4:D5").AddConditionalFormat().WhenContains("<").Fill.SetBackgroundColor(XLColor.Yellow);
+                ws.Range("D4").AddConditionalFormat().WhenIsBlank().Fill.SetBackgroundColor(XLColor.Red);
+                wb.SaveAs(filePath);
+            }
+
+            var cells = Reader().ReadCells(filePath, "Sheet1", ["D4:D6"]);
+
+            cells["D4"].ConditionalFormats!.Select(f => f.Type).Should().Equal("ContainsText", "IsBlank");
+            cells["D4"].ConditionalFormats![0].Value.Should().Be("<");
+            cells["D4"].ConditionalFormattingType.Should().Be("ContainsText", "the single-format members show the first one");
+            cells["D5"].ConditionalFormats.Should().ContainSingle();
+            cells["D6"].ConditionalFormats.Should().BeNull();
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void ReadCells_MergedCells_OnlyTheFirstOneIsNotCovered()
+    {
+        var dir = TestWorkDir();
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var filePath = Path.Combine(dir, "merged.xlsx");
+            using (var wb = new XLWorkbook())
+            {
+                var ws = wb.Worksheets.Add("Sheet1");
+                ws.Range("G4:G5").Merge();
+                ws.Cell("G4").Value = "x";
+                wb.SaveAs(filePath);
+            }
+
+            var cells = Reader().ReadCells(filePath, "Sheet1", ["G4:G6"]);
+
+            cells["G4"].IsCoveredByMerge.Should().BeFalse();
+            cells["G5"].IsCoveredByMerge.Should().BeTrue();
+            cells["G6"].IsCoveredByMerge.Should().BeFalse();
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
 }

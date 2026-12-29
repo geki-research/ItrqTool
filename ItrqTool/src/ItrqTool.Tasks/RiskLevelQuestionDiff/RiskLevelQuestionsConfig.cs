@@ -1,16 +1,34 @@
+using ItrqTool.Tasks.Shared;
+
 namespace ItrqTool.Tasks.RiskLevelQuestionDiff;
 
 public sealed record SectionDefinition(int SectionRow, int FirstQuestionRow, int LastQuestionRow);
 
-public sealed class RiskLevelQuestionsConfig
+public sealed class RiskLevelQuestionsConfig : IDiffLayout
 {
+    private readonly string? _answerColumn;
+
     public string SheetName { get; init; } = "Risk Level Questions";
     public string NumberColumn { get; init; } = "B";
     public string TextColumn { get; init; } = "C";
-    public string AnswerColumn { get; init; } = "D";
+    public string AnswerColumn { get => _answerColumn ?? InputColumn ?? "D"; init => _answerColumn = value; }
+    /// <summary>Other name of <see cref="AnswerColumn"/>, the one the CLQ layout file uses.</summary>
+    public string? InputColumn { get; init; }
     public string ExplanationColumn { get; init; } = "E";
     // Each entry: "<sectionRow>:<firstQuestionRow>-<lastQuestionRow>"
     public IReadOnlyList<string> SectionRows { get; init; } = [];
+
+    /// <inheritdoc cref="IDiffLayout.AdditionalColumns"/>
+    public IReadOnlyDictionary<string, string> AdditionalColumns { get; init => field = value ?? IDiffLayout.NoColumns; } = IDiffLayout.NoColumns;
+
+    public IReadOnlyList<(string Field, string Column)> OwnColumns =>
+        [("numberColumn", NumberColumn), ("textColumn", TextColumn), ("answerColumn", AnswerColumn),
+         ("explanationColumn", ExplanationColumn)];
+
+    public IReadOnlyList<string> Problems =>
+        InputColumn is not null && _answerColumn is not null
+            ? ["answerColumn and inputColumn name the same column; give only one of them."]
+            : [];
 
     public IReadOnlyList<SectionDefinition> ParsedSections =>
         SectionRows.Select(ParseEntry).ToList();

@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Xunit;
 using ItrqTool.Tasks.ControlLevelQuestionDiff;
+using ItrqTool.Tasks.Shared;
 
 namespace ItrqTool.Tasks.Tests;
 
@@ -8,11 +9,17 @@ public sealed class QuestionDiffEngineTests
 {
     private static AuditQuestion Q(string text, string? dv = null, string? cf = null, int row = 1, string? qn = null, string? dvf = null,
                                    string? dvOp = null, string? dvf2 = null, string? cfType = null, string? cfVal = null, string? cfVal2 = null)
-        => new("Chapter", "Section", AuditQuestion.StripPrefix(text), text, qn, row, dv, dvf, cf, dvOp, dvf2, cfType, cfVal, cfVal2);
+        => new("Chapter", "Section", AuditQuestion.StripPrefix(text), text, qn, row, Answer(dv, dvf, cf, dvOp, dvf2, cfType, cfVal, cfVal2));
+
+    // The answer cell of a question; its first conditional format is given by type, operator and values.
+    private static DiffCell[] Answer(string? dv, string? dvf, string? cf, string? dvOp = null, string? dvf2 = null,
+                                     string? cfType = null, string? cfVal = null, string? cfVal2 = null)
+        => [new(DiffCells.Answer, 0, "D", 1, "", new CellRules(dv, dvOp, dvf, dvf2,
+            CellRules.FirstFormat(cfType, cf, cfVal, cfVal2)))];
 
     // Helper that accepts an explicit section name (for bonus tests).
     private static AuditQuestion Qs(string text, string section, string? qn = null)
-        => new("Chapter", section, AuditQuestion.StripPrefix(text), text, qn, 1, null, null, null);
+        => new("Chapter", section, AuditQuestion.StripPrefix(text), text, qn, 1, []);
 
     [Fact]
     public void Diff_AllIdentical_NoChanges()
@@ -576,14 +583,14 @@ public sealed class QuestionDiffEngineTests
             new AuditQuestion("Ch", "",
                 "What is the risk level for this control?",
                 "What is the risk level for this control?",
-                "1.1", 1, null, null, null)
+                "1.1", 1, [])
         };
         var newEmpty = new[]
         {
             new AuditQuestion("Ch", "",
                 "What is the risk level for this process?",
                 "What is the risk level for this process?",
-                "1.1", 1, null, null, null)
+                "1.1", 1, [])
         };
         var oldNamed = new[] { Qs("What is the risk level for this control?", "SectionA", "1.1") };
         var newNamed = new[] { Qs("What is the risk level for this process?",  "SectionA", "1.1") };
@@ -690,7 +697,7 @@ public sealed class QuestionDiffEngineTests
     [Fact]
     public void Diff_SecondBestSimilarity_IsBaseNotAdjusted()
     {
-        // newQ is matched to oldQ0 (identical text → base=1.0 → Unchanged).
+        // newQ is matched to oldQ0 (identical text → base=1.0), and has moved.
         // oldQ1 shares section+number with newQ → adjusted gets +0.20,
         // but SecondBestSimilarity must be the BASE score (0.0), not adjusted (0.20).
         // "abcde" vs "fghij": all 5 chars differ → dist=5, max=5 → base=0.0 exactly.
@@ -700,12 +707,14 @@ public sealed class QuestionDiffEngineTests
         var newQ  = new[] { Qs("abcde", "SectionA", "1.1") };
         var oldQ0 = Q("abcde", qn: "1.1");                        // identical text, qn matches; section differs
         var oldQ1 = new AuditQuestion("Chapter", "SectionA",
-                        "fghij", "fghij", "1.1", 2, null, null, null); // base=0.0, adj=0.20
+                        "fghij", "fghij", "1.1", 2, []); // base=0.0, adj=0.20
 
         var result = QuestionDiffEngine.Diff([oldQ0, oldQ1], newQ);
 
-        result.Unchanged.Should().HaveCount(1, because: "newQ matches oldQ0 identically");
-        result.Unchanged[0].SecondBestSimilarity.Should().Be(0.0,
+        var match = result.Changed.Should().ContainSingle("newQ matches oldQ0 identically").Subject;
+        match.TextChanged.Should().BeFalse();
+        match.SectionChanged.Should().BeTrue("the question sits in another section");
+        match.SecondBestSimilarity.Should().Be(0.0,
             because: "SecondBestSimilarity is the base score (0.0), not the adjusted score (0.20)");
     }
 }
