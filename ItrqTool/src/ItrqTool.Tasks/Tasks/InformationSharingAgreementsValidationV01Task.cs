@@ -74,6 +74,7 @@ public sealed class InformationSharingAgreementsValidationV01Task : IWorkflowTas
             var previousStructurePath = ConfigPathResolver.Resolve(previousStructureRaw);
 
             var parameterErrors = new List<string>();
+            KnownParameters.AddUnknown(ctx.Parameters, KnownParameters.TwoStructures, parameterErrors);
             ctx.Parameters.TryGetValue(SeverityOverridesParameter.Key, out var rawOverrides);
             var severityOverrides = SeverityOverridesParameter.Parse(rawOverrides, parameterErrors);
             if (parameterErrors.Count > 0)
@@ -141,7 +142,7 @@ public sealed class InformationSharingAgreementsValidationV01Task : IWorkflowTas
 
             var cur = IsaReader.Read(_structureReader, currentPath,  structure,         scanBelowTable: true);
             var tmp = IsaReader.Read(_structureReader, templatePath, structure,         scanBelowTable: false);
-            var prv = IsaReader.Read(_structureReader, previousPath, previousStructure, scanBelowTable: false);
+            var prv = IsaReader.Read(_structureReader, previousPath, previousStructure, scanBelowTable: false, resolveLists: false);
 
             ct.ThrowIfCancellationRequested();
 

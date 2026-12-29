@@ -29,7 +29,8 @@ public sealed record RleReadResult(
 /// </remarks>
 public static class RleReader
 {
-    public static RleReadResult Read(IExcelStructureReader reader, string path, RleStructure structure)
+    public static RleReadResult Read(
+        IExcelStructureReader reader, string path, RleStructure structure, bool resolveLists = true)
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(structure);
@@ -89,7 +90,8 @@ public static class RleReader
             });
         }
 
-        var resolved = DvRangeRefResolver.Resolve(
+        // No check uses the lists of the previous response (resolveLists = false).
+        var resolved = !resolveLists ? questions : DvRangeRefResolver.Resolve(
             reader, path, sheet, questions,
             dvTypeSelector:            q => q.AnswerDvType,
             dvFormulaSelector:         q => q.AnswerDvFormula,

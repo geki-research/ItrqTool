@@ -25,8 +25,9 @@ public sealed record GclReadResult(
 /// the totals label and totals (v01: in the amount columns on the totals row; v02: at their configured
 /// cells), and every table cell of the version's columns (v01: number, date, reference, gross costs,
 /// recoveries; v02 adds the authority's reference and the entity codes) of rows firstRow..lastRow; the
-/// cells carry their data validation. A List DV that
-/// references cells or a defined name is resolved with <see cref="DvRangeRefResolver"/>.
+/// cells carry their data validation. A List DV of
+/// a field value or a submission date (the cells with a conformance check) that references cells or a
+/// defined name is resolved with <see cref="DvRangeRefResolver"/>.
 /// </summary>
 /// <remarks>
 /// With <c>scanBelowTable</c> (the current response) a second read (<see cref="IExcelStructureReader.ReadRows"/>)
@@ -77,9 +78,14 @@ public static class GclReader
         var cells = raw
             .Select(kv => ToCell(kv.Key, kv.Value))
             .ToList();
+        // Only the lists the conformance checks use: the field values and the submission date.
+        var dateCol = t.SubmissionDate!.Column!.ToUpperInvariant();
+        var fieldRows = checkedFields.Select(r => r.Spec!.Row!.Value).ToHashSet();
+        bool ListUsed(GclCell c) =>
+            (c.Column == valueCol && fieldRows.Contains(c.Row)) || (c.Column == dateCol && c.Row >= first && c.Row <= last);
         cells = DvRangeRefResolver.Resolve(
                 reader, path, sheet, cells,
-                dvTypeSelector:            c => c.DvType,
+                dvTypeSelector:            c => ListUsed(c) ? c.DvType : null,
                 dvFormulaSelector:         c => c.DvFormula,
                 currentListValuesSelector: c => c.DvListValues,
                 stampListValues:           (c, values) => c with { DvListValues = values })

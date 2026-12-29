@@ -72,6 +72,7 @@ public sealed class RiskLevelExposureValidationV01Task : IWorkflowTask
             var previousStructurePath = ConfigPathResolver.Resolve(previousStructureRaw);
 
             var parameterErrors = new List<string>();
+            KnownParameters.AddUnknown(ctx.Parameters, KnownParameters.TwoStructures, parameterErrors);
             ctx.Parameters.TryGetValue(SeverityOverridesParameter.Key, out var rawOverrides);
             var severityOverrides = SeverityOverridesParameter.Parse(rawOverrides, parameterErrors);
             if (parameterErrors.Count > 0)
@@ -140,7 +141,7 @@ public sealed class RiskLevelExposureValidationV01Task : IWorkflowTask
 
             var cur = RleReader.Read(_structureReader, currentPath,  structure);
             var tmp = RleReader.Read(_structureReader, templatePath, structure);
-            var prv = RleReader.Read(_structureReader, previousPath, previousStructure);
+            var prv = RleReader.Read(_structureReader, previousPath, previousStructure, resolveLists: false);
 
             ct.ThrowIfCancellationRequested();
 

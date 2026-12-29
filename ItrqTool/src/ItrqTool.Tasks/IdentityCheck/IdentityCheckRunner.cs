@@ -58,6 +58,12 @@ public sealed class IdentityCheckRunner(
             if (missing.Count > 0)
                 return Fail($"Required parameter(s) missing or empty: {string.Join(", ", missing)}.");
 
+            var unknown = new List<string>();
+            KnownParameters.AddUnknown(ctx.Parameters,
+                [CurrentStructureKey, PreviousStructureKey, ThresholdKey, TitleKey], unknown);
+            if (unknown.Count > 0)
+                return Fail("Invalid task parameter(s): " + string.Join(" ", unknown));
+
             var threshold = IdentityCheckEngine.DefaultLookalikeThreshold;
             if (ctx.Parameters.TryGetValue(ThresholdKey, out var rawThreshold) && !string.IsNullOrWhiteSpace(rawThreshold)
                 && (!double.TryParse(rawThreshold.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out threshold)

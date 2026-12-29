@@ -205,7 +205,7 @@ public sealed class RiskLevelQuestionValidationV02Task : IWorkflowTask
 
             var current  = ReadParsePatch(currentPath,  profile,         config,         messages);
             var template = ReadParsePatch(templatePath, profile,         config,         messages);
-            var previous = ReadParsePatch(previousPath, previousProfile, previousConfig, messages);
+            var previous = ReadParsePatch(previousPath, previousProfile, previousConfig, messages, resolveLists: false);
 
             // Every listed allowed-empty question must exist in the empty template, so a typo cannot
             // silently stop protecting a question. Skipped when the template cannot be trusted (it failed
@@ -343,12 +343,15 @@ public sealed class RiskLevelQuestionValidationV02Task : IWorkflowTask
         string path,
         ValidationPipelineProfile<RlqV02Question> profile,
         RlqV02Config config,
-        ICollection<TaskMessage> messages)
+        ICollection<TaskMessage> messages,
+        bool resolveLists = true)
     {
         var rows = _structureReader.ReadRows(path, profile.SheetName);
         var parsed = RlqV02QuestionParser.Parse(rows, profile.Layout, config, messages);
         foreach (var (column, applyDv) in profile.DvRoles)
             parsed = DvPatcher.Patch(_structureReader, path, profile.SheetName, column, parsed, applyDv);
+        if (!resolveLists)
+            return parsed;   // no check uses the lists of the previous response
 
         // 5a-iv: resolve range-ref List DVs (inline already resolved in the profile ApplyDv).
         parsed = DvRangeRefResolver.Resolve(

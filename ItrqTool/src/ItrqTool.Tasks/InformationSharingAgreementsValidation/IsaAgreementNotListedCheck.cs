@@ -7,7 +7,8 @@ namespace ItrqTool.Tasks.InformationSharingAgreementsValidation;
 // ── IsaAgreementNotListedCheck — an agreement still active last year is missing this year ──
 //
 // cross-year.agreement-not-listed (MissingResponse, Warning; user decision 2026-12-18): an agreement
-// the PREVIOUS response lists with a name and WITHOUT a date of cessation (blank or a placeholder) was
+// the PREVIOUS response lists with a name and WITHOUT a date of cessation (blank, a placeholder, or content
+// that is no date, such as "ongoing"; user decision 2026-12-28) was
 // still active at the end of last year, so this year's response must list it again — with or without a
 // cessation date. When no used row of the current response has the same name (trimmed,
 // case-insensitive: IsaNames), one finding per distinct name is reported. The previous response is read
@@ -63,7 +64,11 @@ public static class IsaAgreementNotListedCheck
         foreach (var row in previous.Where(r => r.IsUsed).OrderBy(r => r.RowNumber))
         {
             var name = IsaNames.Of(row.Cell(prvName));
-            if (name is null || row.Cell(prvCease)?.Value is not null)
+            if (name is null || IsaDateOrderCheck.HoldsDate(row.Cell(prvCease)))
+                continue;
+            // The table's own header row, read as data because the workbook does not fit its structure file (which
+            // the structure gate reports): no agreement.
+            if (string.Equals(row.Cell(prvCease)?.Text?.Trim(), prvCols.CessationDate.Header!.Trim(), StringComparison.Ordinal))
                 continue;
             if (listed.Contains(name) || !reported.Add(name))
                 continue;

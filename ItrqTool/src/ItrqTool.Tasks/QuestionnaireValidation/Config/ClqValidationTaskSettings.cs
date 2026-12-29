@@ -20,7 +20,8 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 /// <item><c>severityOverrides</c> — optional; <c>id=Severity</c> pairs (<see cref="SeverityOverridesParameter"/>).
 ///   Ids are checked against the finding catalogue later, by the pipeline.</item>
 /// </list>
-/// <c>materialChangeExplanationTriggers</c> and <c>deviationMinimumValue</c> belong to GD/RLQ and are rejected.
+/// <c>materialChangeExplanationTriggers</c> and <c>deviationMinimumValue</c> belong to GD/RLQ and are rejected,
+/// and so is every name the task does not know (<see cref="KnownParameters"/>).
 /// The optional <c>requestedDataNotApplicable</c> parameter is read separately (<see cref="RequestedDataParameter"/>).
 /// </summary>
 public sealed record ClqValidationTaskSettings(
@@ -77,6 +78,9 @@ public sealed record ClqValidationTaskSettings(
             errors.Add(NotUsed(ValidationTaskSettings.TriggersKey));
         if (parameters.ContainsKey(ValidationTaskSettings.DeviationMinimumValueKey))
             errors.Add(NotUsed(ValidationTaskSettings.DeviationMinimumValueKey));
+
+        KnownParameters.AddUnknown(parameters, KnownParameters.Clq(withStability), errors,
+            AllowedStabilityAnswersKey, ValidationTaskSettings.TriggersKey, ValidationTaskSettings.DeviationMinimumValueKey);
 
         parameters.TryGetValue(SeverityOverridesKey, out var rawOverrides);
         var overrides = SeverityOverridesParameter.Parse(rawOverrides, errors);

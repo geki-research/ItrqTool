@@ -257,7 +257,7 @@ public sealed class GeneralDataValidationV01Task : IWorkflowTask
                 // Patch DV fields, then align, then run the gated pipeline.
                 var patchedCurrentQs  = GdDvPatcher.Patch(_structureReader, currentPath,  config.SheetName, config, cur.Questions);
                 var patchedTemplateQs = GdDvPatcher.Patch(_structureReader, templatePath, config.SheetName, config, tmp.Questions);
-                var patchedPreviousQs = GdDvPatcher.Patch(_structureReader, previousPath, previousConfig.SheetName, previousConfig, prv.Questions);
+                var patchedPreviousQs = GdDvPatcher.Patch(_structureReader, previousPath, previousConfig.SheetName, previousConfig, prv.Questions, resolveLists: false);
 
                 // Every answer a consistency rule uses must be a numeric answer of the empty template, so a typo cannot
                 // silently switch a rule off. Skipped, as above, when the template cannot be trusted.

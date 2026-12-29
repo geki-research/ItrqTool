@@ -273,7 +273,7 @@ public sealed class GeneralDataValidationV02PrevV01Task : IWorkflowTask
                 };
                 var patchedPrevious = prv with
                 {
-                    Questions = GdDvPatcher.Patch(_structureReader, previousPath, previousConfig.SheetName, previousConfig, prv.Questions)
+                    Questions = GdDvPatcher.Patch(_structureReader, previousPath, previousConfig.SheetName, previousConfig, prv.Questions, resolveLists: false)
                 };
 
                 // Every answer a consistency rule uses must be a numeric answer of the empty template, so a typo cannot

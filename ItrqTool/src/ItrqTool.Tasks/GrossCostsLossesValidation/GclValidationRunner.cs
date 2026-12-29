@@ -56,6 +56,7 @@ public static class GclValidationRunner
             var structurePath = ConfigPathResolver.Resolve(structureRaw);
 
             var parameterErrors = new List<string>();
+            KnownParameters.AddUnknown(ctx.Parameters, KnownParameters.SingleStructure, parameterErrors);
             ctx.Parameters.TryGetValue(SeverityOverridesParameter.Key, out var rawOverrides);
             var severityOverrides = SeverityOverridesParameter.Parse(rawOverrides, parameterErrors);
             if (parameterErrors.Count > 0)

@@ -43,7 +43,8 @@ public static class GdDvPatcher
         string filePath,
         string sheetName,
         GdV01Config config,
-        IReadOnlyList<GdV01Question> questions)
+        IReadOnlyList<GdV01Question> questions,
+        bool resolveLists = true)
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(config);
@@ -66,7 +67,8 @@ public static class GdDvPatcher
             .ToList();
 
         // C2 fill: range-ref / named-range List resolution for List cells whose inline path is null.
-        return ResolveRangeAndNamedLists(reader, filePath, sheetName, config, patched);
+        // No check uses the lists of the previous response (resolveLists = false).
+        return resolveLists ? ResolveRangeAndNamedLists(reader, filePath, sheetName, config, patched) : patched;
     }
 
     // Steps 2–3: stamp the 8 DV fields + the 2 inline-List value lists onto one answer from its

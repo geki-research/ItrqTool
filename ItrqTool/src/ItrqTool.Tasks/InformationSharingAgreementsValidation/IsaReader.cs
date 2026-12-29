@@ -16,8 +16,9 @@ public sealed record IsaReadResult(
 /// Reads one "Information sharing agreements" workbook at the cells its structure file declares. A
 /// single blank-safe <see cref="IExcelStructureReader.ReadCells"/> call fetches every table cell (name,
 /// validation date, cessation date, scope) of rows firstRow..lastRow; the cells carry their data
-/// validation. A List DV that references cells or a defined name is resolved with
-/// <see cref="DvRangeRefResolver"/>.
+/// validation. A List DV of a date column (the columns with a conformance check) that references cells or a
+/// defined name is resolved with <see cref="DvRangeRefResolver"/>, unless <c>resolveLists</c> is false
+/// (the previous response).
 /// </summary>
 /// <remarks>
 /// With <c>scanBelowTable</c> (the current response) a second read (<see cref="IExcelStructureReader.ReadRows"/>)
@@ -26,7 +27,8 @@ public sealed record IsaReadResult(
 public static class IsaReader
 {
     public static IsaReadResult Read(
-        IExcelStructureReader reader, string path, IsaStructure structure, bool scanBelowTable)
+        IExcelStructureReader reader, string path, IsaStructure structure, bool scanBelowTable,
+        bool resolveLists = true)
     {
         ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(structure);
@@ -40,9 +42,12 @@ public static class IsaReader
         var raw = reader.ReadCells(path, sheet, addresses);
 
         var cells = raw.Select(kv => ToCell(kv.Key, kv.Value)).ToList();
+        // Only the lists the conformance checks use: the two date columns, and none of the previous response.
+        var checkedCols = new[] { table.Columns.ValidationDate!.Column!, table.Columns.CessationDate!.Column! };
+        bool ListUsed(IsaCell c) => resolveLists && checkedCols.Contains(c.Column, StringComparer.OrdinalIgnoreCase);
         cells = DvRangeRefResolver.Resolve(
                 reader, path, sheet, cells,
-                dvTypeSelector:            c => c.DvType,
+                dvTypeSelector:            c => ListUsed(c) ? c.DvType : null,
                 dvFormulaSelector:         c => c.DvFormula,
                 currentListValuesSelector: c => c.DvListValues,
                 stampListValues:           (c, values) => c with { DvListValues = values })

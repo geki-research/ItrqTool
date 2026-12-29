@@ -96,9 +96,10 @@ public sealed class IsaReaderTests
     }
 
     [Fact]
-    public void Read_RangeRefList_IsResolvedFromItsCells()
+    public void Read_RangeRefListOfADateColumn_IsResolvedFromItsCells()
     {
         var cells = Cells();
+        cells["C5"] = ListCell("Threat intel", "Lists!$A$1:$A$2");
         cells["E5"] = ListCell("Threat intel", "Lists!$A$1:$A$2");
         var reader = Reader(cells);
         reader.ReadCells("wb.xlsx", "Lists", Arg.Is<IReadOnlyList<string>>(a => a.SequenceEqual(new[] { "A1:A2" })))
@@ -106,6 +107,20 @@ public sealed class IsaReaderTests
 
         var row = IsaReader.Read(reader, "wb.xlsx", Structure(), scanBelowTable: false).Rows[1];
 
-        row.Cell("E")!.DvListValues.Should().Equal("Threat intel", "Other");
+        row.Cell("C")!.DvListValues.Should().Equal("Threat intel", "Other");
+        row.Cell("E")!.DvListValues.Should().BeNull("no check uses the list of the scope column");
+    }
+
+    [Fact]
+    public void Read_WithoutResolvingLists_ReadsNoListSource()
+    {
+        var cells = Cells();
+        cells["C5"] = ListCell("Threat intel", "Lists!$A$1:$A$2");
+        var reader = Reader(cells);
+
+        IsaReader.Read(reader, "wb.xlsx", Structure(), scanBelowTable: false, resolveLists: false)
+            .Rows[1].Cell("C")!.DvListValues.Should().BeNull();
+
+        reader.DidNotReceive().ReadCells("wb.xlsx", "Lists", Arg.Any<IReadOnlyList<string>>());
     }
 }

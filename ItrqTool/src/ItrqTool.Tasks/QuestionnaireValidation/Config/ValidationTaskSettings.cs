@@ -18,6 +18,7 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Config;
 ///   (<c>"cross-year.answer-deviation=Warning"</c>). Severity is a <see cref="FindingEvaluation"/>
 ///   name. Ids are checked against the finding catalogue later, by the pipeline.</item>
 /// </list>
+/// A name the task does not know is rejected (<see cref="KnownParameters"/>).
 /// The optional <c>requestedDataNotApplicable</c> parameter is read separately by every validation task
 /// (<see cref="RequestedDataParameter"/>).
 /// </summary>
@@ -86,6 +87,8 @@ public sealed record ValidationTaskSettings(
         {
             errors.Add($"{TriggersKey} is not used by this task; remove it.");
         }
+
+        KnownParameters.AddUnknown(parameters, KnownParameters.GdRlq(withTriggers), errors, TriggersKey);
 
         // severityOverrides (shared with the other structure-file validators)
         parameters.TryGetValue(SeverityOverridesKey, out var rawOverrides);

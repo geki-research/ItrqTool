@@ -16,11 +16,11 @@ namespace ItrqTool.Tasks.QuestionnaireValidation.Parsing;
 /// directly and dispatches on source kind:
 /// <list type="bullet">
 ///   <item><b>RangeRef</b> — calls <see cref="IExcelStructureReader.ReadCells"/> on the
-///     backing A1 range.</item>
+///     backing A1 range, once per distinct source. A source that cannot be read leaves the list unresolved.</item>
 ///   <item><b>NamedRange</b> — calls
 ///     <see cref="IExcelStructureReader.ResolveDefinedNameValues"/> with the bare name
 ///     (leading <c>=</c> stripped); returns <c>null</c> if absent or all-blank →
-///     <c>NotCheckable</c>.</item>
+///     unresolved.</item>
 ///   <item><b>Inline</b> — already resolved in the profile's <c>ApplyDv</c> lambda
 ///     (5a-iii); the <c>currentListValuesSelector</c> non-null guard skips it here.</item>
 /// </list>
@@ -33,7 +33,7 @@ public static class DvRangeRefResolver
     /// Questions where the inline path already resolved the list (non-null
     /// <paramref name="currentListValuesSelector"/> result) are left unchanged.
     /// Questions with an empty backing range (all blank cells) are also left unchanged so the
-    /// conformance evaluator treats them as NotCheckable rather than always-conformant.
+    /// conformance evaluator treats them as unresolvable rather than always-conformant.
     /// </summary>
     public static IReadOnlyList<T> Resolve<T>(
         IExcelStructureReader reader,
@@ -48,6 +48,17 @@ public static class DvRangeRefResolver
     {
         if (questions.Count == 0) return questions;
 
+        // One read per distinct source: a dropdown filled down a table names the same list on every row,
+        // and each read opens the workbook.
+        var bySource = new Dictionary<string, IReadOnlyList<string>?>(StringComparer.Ordinal);
+        IReadOnlyList<string>? ValuesOf(string formula)
+        {
+            var source = formula.Trim();
+            if (!bySource.TryGetValue(source, out var values))
+                bySource[source] = values = TryReadList(reader, filePath, dvCellSheetName, source);
+            return values;
+        }
+
         return questions
             .Select(q =>
             {
@@ -61,35 +72,44 @@ public static class DvRangeRefResolver
                     return q;
                 if (string.IsNullOrEmpty(dvFormula))
                     return q;
-                var kind = DvListParser.ClassifySource(dvFormula);
-                if (kind == DvListSourceKind.RangeRef)
-                {
-                    var (resolvedSheet, a1Range) = ParseRangeRefFormula(dvFormula, dvCellSheetName);
+                return ValuesOf(dvFormula) is { } values ? stampListValues(q, values) : q;
+            })
+            .ToList();
+    }
 
-                    var cells = reader.ReadCells(filePath, resolvedSheet, [a1Range]);
-                    var rangeValues = cells.Values
+    // The values of one list source; null when it has none or cannot be read. A source that cannot be read
+    // (deleted sheet, #REF!, another workbook, a formula such as INDIRECT, a broken name) is the workbook's
+    // problem, not the task's (user decision 2026-12-28): the list stays unresolved, and a check that needs
+    // it reports the unresolvable vocabulary. A workbook that cannot be opened still fails the task.
+    private static IReadOnlyList<string>? TryReadList(
+        IExcelStructureReader reader, string filePath, string dvCellSheetName, string source)
+    {
+        try
+        {
+            switch (DvListParser.ClassifySource(source))
+            {
+                case DvListSourceKind.RangeRef:
+                    var (sheet, a1Range) = ParseRangeRefFormula(source, dvCellSheetName);
+                    var values = reader.ReadCells(filePath, sheet, [a1Range]).Values
                         .Select(c => c.TextValue)
                         .Where(t => !string.IsNullOrWhiteSpace(t))
                         .Select(t => t!.Trim())
                         .ToList();
+                    return values.Count == 0 ? null : values;   // all blank → unresolved, never "no value allowed"
 
-                    // All-empty backing range: leave null → NotCheckable (never false-positive).
-                    if (rangeValues.Count == 0) return q;
+                case DvListSourceKind.NamedRange:
+                    var name = source.StartsWith('=') ? source[1..].Trim() : source;
+                    var named = reader.ResolveDefinedNameValues(filePath, dvCellSheetName, name);
+                    return named is { Count: > 0 } ? named : null;
 
-                    return stampListValues(q, rangeValues);
-                }
-                else if (kind == DvListSourceKind.NamedRange)
-                {
-                    var name = dvFormula.Trim();
-                    if (name.StartsWith('=')) name = name[1..].Trim();
-
-                    var nameValues = reader.ResolveDefinedNameValues(filePath, dvCellSheetName, name);
-                    if (nameValues is null || nameValues.Count == 0) return q;   // absent/empty → NotCheckable
-                    return stampListValues(q, nameValues);
-                }
-                return q;
-            })
-            .ToList();
+                default:
+                    return null;
+            }
+        }
+        catch (Exception ex) when (ex is not (IOException or UnauthorizedAccessException or OperationCanceledException))
+        {
+            return null;
+        }
     }
 
     // Parses a (=-stripped, trimmed) DV range-ref formula into (sheetName, a1Range).

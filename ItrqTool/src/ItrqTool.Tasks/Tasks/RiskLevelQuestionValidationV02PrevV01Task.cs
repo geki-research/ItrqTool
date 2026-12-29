@@ -357,19 +357,7 @@ public sealed class RiskLevelQuestionValidationV02PrevV01Task : IWorkflowTask
         foreach (var (column, applyDv) in profile.DvRoles)
             parsed = DvPatcher.Patch(_structureReader, path, profile.SheetName, column, parsed, applyDv);
 
-        parsed = DvRangeRefResolver.Resolve(
-            _structureReader, path, profile.SheetName, parsed,
-            dvTypeSelector:            q => q.AnswerDvType,
-            dvFormulaSelector:         q => q.AnswerDvFormula,
-            currentListValuesSelector: q => q.AnswerDvListValues,
-            stampListValues:           (q, vals) => q with { AnswerDvListValues = vals });
-        parsed = DvRangeRefResolver.Resolve(
-            _structureReader, path, profile.SheetName, parsed,
-            q => q.MaterialChangeDvType,
-            q => q.MaterialChangeDvFormula,
-            q => q.MaterialChangeDvListValues,
-            (q, vals) => q with { MaterialChangeDvListValues = vals });
-
+        // No check uses the lists of the previous response, so they are not resolved.
         return parsed;
     }
 

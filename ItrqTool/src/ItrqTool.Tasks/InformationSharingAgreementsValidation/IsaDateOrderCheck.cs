@@ -80,6 +80,27 @@ public sealed class IsaDateOrderCheck : IExtensionCheck<IsaRow>
         }
     }
 
+    private static readonly string[] TextDateFormats =
+    [
+        "d.M.yyyy", "d.M.yy", "d. M. yyyy", "yyyy-M-d", "yyyy/M/d", "d/M/yyyy", "M/d/yyyy", "d/M/yy", "d-M-yyyy",
+        "d MMM yyyy", "d MMMM yyyy", "d. MMM yyyy", "d. MMMM yyyy", "d-MMM-yyyy", "d-MMM-yy",
+        "MMM d, yyyy", "MMMM d, yyyy",
+    ];
+
+    // English and German month names; de-AT for "Jänner".
+    private static readonly CultureInfo[] TextDateCultures =
+        [CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("de-DE"), CultureInfo.GetCultureInfo("de-AT")];
+
+    /// <summary>
+    /// True when the cell holds a date: a native one (<see cref="TryDate"/>) or a date entered as text
+    /// (user decision 2026-12-28). "ongoing", "n/a" and the like are no dates. Only whether it is a date matters
+    /// here, so the reading of 1/2/2025 as day/month or month/day does not.
+    /// </summary>
+    internal static bool HoldsDate(IsaCell? cell) =>
+        TryDate(cell, out _)
+        || (cell?.Value is { } text && TextDateCultures.Any(culture =>
+            DateTime.TryParseExact(text.Trim(), TextDateFormats, culture, DateTimeStyles.None, out _)));
+
     private static string Show(DateTime d) =>
         d.TimeOfDay == TimeSpan.Zero
             ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
