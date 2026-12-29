@@ -191,8 +191,8 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
         }
 
         var first = formats.FirstOrDefault();
-        var covered = cell.MergedRange() is { } merged
-            && !merged.FirstCell().Address.Equals(cell.Address);
+        var merged = cell.MergedRange();
+        var covered = merged is not null && !merged.FirstCell().Address.Equals(cell.Address);
 
         object? nativeValue = cell.DataType switch
         {
@@ -210,9 +210,10 @@ public sealed class ClosedXmlExcelStructureReader : IExcelStructureReader
             nativeValue,
             formats.Count == 0 ? null : formats,
             covered,
-            covered ? 1 : cell.MergedRange()?.RowCount() ?? 1,
+            covered ? 1 : merged?.RowCount() ?? 1,
             dvRelative, dvRelative2,
-            overlaps.FirstOrDefault(o => o.Area.Contains(cell.Address.RowNumber, cell.Address.ColumnNumber))?.Ignored);
+            overlaps.FirstOrDefault(o => o.Area.Contains(cell.Address.RowNumber, cell.Address.ColumnNumber))?.Ignored,
+            covered ? merged!.RangeAddress.ToString() : null);
     }
 
     private static ExcelConditionalFormat BuildFormat(IXLConditionalFormat cf)

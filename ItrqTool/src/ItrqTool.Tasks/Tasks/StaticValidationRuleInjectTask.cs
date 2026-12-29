@@ -134,6 +134,9 @@ public sealed class StaticValidationRuleInjectTask : IWorkflowTask
                     else
                     {
                         set++;
+                        if (rangeCells.Count > 0 && rangeCells.All(c => c.Cell is { IsCoveredByMerge: true }))
+                            messages.Add(new(MessageSeverity.Warning,
+                                HiddenCellMessages.RuleWithoutEffect(where, rangeCells[0].Cell!), DateTimeOffset.Now));
                         _logger.LogInformation("{Where}: data-validation rule {Old} → {New}", where, OldRules(rangeCells),
                             DvDisplayFormatter.FormatFull(item.Rule.Type, item.Rule.Operator, item.Rule.Formula, item.Rule.Formula2));
                         CheckExistingValues(templatePath, sheet.SheetName, where, item, rangeCells, messages);

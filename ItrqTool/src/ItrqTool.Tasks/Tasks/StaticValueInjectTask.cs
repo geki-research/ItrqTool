@@ -119,6 +119,12 @@ public sealed class StaticValueInjectTask : IWorkflowTask
                 var cells = new List<CellWriteEntry>();
                 foreach (var entry in sheet.Entries)
                 {
+                    if (targetCells.TryGetValue(entry.Address, out var target) && target.IsCoveredByMerge)
+                    {
+                        messages.Add(new(MessageSeverity.Warning,
+                            HiddenCellMessages.NotWritten($"'{sheet.SheetName}'!{entry.Address}", target), DateTimeOffset.Now));
+                        continue;
+                    }
                     var write = Gate(sheet.SheetName, entry, dvByAddress, messages);
                     if (write is not null) cells.Add(write);
                 }

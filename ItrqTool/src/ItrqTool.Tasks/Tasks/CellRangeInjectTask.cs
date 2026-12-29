@@ -184,6 +184,12 @@ public sealed class CellRangeInjectTask : IWorkflowTask
                 }
 
                 var targetA1 = $"{p.TargetColumn}{p.TargetRow}";
+                if (targetCells.TryGetValue(targetA1, out var target) && target.IsCoveredByMerge)
+                {
+                    messages.Add(new(MessageSeverity.Warning,
+                        HiddenCellMessages.NotWritten($"'{targetSheetName}'!{targetA1}", target), DateTimeOffset.Now));
+                    continue;
+                }
                 targetDvByAddress.TryGetValue(targetA1, out var tgtDv);
 
                 var decision = InjectionValueGuard.Evaluate(

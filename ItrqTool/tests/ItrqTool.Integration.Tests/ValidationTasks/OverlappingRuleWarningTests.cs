@@ -125,6 +125,36 @@ public sealed class OverlappingRuleWarningTests
         return 0;
     });
 
+    [Fact]
+    public Task AuditorTemplate_InAChainOfInjects_OnlyTheFirstWarns() => InTempDir(async dir =>
+    {
+        var file = Path.Combine(SolutionRoot(), "templates", "ITRQ_RefYear2025H2-2026H1_CustomFormat_Template.xlsx");
+        var values = Path.Combine(dir, "v.json");
+        await File.WriteAllTextAsync(values, """
+            { "sheets": [ { "sheetName": "Gross costs and losses", "entries": [ { "address": "C5", "type": "text", "value": "Jan-Dec" } ] } ] }
+            """);
+        async Task<List<string>> Inject(string template, string output)
+        {
+            var task = new ItrqTool.Tasks.StaticValueInjectTask(Reader(), new ClosedXmlTemplateWriter(),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<ItrqTool.Tasks.StaticValueInjectTask>.Instance);
+            var result = await task.ExecuteAsync(new TaskExecutionContext("i",
+                new Dictionary<string, string> { ["targetTemplate"] = template },
+                new Dictionary<string, string> { ["output"] = output },
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, dir)
+            { Parameters = new Dictionary<string, string> { ["valuesFullFilename"] = values } }, CancellationToken.None);
+            result.Succeeded.Should().BeTrue();
+            result.Messages.Should().Contain(m => m.Text.StartsWith("Injected 1 cell(s)"));
+            return result.Messages.Where(m => m.Severity != MessageSeverity.Info).Select(m => m.Text).ToList();
+        }
+        var (one, two) = (Path.Combine(dir, "1.xlsx"), Path.Combine(dir, "2.xlsx"));
+
+        (await Inject(file, one)).Should().ContainSingle().Which.Should()
+            .StartWith("ITRQ_RefYear2025H2-2026H1_CustomFormat_Template.xlsx, 'Gross costs and losses'!C5: ")
+            .And.EndWith("The output keeps only the enforced rule.");
+        (await Inject(one, two)).Should().BeEmpty();
+        return 0;
+    });
+
     [Theory]
     [InlineData("ControlLevelQuestionIdentityCheck", "clq-v01.json")]
     [InlineData("RiskLevelQuestionIdentityCheck", "rlq-v02.json")]

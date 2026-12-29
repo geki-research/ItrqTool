@@ -104,7 +104,9 @@ public record ExcelCellStructure(
     string? DataValidationRelativeFormula2 = null,
     // A second, different data-validation rule on the cell. Excel enforces the one that comes first in the file (the
     // DataValidation* members above) and ignores this one. Null: there is none.
-    DvRuleSpec? IgnoredDataValidation = null
+    DvRuleSpec? IgnoredDataValidation = null,
+    // The merged area that hides the cell ("G2:G4"); null unless IsCoveredByMerge.
+    string? CoveringRange = null
 );
 
 /// <summary>A rectangle of cells that a rule applies to (1-based, inclusive).</summary>
