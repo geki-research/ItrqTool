@@ -1,9 +1,7 @@
 using System.IO;
 using System.Windows;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using ItrqTool.Domain;
 using ItrqTool.Presentation.Services;
 using ItrqTool.Presentation.Views;
 using Serilog;
@@ -21,38 +19,17 @@ public partial class App : System.Windows.Application
         // The editor window has no owner; the application ends with the main window (MainWindow asks about unsaved tabs).
         ShutdownMode = ShutdownMode.OnMainWindowClose;
 
-        // The configuration reader would silently garble the umlauts of a path in a file that is not UTF-8.
-        var settingsPath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+        StartupSettings settings;
         try
         {
-            if (File.Exists(settingsPath)) JsonTextFile.Read(settingsPath);
+            settings = StartupSettings.Load(AppContext.BaseDirectory);
         }
-        catch (NotUtf8Exception ex)
+        catch (StartupException ex)
         {
-            MessageBox.Show(ex.Message, "ItrqTool", MessageBoxButton.OK, MessageBoxImage.Error);
-            Shutdown(1);
+            EndWith(ex.Message);
             return;
         }
-
-        var config = new ConfigurationBuilder()
-            .SetBasePath(AppContext.BaseDirectory)
-            .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
-            .Build();
-
-        var workflowsPath = Path.Combine(AppContext.BaseDirectory, "workflows");
-
-        var configuredRoot = config["ItrqTool:WorkflowDataRoot"];
-        var workflowDataRoot = Environment.ExpandEnvironmentVariables(
-            string.IsNullOrWhiteSpace(configuredRoot)
-                ? @"%USERPROFILE%\Documents\ItrqTool"
-                : configuredRoot);
-        Directory.CreateDirectory(workflowDataRoot);
-
-        var configuredLogs = config["ItrqTool:LogsDirectory"];
-        var logsDirectory = Environment.ExpandEnvironmentVariables(
-            string.IsNullOrWhiteSpace(configuredLogs)
-                ? @"%USERPROFILE%\Documents\ItrqTool\logs"
-                : configuredLogs);
+        var logsDirectory = settings.LogsDirectory;
 
         string? logFolder = null;
         try
@@ -78,7 +55,7 @@ public partial class App : System.Windows.Application
         }
 
         var services = new ServiceCollection();
-        services.AddItrqToolServices(workflowsPath, workflowDataRoot);
+        services.AddItrqToolServices(settings.WorkflowsFolder, settings.WorkflowDataRoot);
 
         _services = services.BuildServiceProvider();
 
@@ -99,9 +76,25 @@ public partial class App : System.Windows.Application
             args.SetObserved();
         };
 
-        var mainWindow = _services.GetRequiredService<MainWindow>();
-        MainWindow = mainWindow;
-        mainWindow.Show();
+        try
+        {
+            var mainWindow = _services.GetRequiredService<MainWindow>();
+            MainWindow = mainWindow;
+            mainWindow.Show();
+        }
+        catch (Exception ex)
+        {
+            // Without a window the application would keep running where nobody can see or close it.
+            errors.LogOnly(ex, "creating the main window");
+            EndWith($"ItrqTool can't open its window and will close.\n\n{ex.GetBaseException().Message}" +
+                    (logFolder is null ? "" : $"\n\nDetails are in the log file in\n{logFolder}"));
+        }
+    }
+
+    private void EndWith(string message)
+    {
+        MessageBox.Show(message, "ItrqTool", MessageBoxButton.OK, MessageBoxImage.Error);
+        Shutdown(1);
     }
 
     protected override void OnExit(ExitEventArgs e)

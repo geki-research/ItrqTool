@@ -48,16 +48,16 @@ public static class JsonDuplicateKeys
                         break;
                     case JsonTokenType.PropertyName:
                         var frame = frames.Peek();
-                        var name = reader.GetString()!;
+                        var name = NameOf(ref reader);
                         frame.Property = name;
-                        if (!frame.Names.Add(name))
+                        if (!frame.Names.TryAdd(name, name))
                         {
                             var offset = Encoding.UTF8.GetCharCount(bytes, 0, (int)reader.TokenStartIndex);
                             return new JsonDuplicateKey(
                                 PathOf(frames),
                                 offset,
                                 string.Create(CultureInfo.InvariantCulture,
-                                    $"the property \"{name}\" occurs more than once in the same object; only the last value counts when the file is read"));
+                                    $"the property \"{name}\" occurs more than once in the same object{Spelling(frame.Names[name], name)}; only the last value counts when the file is read"));
                         }
 
                         break;
@@ -72,6 +72,23 @@ public static class JsonDuplicateKeys
         catch (JsonException)
         {
             return null; // the syntax check reports this
+        }
+    }
+
+    // The files are read without regard to upper and lower case, so "Name" replaces "name".
+    private static string Spelling(string first, string name)
+        => first == name ? "" : $" (as \"{first}\"; upper and lower case count as equal)";
+
+    // Half of an escaped emoji ("\ud83d") is valid syntax but no text; the name is then compared as it is written.
+    private static string NameOf(ref Utf8JsonReader reader)
+    {
+        try
+        {
+            return reader.GetString()!;
+        }
+        catch (InvalidOperationException)
+        {
+            return Encoding.UTF8.GetString(reader.ValueSpan);
         }
     }
 
@@ -105,7 +122,7 @@ public static class JsonDuplicateKeys
     private sealed class Frame(bool isObject)
     {
         public bool IsObject { get; } = isObject;
-        public HashSet<string> Names { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, string> Names { get; } = new(StringComparer.OrdinalIgnoreCase);
         public string? Property { get; set; }
         public int Index { get; set; } = -1;
     }

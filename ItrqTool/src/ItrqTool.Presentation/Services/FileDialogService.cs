@@ -11,7 +11,11 @@ public sealed class FileDialogService : IFileDialogService
     /// <inheritdoc />
     public string? PickFile(string initialDirectory, string title)
     {
-        var dialog = new OpenFileDialog { Title = title, CheckFileExists = false, Multiselect = false };
+        var dialog = new OpenFileDialog
+        {
+            Title = title, CheckFileExists = false, Multiselect = false,
+            RestoreDirectory = true,   // else the chosen folder becomes the working directory and can't be deleted or renamed
+        };
         if (Directory.Exists(initialDirectory))
             dialog.InitialDirectory = initialDirectory;
         return ShowDialog(dialog) == true ? dialog.FileName : null;
@@ -28,6 +32,7 @@ public sealed class FileDialogService : IFileDialogService
             DefaultExt = ".json",
             AddExtension = true,
             OverwritePrompt = true,
+            RestoreDirectory = true,
         };
         if (Directory.Exists(initialDirectory))
             dialog.InitialDirectory = initialDirectory;

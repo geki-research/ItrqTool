@@ -29,6 +29,10 @@ public partial class WorkflowListViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasFailures;
 
+    /// <summary>False when the whole folder can't be read: then there is no list of files to show.</summary>
+    [ObservableProperty]
+    private bool _hasFailureDetails;
+
     [ObservableProperty]
     private bool _showFailureDetails;
 
@@ -84,7 +88,17 @@ public partial class WorkflowListViewModel : ObservableObject
     {
         _definitionsByIdentity.Clear();
         _workflowFiles.Clear();
-        var result = _loader.LoadAll();
+        WorkflowLoadResult result;
+        string? folderProblem = null;
+        try
+        {
+            result = _loader.LoadAll();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            result = new WorkflowLoadResult([], []);
+            folderProblem = $"No workflows can be shown: {ex.Message} Correct this and start ItrqTool again.";
+        }
         foreach (var wf in result.Workflows)
         {
             _definitionsByIdentity[wf.IdentityKey] = wf;
@@ -112,8 +126,9 @@ public partial class WorkflowListViewModel : ObservableObject
             });
             _workflowFiles.Add(failure.FilePath);
         }
-        HasFailures = Failures.Count > 0;
-        FailureSummary = Failures.Count switch
+        HasFailureDetails = Failures.Count > 0;
+        HasFailures = HasFailureDetails || folderProblem is not null;
+        FailureSummary = folderProblem ?? Failures.Count switch
         {
             0 => string.Empty,
             1 => "1 workflow file failed to load.",

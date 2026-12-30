@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using ItrqTool.Presentation.UIModels;
 using ItrqTool.Presentation.ViewModels;
@@ -66,8 +67,16 @@ public partial class WorkflowListView : UserControl
     {
         base.OnMouseDoubleClick(e);
         if (DataContext is not WorkflowListViewModel vm) return;
-        if (WorkflowTreeView.SelectedItem is not WorkflowListItem selected) return;
-        if (vm.SelectCurrentCommand.CanExecute(selected))
-            vm.SelectCurrentCommand.Execute(selected);
+        // Only on a workflow: two quick clicks on the scroll bar or beside the list are a double click of this view too.
+        if (WorkflowAt(e.OriginalSource as DependencyObject) is not { } clicked) return;
+        if (vm.SelectCurrentCommand.CanExecute(clicked))
+            vm.SelectCurrentCommand.Execute(clicked);
+    }
+
+    private static WorkflowListItem? WorkflowAt(DependencyObject? source)
+    {
+        while (source is not null and not TreeViewItem)
+            source = source is Visual ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
+        return (source as TreeViewItem)?.DataContext as WorkflowListItem;
     }
 }

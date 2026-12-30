@@ -1,3 +1,4 @@
+using System.IO;
 using FluentAssertions;
 using NSubstitute;
 using Xunit;
@@ -377,5 +378,29 @@ public sealed class WorkflowListViewModelTests
         vm.Load();
 
         vm.ShowFailureDetails.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Load_FolderIsMissing_ShowsAnEmptyList_AndNamesTheFolder()
+    {
+        var loader = Substitute.For<IWorkflowLoader>();
+        loader.LoadAll().Returns(
+            _ => new WorkflowLoadResult([new WorkflowDefinition("G", "One", "G", [])], [new WorkflowLoadFailure(@"C:\x\bad.json", "x")]),
+            _ => throw new DirectoryNotFoundException(@"Workflow directory not found: 'C:\x\workflows'."),
+            _ => new WorkflowLoadResult([], []));
+        var vm = MakeVm(loader);
+        vm.Load();
+        vm.HasFailureDetails.Should().BeTrue();
+
+        vm.Load();
+
+        vm.WorkflowGroups.Should().BeEmpty();
+        vm.HasFailures.Should().BeTrue();
+        vm.HasFailureDetails.Should().BeFalse("there is no list of files");
+        vm.FailureSummary.Should().Contain(@"'C:\x\workflows'");
+
+        vm.Load();
+        vm.HasFailures.Should().BeFalse();
+        vm.FailureSummary.Should().BeEmpty();
     }
 }

@@ -14,6 +14,10 @@ public sealed class WorkflowGraph
 
     private static IReadOnlyList<TaskNode> BuildAndValidate(WorkflowDefinition definition)
     {
+        if (definition.Nodes.GroupBy(n => n.Id).FirstOrDefault(g => g.Count() > 1) is { } repeated)
+            throw new WorkflowDefinitionException(
+                $"{repeated.Count()} tasks have the id '{repeated.Key}'. Give each task its own id.");
+
         var nodeById = definition.Nodes.ToDictionary(n => n.Id);
 
         // a. Missing-input validation

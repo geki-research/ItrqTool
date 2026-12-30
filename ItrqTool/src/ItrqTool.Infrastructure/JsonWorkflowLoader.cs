@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using ItrqTool.Domain;
 
@@ -174,6 +175,7 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
     {
         var dto = JsonSerializer.Deserialize<WorkflowDto>(json, JsonOptions)
             ?? throw new ArgumentException("JSON deserialized to null.");
+        RejectUnknownFields("The workflow", dto.Unknown, "hierarchicalPath, name, group, tasks");
 
         if (string.IsNullOrEmpty(dto.HierarchicalPath))
         {
@@ -190,10 +192,13 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
             throw new ArgumentException("Workflow 'tasks' is required.");
 
         var nodes = new List<TaskNode>(dto.Tasks.Count);
-        foreach (var taskDto in dto.Tasks)
+        foreach (var (taskDto, position) in dto.Tasks.Select((t, i) => (t, i + 1)))
         {
+            if (taskDto is null)
+                throw new ArgumentException($"Task number {position} in 'tasks' is null.");
             if (string.IsNullOrEmpty(taskDto.Id))
-                throw new ArgumentException("Task 'id' is required.");
+                throw new ArgumentException($"Task 'id' is required (task number {position}).");
+            RejectUnknownFields($"Task '{taskDto.Id}'", taskDto.Unknown, "id, type, inputs, outputs, parameters");
             if (string.IsNullOrEmpty(taskDto.Type))
                 throw new ArgumentException($"Task '{taskDto.Id}' 'type' is required.");
             if (taskDto.Inputs is null)
@@ -204,6 +209,9 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
             var inputs = new Dictionary<string, TaskOutputRef>();
             foreach (var (localKey, reference) in taskDto.Inputs)
             {
+                if (reference is null)
+                    throw new ArgumentException(
+                        $"Task '{taskDto.Id}' input '{localKey}' is null: expected 'taskId.outputKey'.");
                 var dot = reference.IndexOf('.');
                 if (dot <= 0 || dot == reference.Length - 1)
                     throw new ArgumentException(
@@ -211,6 +219,15 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
                         "expected 'taskId.outputKey'.");
                 inputs[localKey] = new TaskOutputRef(reference[..dot], reference[(dot + 1)..]);
             }
+
+            if (taskDto.Outputs.FirstOrDefault(o => o.Value is null) is { Key: { } nullOutput })
+                throw new ArgumentException($"Task '{taskDto.Id}' output '{nullOutput}' is null: expected a file name.");
+
+            if (taskDto.Parameters?.Keys.GroupBy(k => k, StringComparer.OrdinalIgnoreCase)
+                    .FirstOrDefault(g => g.Count() > 1) is { } sameParameter)
+                throw new ArgumentException(
+                    $"Task '{taskDto.Id}' has the parameters {string.Join(" and ", sameParameter.Select(k => $"'{k}'"))}, " +
+                    "which count as the same one, because upper and lower case make no difference. Keep one of them.");
 
             IReadOnlyDictionary<string, string> parameters = taskDto.Parameters is null
                 ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -223,7 +240,7 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
                 taskDto.Id,
                 taskDto.Type,
                 inputs,
-                new Dictionary<string, string>(taskDto.Outputs))
+                taskDto.Outputs.ToDictionary(o => o.Key, o => o.Value!))
             {
                 Parameters = parameters
             });
@@ -234,6 +251,15 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
         {
             SourceFilePath = filePath
         };
+    }
+
+    // A misspelt field would be dropped without a word, e.g. a whole block of parameters.
+    private static void RejectUnknownFields(string where, Dictionary<string, JsonElement>? unknown, string known)
+    {
+        if (unknown is { Count: > 0 })
+            throw new ArgumentException(
+                $"{where} has {(unknown.Count == 1 ? "a field" : "fields")} that ItrqTool doesn't know: " +
+                $"{string.Join(", ", unknown.Keys.Select(k => $"'{k}'"))}. Known are: {known}.");
     }
 
     private const string EmptySegment = "is an empty segment";
@@ -283,7 +309,10 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
         public string? Id { get; set; }
         public string? Name { get; set; }
         public string? Group { get; set; }
-        public List<TaskDto>? Tasks { get; set; }
+        public List<TaskDto?>? Tasks { get; set; }
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? Unknown { get; set; }
     }
 
     private sealed class IdentityDto
@@ -298,8 +327,11 @@ public sealed class JsonWorkflowLoader : IWorkflowLoader
         public TaskDto() { }
         public string? Id { get; set; }
         public string? Type { get; set; }
-        public Dictionary<string, string>? Inputs { get; set; }
-        public Dictionary<string, string>? Outputs { get; set; }
+        public Dictionary<string, string?>? Inputs { get; set; }
+        public Dictionary<string, string?>? Outputs { get; set; }
         public Dictionary<string, string?>? Parameters { get; set; }
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? Unknown { get; set; }
     }
 }

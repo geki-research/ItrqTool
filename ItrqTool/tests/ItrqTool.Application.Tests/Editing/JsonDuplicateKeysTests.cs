@@ -10,7 +10,7 @@ public sealed class JsonDuplicateKeysTests
     [InlineData("{}")]
     [InlineData("""{"a": 1, "b": {"a": 2}, "c": [{"a": 3}, {"a": 4}]}""")]
     [InlineData("""[1, 2, 3]""")]
-    [InlineData("""{"A": 1, "a": 2}""")]
+    [InlineData("""{"\ud83d": 1, "a": 2}""")]
     public void NoDuplicate_ReturnsNull(string json)
     {
         JsonDuplicateKeys.Find(json).Should().BeNull();
@@ -58,5 +58,30 @@ public sealed class JsonDuplicateKeysTests
     public void ASyntaxErrorBeforeAnyDuplicate_ReturnsNull()
     {
         JsonDuplicateKeys.Find("""{"a": 1,, "a": 2}""").Should().BeNull();
+    }
+
+    // The files are read without regard to upper and lower case.
+    [Fact]
+    public void NamesThatDifferOnlyInCase_AreADuplicate()
+    {
+        const string json = """{"name": "A", "tasks": [], "Name": "B"}""";
+
+        var dup = JsonDuplicateKeys.Find(json)!;
+
+        dup.Path.Should().Be("$['Name']");
+        dup.Offset.Should().Be(json.IndexOf("\"Name\"", StringComparison.Ordinal));
+        dup.Message.Should().Contain("\"Name\"").And.Contain("(as \"name\"; upper and lower case count as equal)");
+    }
+
+    // Half of an escaped emoji is valid JSON syntax; the names after it are still checked.
+    [Theory]
+    [InlineData("""{"\ud83d": 1, "a": 2, "a": 3}""", "$['a']")]
+    [InlineData("""{"\ud83d": 1, "\ud83d": 2}""", null)]
+    public void ALoneSurrogateInAName_DoesNotStopTheCheck(string json, string? path)
+    {
+        var dup = JsonDuplicateKeys.Find(json);
+
+        dup.Should().NotBeNull();
+        if (path is not null) dup!.Path.Should().Be(path);
     }
 }

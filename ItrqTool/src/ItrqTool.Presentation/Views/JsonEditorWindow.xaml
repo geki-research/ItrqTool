@@ -48,7 +48,8 @@
                 <TextBlock Text="{Binding SelectedTab.StatusMessage}" Foreground="Gray" Margin="0,0,12,0"/>
             </StatusBarItem>
             <StatusBarItem>
-                <TextBlock Text="{Binding SelectedTab.CheckSummary}" TextTrimming="CharacterEllipsis">
+                <TextBlock Text="{Binding SelectedTab.CheckSummary}" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding SelectedTab.CheckSummary}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Setter Property="Foreground" Value="#2E7D32"/>

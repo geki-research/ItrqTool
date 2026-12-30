@@ -1,3 +1,7 @@
+using System.Windows.Media;
+using System.Windows.Input;
+using System.Windows.Controls.Primitives;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -103,5 +107,61 @@ public sealed class WorkflowListViewReloadTests
             vm.SelectCurrentCommand.Execute(vm.WorkflowGroups[0]); // nothing to open, no exception
             window.Close();
         });
+    }
+
+    // Two quick clicks on the scroll arrow are a double click of the whole view.
+    [Fact]
+    public void DoubleClick_OpensOnlyTheWorkflowUnderTheMouse()
+    {
+        RunOnSta(_ =>
+        {
+            var loader = Substitute.For<IWorkflowLoader>();
+            loader.LoadAll().Returns(_ => new WorkflowLoadResult(
+                [.. Enumerable.Range(1, 40).Select(i => new WorkflowDefinition("G", $"Workflow {i:00}", "G", []))], []));
+            var vm = new WorkflowListViewModel(loader);
+            vm.Load();
+            var opened = new List<string>();
+            vm.WorkflowSelected += w => opened.Add(w.Name);
+            var view = new WorkflowListView { DataContext = vm };
+            var window = new Window { Content = view, Width = 600, Height = 400, ShowActivated = false, ShowInTaskbar = false };
+            window.Show();
+            Pump();
+            vm.SelectedWorkflow = Item(vm, "Workflow 01");
+            Pump();
+            var tree = (TreeView)view.FindName("WorkflowTreeView");
+            tree.SelectedItem.Should().Be(vm.SelectedWorkflow);
+
+            var bar = Descendants<ScrollBar>(tree).First(b => b.Orientation == Orientation.Vertical && b.IsVisible);
+            DoubleClick(Descendants<RepeatButton>(bar).First(b => b.Command == ScrollBar.LineDownCommand));
+            DoubleClick(tree);
+            opened.Should().BeEmpty();
+
+            DoubleClick(Descendants<TextBlock>(tree).First(t => t.Text == "Workflow 01"));
+            opened.Should().Equal("Workflow 01");
+
+            DoubleClick(Descendants<TextBlock>(tree).First(t => t.Text == "G"));
+            opened.Should().HaveCount(1, "a group only opens and closes");
+            window.Close();
+        });
+    }
+
+    private static void DoubleClick(UIElement element)
+    {
+        var click = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+            { RoutedEvent = Mouse.MouseDownEvent };
+        typeof(MouseButtonEventArgs).GetField("_count", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(click, 2);
+        click.ClickCount.Should().Be(2);
+        element.RaiseEvent(click);
+        Pump();
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) yield return match;
+            foreach (var deeper in Descendants<T>(child)) yield return deeper;
+        }
     }
 }

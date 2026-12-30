@@ -22,10 +22,13 @@
                 <Button DockPanel.Dock="Right"
                         Content="Details"
                         Command="{Binding ToggleFailureDetailsCommand}"
+                        Visibility="{Binding HasFailureDetails, Converter={StaticResource BoolToVis}}"
+                        VerticalAlignment="Top"
                         Padding="10,2"
                         MinWidth="80"/>
                 <TextBlock Text="{Binding FailureSummary}"
                            VerticalAlignment="Center"
+                           TextWrapping="Wrap"
                            FontWeight="SemiBold"/>
             </DockPanel>
         </Border>
@@ -38,6 +41,7 @@
                 BorderThickness="1,0,1,1"
                 Padding="12,8"
                 Margin="0,-12,0,12">
+            <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Failures}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
@@ -62,6 +66,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </ScrollViewer>
         </Border>
 
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">

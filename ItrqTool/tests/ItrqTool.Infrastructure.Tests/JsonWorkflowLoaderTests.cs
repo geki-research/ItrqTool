@@ -1024,4 +1024,64 @@ public sealed class JsonWorkflowLoaderTests
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
+
+    // ── mistakes that would otherwise change the workflow without a word ──────
+
+    private static string? CheckTasks(string tasks, string more = "") =>
+        Loader(@"C:\none").Check($$"""{ "hierarchicalPath": "G", "name": "W"{{more}}, "tasks": [ {{tasks}} ] }""", "wf.json");
+
+    private static string Task(string more = "", string inputs = "{}", string outputs = "{}") =>
+        $$"""{ "id": "a", "type": "T", "inputs": {{inputs}}, "outputs": {{outputs}}{{more}} }""";
+
+    [Theory]
+    [InlineData(""", "paramters": { "rank": "2" }""", "'paramters'")]
+    [InlineData(""", "Parameter": { "rank": "2" }""", "'Parameter'")]
+    [InlineData(""", "comment": "x", "note": null""", "'comment', 'note'")]
+    public void Check_UnknownTaskField_NamesTaskAndField(string more, string fields) =>
+        CheckTasks(Task(more)).Should().StartWith("Task 'a' has ").And.Contain($"doesn't know: {fields}. Known are: ");
+
+    [Fact]
+    public void Check_UnknownWorkflowField_NamesTheField() =>
+        CheckTasks(Task(), """, "descripton": "x" """).Should().StartWith("The workflow has a field that ItrqTool doesn't know: 'descripton'.");
+
+    [Fact]
+    public void Check_KnownFieldsInAnyCase_AreAccepted() =>
+        CheckTasks("""{ "ID": "a", "Type": "T", "INPUTS": {}, "outputs": {}, "Parameters": { "x": null } }""", """, "Group": "g" """)
+            .Should().BeNull();
+
+    [Theory]
+    [InlineData("in", """{ "in": null }""", "{}", "Task 'a' input 'in' is null: expected 'taskId.outputKey'.")]
+    [InlineData("out", "{}", """{ "out": null }""", "Task 'a' output 'out' is null: expected a file name.")]
+    public void Check_NullEntry_NamesTaskAndEntry(string _, string inputs, string outputs, string message) =>
+        CheckTasks(Task(inputs: inputs, outputs: outputs)).Should().Be(message);
+
+    [Fact]
+    public void Check_NullTask_IsNamedByItsPosition() =>
+        CheckTasks(Task() + ", null").Should().Be("Task number 2 in 'tasks' is null.");
+
+    [Fact]
+    public void Check_TaskWithoutId_IsNamedByItsPosition() =>
+        CheckTasks(Task() + """, { "type": "T" }""").Should().Be("Task 'id' is required (task number 2).");
+
+    [Fact]
+    public void Check_TwoTasksWithOneId_NamesTheId() =>
+        CheckTasks(Task() + ", " + Task()).Should().Be("2 tasks have the id 'a'. Give each task its own id.");
+
+    [Fact]
+    public void Check_ParametersThatDifferOnlyInCase_NamesBoth() =>
+        CheckTasks(Task(""", "parameters": { "rank": "1", "Rank": "2" }""")).Should()
+            .StartWith("Task 'a' has the parameters 'rank' and 'Rank', which count as the same one");
+
+    [Fact]
+    public void LoadAll_ShippedWorkflows_AllLoad()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!root!.EnumerateFiles("*.slnx").Any()) root = root.Parent;
+        var folder = Path.Combine(root.FullName, "workflows");
+
+        var result = Loader(folder).LoadAll();
+
+        result.Failures.Should().BeEmpty();
+        result.Workflows.Should().HaveCount(Directory.GetFiles(folder, "*.json").Length);
+    }
 }

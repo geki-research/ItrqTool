@@ -698,4 +698,37 @@ public sealed class WorkflowSessionTests
 
         act.Should().Throw<WorkflowDefinitionException>().WithMessage("Task 'a' output 'out': *");
     }
+
+    // A result of the last run is still open in Excel: the user closes it and clicks Run again.
+    [Fact]
+    public async Task RunCurrentTask_WorkingDirectoryCannotBeEmptied_CanBeRunAgain()
+    {
+        var workDir = TestWorkDir();
+        Directory.CreateDirectory(workDir);
+        var open = Path.Combine(workDir, "report.xlsx");
+        var task = Substitute.For<IWorkflowTask>();
+        task.ExecuteAsync(Arg.Any<TaskExecutionContext>(), Arg.Any<CancellationToken>()).Returns(SuccessResult());
+        var registry = Substitute.For<ITaskRegistry>();
+        registry.FindTask("TypeA").Returns(task);
+        var session = new WorkflowSession(
+            new WorkflowDefinition("wf", "WF", null, [new TaskNode("a", "TypeA", new Dictionary<string, TaskOutputRef>(), new Dictionary<string, string>())]),
+            registry, workDir, NullLogger<WorkflowSession>.Instance);
+        try
+        {
+            await using (new FileStream(open, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+            {
+                var first = await session.RunCurrentTaskAsync();
+
+                first.Succeeded.Should().BeFalse();
+                first.Messages.Should().ContainSingle().Which.Text.Should().Contain("report.xlsx").And.Contain("close it there and run the task again");
+                session.Status.Should().Be(WorkflowSessionStatus.ReadyToRun);
+                await task.DidNotReceive().ExecuteAsync(Arg.Any<TaskExecutionContext>(), Arg.Any<CancellationToken>());
+            }
+
+            (await session.RunCurrentTaskAsync()).Succeeded.Should().BeTrue();
+            File.Exists(open).Should().BeFalse("the folder is emptied before the first task runs");
+            session.Status.Should().Be(WorkflowSessionStatus.Completed);
+        }
+        finally { try { Directory.Delete(workDir, recursive: true); } catch (IOException) { } }
+    }
 }

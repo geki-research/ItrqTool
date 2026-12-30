@@ -102,11 +102,12 @@ public sealed class WorkflowSession
                     Succeeded: false,
                     Messages: new[] { new TaskMessage(
                         MessageSeverity.Error,
-                        $"Failed to prepare working directory: {ex.Message}",
+                        $"Failed to prepare working directory: {ex.Message} If a file in it is open in another " +
+                        "program, e.g. Excel, close it there and run the task again.",
                         DateTimeOffset.Now) },
                     Duration: TimeSpan.Zero);
                 _results[CurrentIndex] = prepFailure;
-                Status = WorkflowSessionStatus.Failed;
+                Status = WorkflowSessionStatus.ReadyToRun;   // no task has run yet, so the user can simply try again
                 return prepFailure;
             }
         }
