@@ -204,4 +204,41 @@ public sealed class UnreadableListTests
         resolve.Should().Throw<Exception>();
         return Task.FromResult<object?>(null);
     });
+
+    // The check reads the response's own list, so the message names the response, not the intact template.
+    [Theory]
+    [InlineData(V01)]
+    [InlineData(V02PrevV01)]
+    public async Task Gd_InTheResponse_TheMessageNamesTheResponse(string version)
+    {
+        var report = await Gd(version, current: List("L11", "=NoSuchName"));
+
+        report.Findings.Should().ContainSingle(f => f.Check == ValidationCheck.InputConformance, Dump(report.Findings))
+            .Which.CheckResult.Should().Contain("could not be resolved from the response").And.NotContain("template");
+    }
+
+    // A formula with commas is no list of values: its answers must not be called "not allowed".
+    [Fact]
+    public async Task AFormulaWithCommas_IsUnresolvable_NotAListOfValues()
+    {
+        var formula = List("L6", "OFFSET(MyList,0,0,3,1)");
+        var report = await Rlq(V01, template: formula, current: formula);
+
+        report.Findings.Should().ContainSingle(Dump(report.Findings))
+            .Which.Should().Match<ValidationFinding>(f => f.CellAddresses == "L6" && f.CheckResult.Contains(Unresolvable));
+    }
+
+    // The items hold a "$" and a "!", which are no reference inside quotes.
+    [Theory]
+    [InlineData("Yes", true)]
+    [InlineData("US$", true)]
+    [InlineData("Other", false)]
+    public async Task AListWithADollarSign_IsAListOfValues(string answer, bool allowed)
+    {
+        var list = List("L6", "\"Yes,No!,US$\"");
+        var report = await Rlq(V01, template: list, current: ws => { list(ws); ws.Cell("L6").Value = answer; });
+
+        report.Findings.Where(f => f.Check == ValidationCheck.InputConformance).Select(f => f.CellAddresses)
+            .Should().Equal(allowed ? [] : ["L6"], Dump(report.Findings));
+    }
 }

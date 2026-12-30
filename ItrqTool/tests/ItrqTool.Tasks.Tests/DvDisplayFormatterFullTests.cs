@@ -102,4 +102,19 @@ public sealed class DvDisplayFormatterFullTests
         DvDisplayFormatter.FormatFull("Date", "GreaterThan", "not-a-number", null)
             .Should().Be("Date, greater than, not-a-number");
     }
+
+    // 20251231 is no serial date; the raw value is shown instead of an error.
+    [Theory]
+    [InlineData("Date")]
+    [InlineData("Time")]
+    public void FormatFull_NumberOutsideTheDateRange_IsShownAsItIs(string type) =>
+        DvDisplayFormatter.FormatFull(type, "GreaterThan", "20251231", null).Should().EndWith("20251231");
+
+    [Fact]
+    public void FormatFull_List_WithADollarSignOrAFormula()
+    {
+        DvDisplayFormatter.FormatFull("List", null, "\"US$,EUR\"", null).Should().Be("List: US$ | EUR");
+        DvDisplayFormatter.FormatFull("List", null, "OFFSET(MyList,0,0,3,1)", null).Should().Be("List: OFFSET(MyList,0,0,3,1)");
+        DvDisplayFormatter.FormatFull("List", null, "Lists!$A$1:$A$3", null).Should().Be("List: Lists!$A$1:$A$3");
+    }
 }

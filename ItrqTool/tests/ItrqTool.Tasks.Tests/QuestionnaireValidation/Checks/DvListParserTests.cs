@@ -34,6 +34,17 @@ public sealed class DvListParserTests
     [InlineData("=Sheet1!$A$1:$A$3", DvListSourceKind.RangeRef)]
     [InlineData("MyList",            DvListSourceKind.NamedRange)]
     [InlineData("=MyList",           DvListSourceKind.NamedRange)]
+    // In quotes, "$", "!" and brackets are ordinary text.
+    [InlineData("\"<$1m,>=$1m\"",        DvListSourceKind.Inline)]
+    [InlineData("\"Yes,Stop!\"",         DvListSourceKind.Inline)]
+    [InlineData("=\"US$,EUR\"",          DvListSourceKind.Inline)]
+    [InlineData("\"Yes (all),No\"",      DvListSourceKind.Inline)]
+    [InlineData("\"5\"\" disk,No\"",     DvListSourceKind.Inline)]
+    [InlineData("OFFSET(MyList,0,0,3,1)", DvListSourceKind.Formula)]
+    [InlineData("=INDIRECT($A$1)",       DvListSourceKind.Formula)]
+    [InlineData("OFFSET(Lists!$A$1,0,0,3,1)", DvListSourceKind.Formula)]
+    [InlineData("'Lists (2)'!$A$1:$A$3", DvListSourceKind.RangeRef)]
+    [InlineData("#REF!",                 DvListSourceKind.RangeRef)]
     public void ClassifySource_PreciseKind(string formula, DvListSourceKind expected)
         => DvListParser.ClassifySource(formula).Should().Be(expected);
 

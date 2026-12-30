@@ -37,10 +37,7 @@ public static class DvDisplayFormatter
             return "Any value";
         if (dvFormula is not null && string.Equals(dvType, "List", StringComparison.OrdinalIgnoreCase))
         {
-            // Not as below: an inline list can contain a "$", and a formula a comma.
-            var shown = DropdownSource.KindOf(dvFormula) == DropdownSourceKind.Inline
-                ? string.Join(" | ", DvListParser.ParseInline(dvFormula)) : dvFormula;
-            return $"List: {shown}" + (listItems is null ? "" : $" ({string.Join(" | ", listItems)})");
+            return FormatList(dvFormula) + (listItems is null ? "" : $" ({string.Join(" | ", listItems)})");
         }
         var rule = FormatFull(dvType, dvOperator, dvFormula, dvFormula2);
         return listItems is null ? rule : $"{rule} ({string.Join(" | ", listItems)})";
@@ -82,17 +79,8 @@ public static class DvDisplayFormatter
     {
         if (dvFormula is null) return "List";
 
-        // Inline list: doesn't start with "=" and doesn't contain "$"
-        if (!dvFormula.StartsWith("=") && !dvFormula.Contains('$'))
-        {
-            var stripped = dvFormula.Trim().Trim('"');
-            var items = stripped.Split(',')
-                                .Select(x => x.Trim())
-                                .Where(x => x.Length > 0);
-            return "List: " + string.Join(" | ", items);
-        }
-
-        return "List: " + dvFormula;
+        return "List: " + (DvListParser.ClassifySource(dvFormula) == DvListSourceKind.Inline
+            ? string.Join(" | ", DvListParser.ParseInline(dvFormula)) : dvFormula);
     }
 
     private static string FormatValue(string? raw, bool isDate, bool isTime)
@@ -100,7 +88,9 @@ public static class DvDisplayFormatter
         if (raw is null) return string.Empty;
         if (!isDate && !isTime) return raw;
 
-        if (!double.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out var d))
+        // A number that is no date (an auditor's 20251231) is shown as it is.
+        if (!double.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out var d)
+            || !(d is > -657435 and < 2958466))
             return raw;
 
         var dt = DateTime.FromOADate(d);

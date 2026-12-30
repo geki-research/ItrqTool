@@ -2,7 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace ItrqTool.Tasks.Shared;
 
-public enum DvListSourceKind { Inline, RangeRef, NamedRange }
+/// <summary>What a list source is. A <see cref="Formula"/> (OFFSET, INDIRECT) is resolved nowhere.</summary>
+public enum DvListSourceKind { Inline, RangeRef, NamedRange, Formula }
 
 /// <summary>
 /// Shared parsing/classification for a data-validation List source string
@@ -40,13 +41,14 @@ public static class DvListParser
     /// <summary>
     /// Classifies a List source string. The rule is PRECISE — deliberately NOT
     /// <c>DvComparer.IsInlineList</c>'s loose <c>'$'</c>-only heuristic, which misclassifies a
-    /// bare named range (no <c>'$'</c>) as inline:
+    /// bare named range (no <c>'$'</c>) as inline. In this order:
     /// <list type="bullet">
+    ///   <item><b>Inline</b> — one quoted literal, whatever its items hold (<c>"US$,EUR"</c>, <c>"Yes,No!"</c>).</item>
+    ///   <item><b>Formula</b> — brackets outside a quoted sheet name: <c>OFFSET(MyList,0,0,3,1)</c>.</item>
     ///   <item><b>RangeRef</b> — contains <c>'!'</c> (sheet-qualified) or <c>'$'</c> (absolute
     ///     ref), or matches a bare A1[:A1] range shape (e.g. <c>"D1:D3"</c>). These point AT
     ///     cells.</item>
-    ///   <item><b>Inline</b> — a quoted literal, or contains <c>','</c> with no <c>'!'</c>/<c>'$'</c>
-    ///     (an explicit value list).</item>
+    ///   <item><b>Inline</b> — contains <c>','</c> without quotes (Excel never writes this).</item>
     ///   <item><b>NamedRange</b> — anything else: a bare identifier (e.g. <c>"MyList"</c>) with no
     ///     separators and no A1 shape.</item>
     /// </list>
@@ -59,6 +61,12 @@ public static class DvListParser
         var s = dvFormula.Trim();
         if (s.StartsWith('=')) s = s[1..].Trim();
 
+        if (s.Length >= 2 && s.StartsWith('"') && s.EndsWith('"') && !s[1..^1].Replace("\"\"", "").Contains('"'))
+            return DvListSourceKind.Inline;
+
+        if (WithoutQuotedSheetNames(s).Contains('('))
+            return DvListSourceKind.Formula;
+
         if (s.Contains('!') || s.Contains('$'))
             return DvListSourceKind.RangeRef;
 
@@ -70,4 +78,8 @@ public static class DvListParser
 
         return DvListSourceKind.NamedRange;
     }
+
+    // 'Lists (2)'!$A$1:$A$3 → !$A$1:$A$3
+    private static string WithoutQuotedSheetNames(string s)
+        => string.Concat(s.Split('\'').Where((_, i) => i % 2 == 0));
 }
