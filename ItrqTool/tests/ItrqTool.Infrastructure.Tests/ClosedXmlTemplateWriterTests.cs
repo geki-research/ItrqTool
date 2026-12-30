@@ -353,4 +353,50 @@ public sealed class ClosedXmlTemplateWriterTests
         ws2.CellsUsed().Select(c => c.Address.ToString()).Should().Equal("D4");
         ws2.Cell("D4").GetString().Should().Be("keep-me-too");
     }
+
+    // ── values that arrive as they are ────────────────────────────────────────
+
+    private static IXLCell Written(object? typed, string text = "", Action<IXLCell>? template = null)
+    {
+        var dir = TestWorkDir();
+        var path = BuildInheritingTemplate(dir);
+        try
+        {
+            using (var wb = new XLWorkbook(path))
+            {
+                wb.Worksheet(SheetName).Cell("E5").Value = 5;
+                template?.Invoke(wb.Worksheet(SheetName).Cell("E5"));
+                wb.Save();
+            }
+            var output = Path.Combine(dir, "out.xlsx");
+            new ClosedXmlTemplateWriter().Populate(path, SheetName, [new CellWriteEntry(5, "E", text, typed)], output);
+            using var stream = new MemoryStream(File.ReadAllBytes(output));
+            return new XLWorkbook(stream).Worksheet(SheetName).Cell("E5");
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void ATime_ArrivesAsATime_InTheFormatOfTheTemplate()
+    {
+        var cell = Written(TimeSpan.FromHours(13.5), "13:30:00", c => c.Style.NumberFormat.Format = "hh:mm");
+
+        cell.DataType.Should().BeOneOf(XLDataType.TimeSpan, XLDataType.DateTime);
+        cell.GetFormattedString().Should().Be("13:30");
+        Written(TimeSpan.FromHours(13.5)).DataType.Should().NotBe(XLDataType.Text);
+    }
+
+    [Theory]
+    [InlineData("'Legacy' systems are being replaced.")]
+    [InlineData("''twice")]
+    [InlineData("'")]
+    [InlineData("it's")]
+    public void Apostrophes_AreKept(string text) => Written(null, text).GetString().Should().Be(text);
+
+    [Fact]
+    public void AnEmptyText_LeavesABlankCell()
+    {
+        Written(null).Value.IsBlank.Should().BeTrue();
+        Written("").Value.IsBlank.Should().BeTrue();
+    }
 }

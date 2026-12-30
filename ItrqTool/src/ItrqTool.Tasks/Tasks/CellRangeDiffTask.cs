@@ -59,7 +59,9 @@ public sealed class CellRangeDiffTask : IWorkflowTask
             }
 
             // 2. Parse compareScope
-            if (!Enum.TryParse<CompareScope>(compareScopeRaw, ignoreCase: true, out var scope))
+            // Names only: Enum.TryParse alone also accepts numbers.
+            if (!Enum.GetNames<CompareScope>().Contains(compareScopeRaw.Trim(), StringComparer.OrdinalIgnoreCase)
+                || !Enum.TryParse<CompareScope>(compareScopeRaw, ignoreCase: true, out var scope))
             {
                 messages.Add(new(MessageSeverity.Error,
                     $"Unrecognised compareScope value '{compareScopeRaw}'. Valid values: Value, ValueAndDvCf.",

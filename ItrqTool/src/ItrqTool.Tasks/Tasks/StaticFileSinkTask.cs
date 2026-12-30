@@ -20,6 +20,7 @@ namespace ItrqTool.Tasks;
 /// <c>[[timestamp]]</c> fails with a "was renamed" message; any other unknown placeholder or a
 /// malformed one (leftover <c>[[</c> / <c>]]</c>) fails the task and nothing is written.
 /// </para>
+/// <para>The destination file is replaced only once the copy is complete.</para>
 /// </summary>
 public sealed partial class StaticFileSinkTask : IWorkflowTask
 {
@@ -89,11 +90,7 @@ public sealed partial class StaticFileSinkTask : IWorkflowTask
 
             Directory.CreateDirectory(resolvedFolder);
 
-            await using var src = new FileStream(
-                inputPath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.Asynchronous);
-            await using var dst = new FileStream(
-                destination, FileMode.Create, FileAccess.Write, FileShare.None, 65536, FileOptions.Asynchronous);
-            await src.CopyToAsync(dst, ct);
+            await CopyAsync(inputPath, resolvedFolder, destination, ct);
 
             var placed = $"Placed {Path.GetFileName(inputPath)} → {destination}.";
             if (expanded)
@@ -106,6 +103,27 @@ public sealed partial class StaticFileSinkTask : IWorkflowTask
         {
             messages.Add(new(MessageSeverity.Error, ex.Message, DateTimeOffset.Now));
             return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+        }
+    }
+
+    // Copies next to the destination first, so that a copy that fails midway leaves the delivered file as it was.
+    private static async Task CopyAsync(string input, string folder, string destination, CancellationToken ct)
+    {
+        var temporary = Path.Combine(folder, $"~{Guid.NewGuid():N}"[..13] + ".tmp");
+        try
+        {
+            await using (var src = new FileStream(
+                input, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.Asynchronous))
+            await using (var dst = new FileStream(
+                temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, FileOptions.Asynchronous))
+                await src.CopyToAsync(dst, ct);
+            File.Move(temporary, destination, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(temporary); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // the copy's error counts
+            throw;
         }
     }
 

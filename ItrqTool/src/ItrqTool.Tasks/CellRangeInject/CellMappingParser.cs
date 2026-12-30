@@ -77,7 +77,23 @@ public static class CellMappingParser
             }
         }
 
+        errors.AddRange(DuplicateTargets(pairs));
         return new CellMappingParseResult(pairs, errors);
+    }
+
+    // Two different sources for one target cell: the later one would silently replace the earlier one.
+    private static IEnumerable<string> DuplicateTargets(IReadOnlyList<CellPair> pairs)
+    {
+        const int maxListed = 10;
+        var duplicates = pairs.GroupBy(p => (p.TargetRow, p.TargetColumn))
+            .Select(g => (Target: $"{g.Key.TargetColumn}{g.Key.TargetRow}",
+                Sources: g.Select(p => $"{p.SourceColumn}{p.SourceRow}").Distinct().ToList()))
+            .Where(d => d.Sources.Count > 1)
+            .ToList();
+        foreach (var (target, sources) in duplicates.Take(maxListed))
+            yield return $"Target cell {target} has more than one source: {string.Join(", ", sources)}.";
+        if (duplicates.Count > maxListed)
+            yield return $"{duplicates.Count - maxListed} more target cells have more than one source.";
     }
 
     // Strip whitespace around "->" so "B2 -> G2" is accepted like "B2->G2".

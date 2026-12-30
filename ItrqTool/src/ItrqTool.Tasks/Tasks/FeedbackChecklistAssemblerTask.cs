@@ -121,12 +121,28 @@ public sealed class FeedbackChecklistAssemblerTask : IWorkflowTask
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
+            // Left out on purpose or forgotten: only the user knows.
+            var unmapped = Enum.GetValues<ChecklistColumn>().Where(c => !config.ColumnMap!.ContainsKey(c)).ToList();
+            if (unmapped.Count > 0)
+                messages.Add(new(MessageSeverity.Warning,
+                    $"Not in the checklist, because columnMap doesn't name them: {string.Join(", ", unmapped)} ({configPath}).",
+                    DateTimeOffset.Now));
+
             // 4. Resolve template path (relative → AppContext.BaseDirectory; absolute as-is).
             var templatePath = ResolvePath(config.TemplatePath);
             if (!File.Exists(templatePath))
             {
                 messages.Add(new(MessageSeverity.Error,
                     $"Checklist template not found: {templatePath}", DateTimeOffset.Now));
+                return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+            }
+
+            // An empty checklist reads as "no findings", so it must not come from a workflow without inputs.
+            if (ctx.InputPaths.Count == 0)
+            {
+                messages.Add(new(MessageSeverity.Error,
+                    "No findings files: the task has no inputs, so there is nothing to put into the checklist.",
+                    DateTimeOffset.Now));
                 return new TaskResult(Succeeded: false, messages, sw.Elapsed);
             }
 
@@ -164,6 +180,13 @@ public sealed class FeedbackChecklistAssemblerTask : IWorkflowTask
                     messages.Add(new(MessageSeverity.Error,
                         $"Input findings file '{key}' could not be parsed ({path}): {ex.Message}",
                         DateTimeOffset.Now));
+                    return new TaskResult(Succeeded: false, messages, sw.Elapsed);
+                }
+
+                if (report.Sheet is null || report.Findings is null || report.Findings.Contains(null!))
+                {
+                    messages.Add(new(MessageSeverity.Error,
+                        $"Input '{key}' is not a findings report of a validation task ({path}).", DateTimeOffset.Now));
                     return new TaskResult(Succeeded: false, messages, sw.Elapsed);
                 }
 

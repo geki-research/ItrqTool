@@ -458,4 +458,62 @@ public sealed class StaticFileSinkTaskTests
         }
         finally { try { Directory.Delete(workDir, recursive: true); } catch (IOException) { } }
     }
+
+    // ── the delivered file is replaced only by a complete copy ────────────────
+
+    private static async Task<(TaskResult Result, string[] Files, string Content)> RunOver(
+        Func<string, string, IDisposable> disturb, long size = 400_000)
+    {
+        var workDir = TestWorkDir();
+        var destDir = TestWorkDir();
+        Directory.CreateDirectory(workDir);
+        Directory.CreateDirectory(destDir);
+        try
+        {
+            var input = Path.Combine(workDir, "in.xlsx");
+            await File.WriteAllBytesAsync(input, new byte[size]);
+            var delivered = Path.Combine(destDir, "out.xlsx");
+            await File.WriteAllTextAsync(delivered, "earlier run");
+
+            TaskResult result;
+            using (disturb(input, delivered))
+                result = await MakeTask().ExecuteAsync(MakeCtx(workDir, input, destDir, "out.xlsx"), CancellationToken.None);
+            return (result, Directory.GetFiles(destDir).Select(f => Path.GetFileName(f)!).ToArray(), await File.ReadAllTextAsync(delivered));
+        }
+        finally
+        {
+            try { Directory.Delete(workDir, recursive: true); } catch (IOException) { }
+            try { Directory.Delete(destDir, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    // A locked region of the input stands in for a network share that fails midway.
+    [Fact]
+    public async Task ExecuteAsync_CopyFailsMidway_KeepsTheDeliveredFile_AndLeavesNoRest()
+    {
+        var (result, files, content) = await RunOver((input, _) =>
+        {
+            var holder = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+#pragma warning disable CA1416 // Windows-only tool
+            holder.Lock(300_000, 1_000);
+#pragma warning restore CA1416
+            return holder;
+        });
+
+        result.Succeeded.Should().BeFalse();
+        files.Should().Equal("out.xlsx");
+        content.Should().Be("earlier run");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_DeliveredFileIsOpen_FailsAndLeavesNoRest()
+    {
+        var (result, files, content) = await RunOver((_, delivered) =>
+            new FileStream(delivered, FileMode.Open, FileAccess.ReadWrite, FileShare.None), size: 10);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error);
+        files.Should().Equal("out.xlsx");
+        content.Should().Be("earlier run");
+    }
 }

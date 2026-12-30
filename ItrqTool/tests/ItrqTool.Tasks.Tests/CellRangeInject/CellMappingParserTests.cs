@@ -130,4 +130,29 @@ public sealed class CellMappingParserTests
         r.Errors.Should().Contain("Mapping 'B2:B4->G2:G5': source is 3x1 but target is 4x1.");
         r.Errors.Should().Contain("Mapping 'B2:C2->E2': source is 1x2 but target is 1x1.");
     }
+
+    // ── Failure: two sources for one target ───────────────────────────────────
+
+    [Fact]
+    public void Parse_TwoSourcesForOneTarget_NamesTheCellAndBothSources()
+    {
+        CellMappingParser.Parse("A1->C1;B1->c1").Errors.Should().Equal("Target cell C1 has more than one source: A1, B1.");
+        CellMappingParser.Parse("A1:A3->C1:C3;B2:B3->C3:C4").Errors.Should().Equal("Target cell C3 has more than one source: A3, B2.");
+    }
+
+    [Fact]
+    public void Parse_ManyDuplicateTargets_ListsTen()
+    {
+        var errors = CellMappingParser.Parse("A1:A12->C1:C12;B1:B12->C1:C12").Errors;
+
+        errors.Should().HaveCount(11);
+        errors[^1].Should().Be("2 more target cells have more than one source.");
+    }
+
+    [Fact]
+    public void Parse_TheSameMappingTwice_OrOneSourceForTwoTargets_IsAllowed()
+    {
+        CellMappingParser.Parse("A1->C1;A1->C1").Errors.Should().BeEmpty();
+        CellMappingParser.Parse("A1->C1;A1->C2").Errors.Should().BeEmpty();
+    }
 }

@@ -68,4 +68,62 @@ public sealed class RobustWorkbookLoaderTests
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
+
+    // ── failures name their real cause ────────────────────────────────────────
+
+    private static void InDir(Action<string> test)
+    {
+        var dir = TestWorkDir();
+        Directory.CreateDirectory(dir);
+        try { test(dir); }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
+
+    private static string Book(string dir)
+    {
+        var path = Path.Combine(dir, "book.xlsx");
+        using var wb = new XLWorkbook();
+        wb.Worksheets.Add("S").Cell("A1").Value = "x";
+        wb.SaveAs(path);
+        return path;
+    }
+
+    [Theory]
+    [InlineData(FileShare.None)]
+    [InlineData(FileShare.Write)]
+    public void AWorkbookOpenInAnotherProgram_IsAnIoErrorThatSaysSo(FileShare share) => InDir(dir =>
+    {
+        var path = Book(dir);
+        using var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, share);
+
+        var act = () => Reader().GetWorksheetNames(path);
+
+        act.Should().Throw<IOException>().WithMessage($"Workbook '{path}' can't be read because another program, probably Excel, has it open.*");
+    });
+
+    // Another program that only reads the file, or allows others to read it, is no obstacle where it was none before.
+    [Theory]
+    [InlineData(FileAccess.Read, FileShare.Read)]
+    [InlineData(FileAccess.Read, FileShare.ReadWrite)]
+    public void AWorkbookThatIsOnlyRead_CanBeOpened(FileAccess access, FileShare share) => InDir(dir =>
+    {
+        var path = Book(dir);
+        using var held = new FileStream(path, FileMode.Open, access, share);
+
+        Reader().GetWorksheetNames(path).Should().Equal("S");
+    });
+
+    [Fact]
+    public void AFileThatIsNoWorkbook_NamesTheFirstFailure() => InDir(dir =>
+    {
+        var path = Path.Combine(dir, "no.xlsx");
+        File.WriteAllText(path, "no workbook");
+        string cause = "";
+        try { using var _ = new XLWorkbook(path); } catch (Exception ex) { cause = ex.Message; }
+
+        var act = () => Reader().GetWorksheetNames(path);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage($"Workbook '{path}' could not be loaded*{cause}*");
+        cause.Should().NotBeEmpty();
+    });
 }

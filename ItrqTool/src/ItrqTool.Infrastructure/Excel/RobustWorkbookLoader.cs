@@ -18,7 +18,11 @@ internal static class RobustWorkbookLoader
         {
             return new XLWorkbook(path);
         }
-        catch (Exception)
+        catch (Exception ex) when (IsFileAccess(ex))
+        {
+            throw FileAccessError(path, ex);
+        }
+        catch (Exception firstEx)
         {
             try
             {
@@ -47,12 +51,28 @@ internal static class RobustWorkbookLoader
                 ms.Position = 0;
                 return new XLWorkbook(ms);
             }
-            catch (Exception sanitizeEx)
+            catch (Exception ex) when (IsFileAccess(ex))
             {
+                throw FileAccessError(path, ex);
+            }
+            catch (Exception)
+            {
+                // The first failure is the cause; the attempt without comments was only a way around it.
                 throw new InvalidOperationException(
-                    $"Workbook '{path}' could not be loaded even after stripping comment/VML parts.",
-                    sanitizeEx);
+                    $"Workbook '{path}' could not be loaded, also not without its comments: {firstEx.Message}", firstEx);
             }
         }
+    }
+
+    private static bool IsFileAccess(Exception ex) => ex is IOException or UnauthorizedAccessException;
+
+    // The kind of the exception stays: callers tell a file they can't get at from a damaged one.
+    private static Exception FileAccessError(string path, Exception ex)
+    {
+        const int sharingViolation = unchecked((int)0x80070020), lockViolation = unchecked((int)0x80070021);
+        return ex is IOException && ex.HResult is sharingViolation or lockViolation
+            ? new IOException($"Workbook '{path}' can't be read because another program, probably Excel, has it open. " +
+                              $"Close it there and run again. ({ex.Message})", ex)
+            : ex;
     }
 }

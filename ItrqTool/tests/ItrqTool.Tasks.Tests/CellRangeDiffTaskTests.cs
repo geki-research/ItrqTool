@@ -331,4 +331,30 @@ public sealed class CellRangeDiffTaskTests
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
+
+    // Enum.TryParse alone takes a number for a name.
+    [Theory]
+    [InlineData("7", false)]
+    [InlineData("1", false)]
+    [InlineData("Value,ValueAndDvCf", false)]
+    [InlineData(" valueanddvcf ", true)]
+    public async Task ExecuteAsync_CompareScope_IsAName(string scope, bool accepted)
+    {
+        var dir = TestWorkDir();
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var f = Path.Combine(dir, "x.xlsx");
+            using (var wb = new XLWorkbook()) { wb.Worksheets.Add("S").Cell("A1").Value = 1; wb.SaveAs(f); }
+
+            var result = await MakeTask().ExecuteAsync(MakeCtx(dir, new Dictionary<string, string>
+            {
+                ["file1Path"] = f, ["file2Path"] = f, ["sheet1Name"] = "S", ["sheet2Name"] = "S",
+                ["ranges"] = "A1:A2", ["compareScope"] = scope,
+            }), CancellationToken.None);
+
+            result.Messages.Any(m => m.Text.Contains("Unrecognised compareScope")).Should().Be(!accepted);
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
 }

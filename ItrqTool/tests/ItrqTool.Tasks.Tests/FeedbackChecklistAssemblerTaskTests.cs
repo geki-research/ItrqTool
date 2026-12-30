@@ -508,4 +508,70 @@ public sealed class FeedbackChecklistAssemblerTaskTests
         }
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
     }
+
+    // ── an empty checklist must not hide that there was nothing to read ───────
+
+    private static async Task<TaskResult> RunWith(
+        Func<string, Dictionary<string, string>> inputs, string? columnMap = null)
+    {
+        var dir = TestWorkDir();
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var config = WriteConfig(dir);
+            if (columnMap is not null)
+            {
+                var text = File.ReadAllText(config);
+                var start = text.IndexOf('{', text.IndexOf("columnMap", StringComparison.Ordinal));
+                File.WriteAllText(config, text[..start] + columnMap + " }");
+            }
+            return await MakeTask().ExecuteAsync(MakeCtx(dir, inputs(dir), config), CancellationToken.None);
+        }
+        finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { } }
+    }
+
+    private static Dictionary<string, string> OneReport(string dir) =>
+        new() { ["findings1"] = WriteFindings(dir, "f1.json", new ValidationReport("S", "T", [Finding("H4", "x")])) };
+
+    [Fact]
+    public async Task ExecuteAsync_NoInputs_FailsWithError()
+    {
+        var result = await RunWith(_ => []);
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error && m.Text.Contains("no inputs"));
+    }
+
+    [Theory]
+    [InlineData("""{"sheet":"S","taskType":"T"}""")]
+    [InlineData("""{"findings":[]}""")]
+    [InlineData("""{"sheet":"S","taskType":"T","findings":[null]}""")]
+    [InlineData("""{"formatVersion":1}""")]
+    public async Task ExecuteAsync_JsonThatIsNoReport_FailsNamingTheInput(string json)
+    {
+        var result = await RunWith(dir =>
+        {
+            File.WriteAllText(Path.Combine(dir, "other.json"), json);
+            return new() { ["findings01"] = Path.Combine(dir, "other.json") };
+        });
+
+        result.Succeeded.Should().BeFalse();
+        result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error
+            && m.Text.StartsWith("Input 'findings01' is not a findings report"));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ColumnsMissingInColumnMap_AreNamedInAWarning()
+    {
+        var result = await RunWith(OneReport,
+            """{ "Counter": "A", "Worksheet": "B", "CellAddresses": "D", "QuestionText": "E", "RequestedData": "F", "Evaluation": "H", "CheckResult": "I" }""");
+
+        result.Succeeded.Should().BeTrue();
+        result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Warning)
+            .Which.Text.Should().StartWith("Not in the checklist, because columnMap doesn't name them: QuestionNumber, ProvidedBy (");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_AllColumnsMapped_GivesNoWarning() =>
+        (await RunWith(OneReport)).Messages.Should().OnlyContain(m => m.Severity == MessageSeverity.Info);
 }

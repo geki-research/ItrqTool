@@ -49,8 +49,12 @@ internal static class ExcelStyleHelper
             case double   d:  cell.Value = d;  break;
             case decimal  m:  cell.Value = m;  break;
             case DateTime dt: cell.Value = dt; break;
+            case TimeSpan ts: cell.Value = ts; break;
             case bool     b:  cell.Value = b;  break;
-            case string   s:  cell.Value = s;  break;
+            // An empty text would still count as content for Excel (COUNTA, ISBLANK).
+            case "":          cell.Value = Blank.Value; break;
+            // ClosedXML takes a leading apostrophe for Excel's text mark and drops it, so it gets one of its own.
+            case string   s:  cell.Value = s.StartsWith('\'') ? "'" + s : s;  break;
             default:          cell.Value = value.ToString(); break;
         }
 
