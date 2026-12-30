@@ -67,8 +67,9 @@ public sealed class GclIncidentNumberFrozenCheck : IExtensionCheck<GclRow>
         /// <summary>How far the number is off; null when one of the two is no whole number.</summary>
         public long? Shift => Whole(Actual) - Whole(Expected);
 
+        // An int, so that the difference can't overflow.
         private static long? Whole(string? text) =>
-            long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : null;
+            int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : null;
     }
 
     private ValidationFinding One(Change c, FindingEmitter emitter)

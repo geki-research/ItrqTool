@@ -84,4 +84,13 @@ public sealed class JsonDuplicateKeysTests
         dup.Should().NotBeNull();
         if (path is not null) dup!.Path.Should().Be(path);
     }
+
+    // A workflow's input and output names keep their case, so these are two; the same spelling twice is not.
+    [Theory]
+    [InlineData("""{"outputs": {"report": "a", "Report": "b"}}""", null)]
+    [InlineData("""{"inputs": {"report": "a", "Report": "b"}}""", null)]
+    [InlineData("""{"outputs": {"report": "a", "report": "b"}}""", "$['outputs']['report']")]
+    [InlineData("""{"parameters": {"report": "a", "Report": "b"}}""", "$['parameters']['Report']")]
+    public void InputAndOutputNames_AreComparedWithTheirCase(string json, string? path) =>
+        JsonDuplicateKeys.Find(json)?.Path.Should().Be(path);
 }

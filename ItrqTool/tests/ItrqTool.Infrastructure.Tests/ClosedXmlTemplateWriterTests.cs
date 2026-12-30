@@ -399,4 +399,13 @@ public sealed class ClosedXmlTemplateWriterTests
         Written(null).Value.IsBlank.Should().BeTrue();
         Written("").Value.IsBlank.Should().BeTrue();
     }
+
+    [Fact]
+    public void ATime_InACellFormattedAsText_StaysReadable()
+    {
+        var cell = Written(new TimeSpan(14, 30, 0), "14:30:00", c => c.Style.NumberFormat.Format = "@");
+
+        cell.GetFormattedString().Should().Be("14:30:00");
+        cell.Style.NumberFormat.Format.Should().Be("@");
+    }
 }

@@ -263,4 +263,21 @@ public sealed class GclChecksTests
             CheckResult = "Row 14 is below the incident table (last row 13) and holds content (D14, E14); it is not validated.",
         });
     }
+
+    // More digits than the conversion to decimal keeps: compared as doubles.
+    [Fact]
+    public void VeryLargeAmounts_AreAddedExactly() =>
+        Run(CleanRows().With(Totals(100000000000000.5, 0),
+                Filled(10, "INC-1", 50000000000000.25, 0), Filled(11, "INC-2", 50000000000000.25, 0)))
+            .Should().BeEmpty();
+
+    [Fact]
+    public void NumbersFarOutOfRange_AreListed()
+    {
+        var findings = Run(CleanRows().With(Enumerable.Range(10, 4)
+            .Select(r => Incident(r, number: (long.MinValue + r - 9).ToString(System.Globalization.CultureInfo.InvariantCulture))).ToArray()));
+
+        findings.Should().ContainSingle(f => f.Check == ValidationCheck.FrozenValue)
+            .Which.CheckResult.Should().Contain("B10: -9223372036854775807 instead of 1;");
+    }
 }

@@ -117,13 +117,30 @@ public sealed partial class StaticFileSinkTask : IWorkflowTask
             await using (var dst = new FileStream(
                 temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, FileOptions.Asynchronous))
                 await src.CopyToAsync(dst, ct);
-            File.Move(temporary, destination, overwrite: true);
+            Replace(temporary, destination);
         }
         catch
         {
             try { File.Delete(temporary); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // the copy's error counts
             throw;
+        }
+    }
+
+    // Windows only says "Access to the path is denied." when the delivered file is open or write-protected.
+    private static void Replace(string temporary, string destination)
+    {
+        try
+        {
+            File.Move(temporary, destination, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && File.Exists(destination))
+        {
+            throw new IOException(
+                (File.GetAttributes(destination) & FileAttributes.ReadOnly) != 0
+                    ? $"{destination} can't be replaced because it is write-protected."
+                    : $"{destination} can't be replaced, probably because another program such as Excel has it open. " +
+                      $"Close it there and run the task again. ({ex.Message})", ex);
         }
     }
 

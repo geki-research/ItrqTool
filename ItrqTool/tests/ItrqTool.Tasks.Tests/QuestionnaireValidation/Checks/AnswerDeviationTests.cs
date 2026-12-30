@@ -38,4 +38,12 @@ public sealed class AnswerDeviationTests
         AnswerDeviation.TryResolve(double.NaN, "25", out value).Should().BeTrue();
         value.Should().Be(25);
     }
+
+    [Theory]
+    [InlineData(10000000000001, 10000000000000, 0, true)]     // 1 more, with threshold 0
+    [InlineData(5, 5, 0, false)]
+    [InlineData(0.5, 0.4, 0.25, true)]
+    [InlineData(0.4999, 0.4, 0.25, false)]
+    public void Reaches(double current, double previous, double threshold, bool expected) =>
+        AnswerDeviation.Reaches(current, previous, threshold).Should().Be(expected);
 }

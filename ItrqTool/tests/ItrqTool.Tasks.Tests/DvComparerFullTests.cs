@@ -68,4 +68,13 @@ public sealed class DvComparerFullTests
             "List", null, "\"N/A,Yes,No\"", null)
             .Should().BeFalse();
     }
+
+    // The overload without items decides for the validators whether a frozen rule changed.
+    [Theory]
+    [InlineData("\"US$,EUR\"", "\"EUR, US$\"", false)]
+    [InlineData("\"US$,EUR\"", "\"US$,CHF\"", true)]
+    [InlineData("Lists!$A$1:$A$3", "Lists!$A$1:$A$4", true)]
+    [InlineData("Lists!$A$1:$A$3", "\"US$,EUR\"", true)]
+    public void AListWithADollarSign_IsComparedByItsItems(string old, string current, bool changed) =>
+        DvComparer.IsDvChangedFull("List", null, old, null, "List", null, current, null).Should().Be(changed);
 }

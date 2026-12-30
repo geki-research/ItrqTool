@@ -98,8 +98,8 @@ public sealed class GclTotalSumCheck : IExtensionCheck<GclRow>
         ];
     }
 
-    // Null for an amount a decimal can't hold with its decimals; then the doubles are compared.
-    private static decimal? Exact(double value) => Math.Abs(value) < 1e15 ? (decimal)value : null;
+    // The conversion keeps 15 digits. Null for an amount that would lose decimals; then the doubles are compared.
+    private static decimal? Exact(double value) => Math.Abs(value) < 1e12 ? (decimal)value : null;
 
     // A placeholder or blank cell has no value.
     private static GclCell? Valued(GclCell? cell) => cell?.Value is null ? null : cell;

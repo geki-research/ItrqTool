@@ -40,7 +40,8 @@ public static class JsonDuplicateKeys
                     case JsonTokenType.StartObject:
                     case JsonTokenType.StartArray:
                         AdvanceArrayIndex(frames);
-                        frames.Push(new Frame(reader.TokenType == JsonTokenType.StartObject));
+                        frames.Push(new Frame(reader.TokenType == JsonTokenType.StartObject,
+                            frames.Count > 0 ? frames.Peek().Property : null));
                         break;
                     case JsonTokenType.EndObject:
                     case JsonTokenType.EndArray:
@@ -75,7 +76,8 @@ public static class JsonDuplicateKeys
         }
     }
 
-    // The files are read without regard to upper and lower case, so "Name" replaces "name".
+    // The files are read without regard to upper and lower case, so "Name" replaces "name" (except the names a
+    // workflow gives its inputs and outputs, see Frame).
     private static string Spelling(string first, string name)
         => first == name ? "" : $" (as \"{first}\"; upper and lower case count as equal)";
 
@@ -119,10 +121,12 @@ public static class JsonDuplicateKeys
         return builder.ToString();
     }
 
-    private sealed class Frame(bool isObject)
+    private sealed class Frame(bool isObject, string? parent)
     {
         public bool IsObject { get; } = isObject;
-        public Dictionary<string, string> Names { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> Names { get; } = new(
+            parent is not null && (parent.Equals("inputs", StringComparison.OrdinalIgnoreCase) || parent.Equals("outputs", StringComparison.OrdinalIgnoreCase))
+                ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         public string? Property { get; set; }
         public int Index { get; set; } = -1;
     }

@@ -387,6 +387,14 @@ public static class StaticValidationRuleFileParser
                 errors.Add($"'source' '{source}' is not a range or defined name; write an inline list as 'values'.");
                 return null;
             }
+            // A formula over a sheet can't be checked for that sheet, and "Yes (partly),No" is a list without its quotes.
+            if (DvListParser.ClassifySource(source) == DvListSourceKind.Formula
+                && (source.Contains('!') || (source.Contains(',') && !source.Contains('$'))))
+            {
+                errors.Add($"'source' '{source}' is not a range or defined name. Write an inline list as 'values'; for a formula, " +
+                    "define a name for it in the workbook and use that name.");
+                return null;
+            }
             return new DvRuleSpec("List", null, source, null);
         }
 

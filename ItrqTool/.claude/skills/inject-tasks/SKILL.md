@@ -252,7 +252,7 @@ parser: `Shared/StrictJson` (property lookup, comment check, "got …" descripti
 | `decimal` | `operator`, `min` (+`max`): JSON numbers | Decimal, invariant `"R"` text |
 | `date` | `operator`, `min` (+`max`): `yyyy-MM-dd` | Date, OADate serial |
 | `time` | `operator`, `min` (+`max`): `HH:mm` / `HH:mm:ss` | Time, day fraction |
-| `list` | exactly one of `values` (strings; no `,` `"` or control chars, no duplicates, ≤ 255 chars joined) or `source` (range ref / defined name; a leading `=` is dropped) | List, `"\"a,b\""` or the source |
+| `list` | exactly one of `values` (strings; no `,` `"` or control chars, no duplicates, ≤ 255 chars joined) or `source` (range ref / defined name; a leading `=` is dropped; a formula that names a sheet, such as `OFFSET(Lists!$A$1,…)`, is refused: give it a defined name) | List, `"\"a,b\""` or the source |
 | `custom` | `formula` (a leading `=` is dropped) | Custom |
 
 Operators: `between`, `notBetween` (need `min` and `max`, `min` ≤ `max`), `equalTo`, `notEqualTo`, `greaterThan`,

@@ -4,6 +4,8 @@ namespace ItrqTool.Infrastructure.Excel;
 
 internal static class ExcelStyleHelper
 {
+    private const int TextFormatId = 49;   // Excel's built-in "@"
+
     internal static void WriteWithStylePreservation(
         IXLWorksheet worksheet, IXLCell cell, string columnLetter, object value)
     {
@@ -49,6 +51,9 @@ internal static class ExcelStyleHelper
             case double   d:  cell.Value = d;  break;
             case decimal  m:  cell.Value = m;  break;
             case DateTime dt: cell.Value = dt; break;
+            // In a cell formatted as text a time would show as 0.6041…; Excel, too, keeps a time typed there as text.
+            case TimeSpan ts when numFmt == "@" || cell.Style.NumberFormat.NumberFormatId == TextFormatId:
+                cell.Value = ts.ToString(); break;
             case TimeSpan ts: cell.Value = ts; break;
             case bool     b:  cell.Value = b;  break;
             // An empty text would still count as content for Excel (COUNTA, ISBLANK).

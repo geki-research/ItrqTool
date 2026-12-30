@@ -43,6 +43,8 @@ public sealed class StaticValidationRuleFileParserTests
         { """{ "type": "time", "operator": "equalTo", "min": "06:00:00" }""",        new("Time", "EqualTo", "0.25", null) },
         { """{ "type": "list", "values": ["Yes", "No", "N/A"] }""",                  new("List", null, "\"Yes,No,N/A\"", null) },
         { """{ "type": "list", "source": "Lists!$A$1:$A$5" }""",                     new("List", null, "Lists!$A$1:$A$5", null) },
+        { """{ "type": "list", "source": "INDIRECT($B$2)" }""",                      new("List", null, "INDIRECT($B$2)", null) },
+        { """{ "type": "list", "source": "'Lists (2)'!$A$1:$A$5" }""",               new("List", null, "'Lists (2)'!$A$1:$A$5", null) },
         { """{ "type": "list", "source": "=AnswerList" }""",                         new("List", null, "AnswerList", null) },
         { """{ "type": "custom", "formula": "=LEN(G2)>3" }""",                       new("Custom", null, "LEN(G2)>3", null) },
     };
@@ -159,6 +161,9 @@ public sealed class StaticValidationRuleFileParserTests
     [InlineData("""{ "type": "list", "values": ["Say \"hi\""] }""", "must not contain a comma, a double quote")]
     [InlineData("""{ "type": "list", "values": ["Yes", "No", "Yes"] }""", "values[2] 'Yes' repeats values[0].")]
     [InlineData("""{ "type": "list", "source": "Yes,No" }""", "'source' 'Yes,No' is not a range or defined name; write an inline list as 'values'.")]
+    [InlineData("""{ "type": "list", "source": "Yes (partly),No" }""", "'source' 'Yes (partly),No' is not a range or defined name. Write an inline list as 'values'")]
+    [InlineData("""{ "type": "list", "source": "OFFSET(MyList,0,0,3,1)" }""", "is not a range or defined name.")]
+    [InlineData("""{ "type": "list", "source": "OFFSET(Lists!$A$1,0,0,3,1)" }""", "is not a range or defined name.")]
     [InlineData("""{ "type": "list", "source": "" }""", "'source' must be a non-empty string")]
     public void List_Invalid_IsError(string ruleJson, string expected)
         => SingleError(OneRule(ruleJson)).Should().Contain(expected);

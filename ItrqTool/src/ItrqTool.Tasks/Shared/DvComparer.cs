@@ -75,7 +75,8 @@ public static class DvComparer
     }
 
     private static bool IsInlineList(string formula)
-        => !formula.StartsWith("=") && !formula.Contains('$');
+        => !formula.StartsWith("=")
+        && (!formula.Contains('$') || DvListParser.ClassifySource(formula) == DvListSourceKind.Inline);   // "US$,EUR"
 
     private static IReadOnlyList<string> ParseInlineList(string formula)
     {

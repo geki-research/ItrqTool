@@ -13,6 +13,9 @@ public static class AnswerDeviation
     // Doubles carry a tiny rounding error (0.4 → 0.5 computes as 0.2499999…), which must not decide.
     private const double Rounding = 1e-12;
 
+    // Less than the 15 digits Excel keeps: the same number.
+    private const double Unchanged = 1e-15;
+
     // One comma that can't separate thousands: not exactly three digits after it, or more than three or a leading
     // zero before it. "1,234" could be either and stays 1234.
     private static readonly Regex OneComma = new(@"^[+-]?\d+,\d+$", RegexOptions.Compiled);
@@ -25,7 +28,7 @@ public static class AnswerDeviation
     public static bool Reaches(double current, double previous, double threshold)
     {
         var relativeChange = Math.Abs(current - previous) / Math.Abs(previous);
-        return relativeChange > Rounding && relativeChange >= threshold - Rounding * Math.Max(1, threshold);
+        return relativeChange > Unchanged && relativeChange >= threshold - Rounding * Math.Max(1, threshold);
     }
 
     /// <summary>

@@ -512,7 +512,25 @@ public sealed class StaticFileSinkTaskTests
             new FileStream(delivered, FileMode.Open, FileAccess.ReadWrite, FileShare.None), size: 10);
 
         result.Succeeded.Should().BeFalse();
-        result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error);
+        result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error)
+            .Which.Text.Should().Contain("out.xlsx can't be replaced, probably because another program such as Excel has it open.");
+        files.Should().Equal("out.xlsx");
+        content.Should().Be("earlier run");
+    }
+
+    private sealed class Undo(Action undo) : IDisposable { public void Dispose() => undo(); }
+
+    [Fact]
+    public async Task ExecuteAsync_DeliveredFileIsWriteProtected_SaysSo()
+    {
+        var (result, files, content) = await RunOver((_, delivered) =>
+        {
+            File.SetAttributes(delivered, FileAttributes.ReadOnly);
+            return new Undo(() => File.SetAttributes(delivered, FileAttributes.Normal));
+        }, size: 10);
+
+        result.Messages.Should().ContainSingle(m => m.Severity == MessageSeverity.Error)
+            .Which.Text.Should().EndWith("out.xlsx can't be replaced because it is write-protected.");
         files.Should().Equal("out.xlsx");
         content.Should().Be("earlier run");
     }
