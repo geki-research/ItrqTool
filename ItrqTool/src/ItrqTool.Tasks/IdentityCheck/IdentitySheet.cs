@@ -19,6 +19,9 @@ public interface IIdentitySheet
     /// <summary>First and last row of each configured section.</summary>
     IReadOnlyList<(int First, int Last)> SectionRows { get; }
 
+    /// <summary>The columns that hold one input cell per answer (not the explanations); empty: nothing to check.</summary>
+    IReadOnlyList<string> AnswerCellColumns => [];
+
     /// <summary>Reads the sheet's rows (in ascending order) into chapter/section name mismatches and items.</summary>
     IdentitySheetContent Read(IReadOnlyList<ExcelRowStructure> rows, ICollection<TaskMessage> messages);
 }
@@ -35,6 +38,9 @@ public sealed record IdentitySheetContent(
     IReadOnlyDictionary<string, IReadOnlyList<IdentityItem>> Answers,
     IReadOnlySet<string> AnswersNotComparable)
 {
+    /// <summary>The answers that cover several rows (GD, RLQ), see <see cref="UnmergedAnswerCells"/>.</summary>
+    public IReadOnlyList<MultiRowAnswer> MultiRowAnswers { get; init; } = [];
+
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<IdentityItem>> NoAnswers =
         new Dictionary<string, IReadOnlyList<IdentityItem>>();
 

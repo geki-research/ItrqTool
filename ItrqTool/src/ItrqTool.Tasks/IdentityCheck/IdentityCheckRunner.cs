@@ -136,6 +136,11 @@ public sealed class IdentityCheckRunner(
                         .FromCells(sheet.SheetName, reader.ReadOverlappingRuleCells(path, sheet.SheetName, sheet.SectionRows))
                         .Select(r => OverlappingRuleMessages.Warning(OverlappingRuleMessages.Describe(Path.GetFileName(path), r))));
 
+            // Only this year's template will be filled in.
+            if (!halted)
+                messages.AddRange(UnmergedAnswerCells.Find(
+                    reader, currentPath, current.SheetName, currentContent.MultiRowAnswers, current.AnswerCellColumns));
+
             var levels = new List<IdentityReportBuilder.Level>();
             if (!halted)
             {

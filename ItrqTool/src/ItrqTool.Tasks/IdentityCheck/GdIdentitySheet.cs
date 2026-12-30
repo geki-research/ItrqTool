@@ -48,6 +48,16 @@ public sealed class GdIdentitySheet : IIdentitySheet
     public IReadOnlyList<(int First, int Last)> SectionRows =>
         _structure.Sections!.Select(s => (s.FirstDataRow, s.LastDataRow)).ToList();
 
+    public IReadOnlyList<string> AnswerCellColumns
+    {
+        get
+        {
+            var c = _structure.Columns!;
+            return new[] { c.PreviousAnswer, c.Answer, c.MaterialChange, c.HowExplanation, c.ProvidedBy }
+                .Where(s => s?.Column is not null).Select(s => s!.Column!.ToUpperInvariant()).ToList();
+        }
+    }
+
     public IdentitySheetContent Read(IReadOnlyList<ExcelRowStructure> rows, ICollection<TaskMessage> messages)
     {
         var c = _structure.Columns!;
@@ -64,14 +74,14 @@ public sealed class GdIdentitySheet : IIdentitySheet
             var r = GdV01QuestionParser.Parse(rows, layout, _structure.ToV01Config(0, NoOverrides), messages);
             (malformed, headerMismatches) = (r.Malformed, r.SectionHeaderMismatches);
             questions = r.Questions.Select(q => new Question(q.XrefId, q.RowNumber, q.QuestionNumber, q.SectionName, q.OriginalText,
-                q.Answers.Select(a => new Answer(a.AnswerId, a.AnchorRow, a.Explanations.Select(e => e.Requested).ToList())).ToList())).ToList();
+                q.Answers.Select(a => new Answer(a.AnswerId, a.AnchorRow, a.Explanations)).ToList())).ToList();
         }
         else
         {
             var r = GdV02QuestionParser.Parse(rows, layout, _structure.ToV02Config(0, [], NoOverrides), messages);
             (malformed, headerMismatches) = (r.Malformed, r.SectionHeaderMismatches);
             questions = r.Questions.Select(q => new Question(q.XrefId, q.RowNumber, q.QuestionNumber, q.SectionName, q.OriginalText,
-                q.Answers.Select(a => new Answer(a.AnswerId, a.AnchorRow, a.Explanations.Select(e => e.Requested).ToList())).ToList())).ToList();
+                q.Answers.Select(a => new Answer(a.AnswerId, a.AnchorRow, a.Explanations)).ToList())).ToList();
         }
 
         var nameMismatches = headerMismatches
@@ -93,7 +103,7 @@ public sealed class GdIdentitySheet : IIdentitySheet
             {
                 var type = Text(a.AnchorRow, c.RequestedType!.Column!).Trim();
                 var guide = (guidance.GetValueOrDefault(a.AnchorRow) ?? "").Trim();
-                var requested = string.Join(" | ", a.RequestedExplanations.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!.Trim()));
+                var requested = string.Join(" | ", a.Explanations.Where(x => !string.IsNullOrWhiteSpace(x.Requested)).Select(x => x.Requested!.Trim()));
                 var wording = $"Requested type: {Dash(type)}\nGuidance: {Dash(guide)}\nRequested explanations: {Dash(requested)}";
                 return new IdentityItem(a.AnswerId ?? NoAnswerId, a.AnchorRow, q.Number, q.Section, wording, wording);
             }).ToList();
@@ -119,7 +129,14 @@ public sealed class GdIdentitySheet : IIdentitySheet
             .Select(m => m.XrefId!.Split(':')[0].Trim())
             .ToHashSet(StringComparer.Ordinal);
 
-        return new IdentitySheetContent(nameMismatches, items, unusable, answers, notComparable);
+        return new IdentitySheetContent(nameMismatches, items, unusable, answers, notComparable)
+        {
+            MultiRowAnswers = questions
+                .SelectMany(q => q.Answers.Where(a => a.Explanations.Count > 1).Select(a => new MultiRowAnswer(
+                    a.AnswerId is null ? q.Id ?? $"The question at row {a.AnchorRow}" : $"{q.Id}:{a.AnswerId}",
+                    a.Explanations.Select(e => e.RowNumber).Order().ToList())))
+                .ToList(),
+        };
     }
 
     /// <summary>The id shown for the single answer of a question written as a bare question id.</summary>
@@ -152,7 +169,7 @@ public sealed class GdIdentitySheet : IIdentitySheet
         return result;
     }
 
-    private sealed record Answer(string? AnswerId, int AnchorRow, IReadOnlyList<string?> RequestedExplanations);
+    private sealed record Answer(string? AnswerId, int AnchorRow, IReadOnlyList<GdExplanationRow> Explanations);
 
     private sealed record Question(string? Id, int Row, string? Number, string Section, string Text, IReadOnlyList<Answer> Answers);
 }
