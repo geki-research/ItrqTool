@@ -201,6 +201,9 @@ made, and places the checklist in a delivery folder under the same name:</p>
       <code>inputs</code> and <code>outputs</code> may be empty (<code>{}</code>); <code>parameters</code> is optional.
       All parameter values are strings, also numbers such as <code>"0.25"</code>. The validation and identity
       check tasks refuse a parameter they do not know, so a misspelt name stops the task.</li>
+  <li>A workflow with a field the app does not know, such as a misspelt <code>paramters</code> or a comment of your own, is
+      not loaded; the message names the task and the field. The same goes for two tasks with one <code>id</code>, empty
+      (<code>null</code>) entries, and two parameters whose names differ only in upper and lower case.</li>
   <li><code>type</code> must be one of the task types in the <a href="#library">Task library</a>, spelled exactly.</li>
   <li>Inputs must refer to an output of another task in the same file. References to unknown tasks or outputs,
       and circular references, are reported when the workflow is loaded.</li>
@@ -313,7 +316,7 @@ A field the task does not know (for example a misspelt one) stops the task with 
   <li>The <strong>first</strong> task of a new run empties that folder, so files from an earlier run never mix
       with the new results. Copy anything you want to keep before running the workflow again, or use a
       <code>StaticFileSink</code> task to place results elsewhere. Close the files in Excel first; a locked file
-      makes the first task fail.</li>
+      makes the first task fail. Close it and click Run again.</li>
   <li>A workflow's folder must not contain the folder of another workflow, because running it would delete the other
       one's results. For example, a workflow <code>Stage 0</code> under <code>ITRQ</code> is not loaded if there is
       another workflow under <code>ITRQ:Stage 0</code>. Two workflows whose path and name differ only in upper and lower
@@ -321,7 +324,11 @@ A field the task does not know (for example a misspelt one) stops the task with 
   <li>Log files (kept 14 days) are in <code>%USERPROFILE%\Documents\ItrqTool\logs</code>. In the app,
       <strong>Copy log</strong> copies the log panel to the clipboard.</li>
   <li>Both locations can be changed in <code>appsettings.json</code> next to the exe
-      (<code>WorkflowDataRoot</code>, <code>LogsDirectory</code>).</li>
+      (<code>WorkflowDataRoot</code>, <code>LogsDirectory</code>). If that file has a mistake or the folder cannot be
+      created, the app says so at the start and closes.</li>
+  <li>Leave the folder <code>schemas</code> next to the exe as it is. It describes the column headers of the sheets for
+      the three questionnaire injects, which check them before they write; there is nothing to set in it. If a header check
+      fails although the workbook is right, please report it.</li>
 </ul>
 
 <h2 id="support">Support</h2>
@@ -532,7 +539,7 @@ file of that day.</p>
     "type": "RiskLevelQuestionIdentityCheck",
     "family": "Diff",
     "title": "Risk Level Questions: check that ids still mean the same question",
-    "summary": "Compares this year's empty template with last year's by cross-reference id and reports every id that may no longer mean the same question: a changed wording under the same id, an id whose new wording matches another question of last year (conflict, swapped ids), and a new id with the wording of a question of last year (renumbered or mistyped id). Works for RLQ and for the entity ED variant (rlq-ed files), any version pair. Produces an interactive HTML report.",
+    "summary": "Compares this year's empty template with last year's by cross-reference id and reports every id that may no longer mean the same question: a changed wording under the same id, an id whose new wording matches another question of last year (conflict, swapped ids), and a new id with the wording of a question of last year (renumbered or mistyped id). Works for RLQ and for the entity ED variant (rlq-ed files), any version pair. Produces an interactive HTML report. Also warns when an answer of this year's template covers several rows but its cells are not merged.",
     "suggestedId": "rlq-identity-check",
     "inputs": [
       { "key": "currentTemplate", "description": "This year's empty Risk Level Questions template.", "example": "load-current-template.output" },
@@ -553,7 +560,7 @@ file of that day.</p>
     "type": "GeneralDataIdentityCheck",
     "family": "Diff",
     "title": "General Data: check that question and answer ids still mean the same",
-    "summary": "Compares this year's empty template with last year's by cross-reference id and reports every id that may no longer mean the same question: a changed wording under the same id, an id whose new wording matches another question of last year (conflict, swapped ids), and a new id with the wording of a question of last year (renumbered or mistyped id). Also checks each answer id within its question (requested type, guidance and requested explanations). Any pair of GD versions can be compared. Produces an interactive HTML report.",
+    "summary": "Compares this year's empty template with last year's by cross-reference id and reports every id that may no longer mean the same question: a changed wording under the same id, an id whose new wording matches another question of last year (conflict, swapped ids), and a new id with the wording of a question of last year (renumbered or mistyped id). Also checks each answer id within its question (requested type, guidance and requested explanations). Any pair of GD versions can be compared. Produces an interactive HTML report. Also warns when an answer of this year's template covers several rows but its cells are not merged.",
     "suggestedId": "gd-identity-check",
     "inputs": [
       { "key": "currentTemplate", "description": "This year's empty General Data template.", "example": "load-current-template.output" },
@@ -1034,7 +1041,7 @@ file of that day.</p>
       { "key": "checklist", "description": "Feedback checklist (Excel). To name it after the response and the time it is made, use e.g. [[load-current-response.output:fileNameExclExt]]_[[runTimestamp]].xlsx (see Workflow files).", "example": "feedback-checklist.xlsx" }
     ],
     "parameters": [
-      { "key": "configurationFullFilename", "required": true, "description": "Checklist configuration: template workbook path, sheet name, first data row and column letters.", "example": "configs/feedback-checklist-assembler-config.json" }
+      { "key": "configurationFullFilename", "required": true, "description": "Checklist configuration: template workbook path, sheet name, first data row and column letters. A checklist column without a letter is left out, and a warning names it.", "example": "configs/feedback-checklist-assembler-config.json" }
     ],
     "configs": ["feedback-checklist-assembler-config.json"]
   },
@@ -1126,7 +1133,7 @@ file of that day.</p>
     "parameters": [
       { "key": "sourceSheetName", "required": true, "description": "Sheet to read from.", "example": "<sheet name in the source workbook>" },
       { "key": "targetSheetName", "required": true, "description": "Sheet to write to.", "example": "<sheet name in the target workbook>" },
-      { "key": "mappings", "required": true, "description": "source->target pairs separated by semicolons. Each side is a cell (D2) or a range (B2:B4); a range must have the same shape on both sides, e.g. B2:B4->G2:G4; D2->I2. A value for a cell hidden in a merged area is not written, and a warning names the cell.", "example": "<mappings, e.g. B2:B4->G2:G4; D2->I2>" }
+      { "key": "mappings", "required": true, "description": "source->target pairs separated by semicolons. Each side is a cell (D2) or a range (B2:B4); a range must have the same shape on both sides, e.g. B2:B4->G2:G4; D2->I2. Two different sources for one target cell stop the task. A value for a cell hidden in a merged area is not written, and a warning names the cell.", "example": "<mappings, e.g. B2:B4->G2:G4; D2->I2>" }
     ],
     "configs": []
   },

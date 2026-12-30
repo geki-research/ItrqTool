@@ -99,8 +99,8 @@ table header (incidents) or `"<totals label>: <column header>"` (totals). Fields
 | `input-cell.{year-type,reference-period}.missing` / `.not-conformant` / `.dv-vocabulary-unresolvable` | Error | Missing / InputConformance | C4, C5 (vs template DV) |
 | `constraint.{year-type,reference-period}.validation-rule-changed` | Error | FrozenConstraint | C4, C5 |
 | `input-cell.{total-gross-costs,total-recoveries}.missing` / `.not-numeric` / `.negative` | Error | Missing / SanityCheck | E7, F7 |
-| `sanity.{total-gross-costs,total-recoveries}.sum-mismatch` | Error | SanityCheck | E7, F7 — \|total − Σ used rows\| > 0.005; skipped when the total or any used amount is missing / not a number |
-| `frozen-value.incident-number.changed` | Error | FrozenValue | B{n} ≠ template (every table row) |
+| `sanity.{total-gross-costs,total-recoveries}.sum-mismatch` | Error | SanityCheck | E7, F7 — \|total − Σ used rows\| > 0.005 (computed in `decimal`: exactly 0.005 is no finding); skipped when the total or any used amount is missing / not a number |
+| `frozen-value.incident-number.changed` | Error | FrozenValue | B{n} ≠ template (every table row); neighbouring rows are ONE finding (`B20:B1090`), see below |
 | `structure.incident-row-gap` | Warning | Structure | B{n} of a used row after empty table row(s), incl. empty rows at the top |
 | `constraint.submission-date.validation-rule-changed` | Error | FrozenConstraint | C{n} (every table row) |
 | `input-cell.submission-date.missing` / `.not-conformant` / `.dv-vocabulary-unresolvable` | Error | Missing / InputConformance | C{n} of a used row (native date) |
@@ -113,6 +113,13 @@ Numbers are the cell's native double; text that looks like a number (`120,5`) is
 `DvRuleMessages` (template rule named); sum: `Total at E7 (x) does not equal the sum of the incident rows
 E10:E1090 (y).`; label gate with `Expected:` / `Actual:` lines (`WhitespaceGlyphs`). Report order: profile order
 (fields, totals, incident checks), then rows below the table; structure-gate findings first.
+
+**Changed incident numbers** (`GclIncidentNumberFrozenCheck`, user decision 2026-12-29; until then one Error per row, over
+1,000 for one deleted table row): neighbouring changed rows are one finding with the address range and `first–last` expected
+number as question number. The message describes up to 5 runs of rows that are empty or off by the same number
+(`B20:B1089: each number is 1 higher; B1090: empty. A table row was probably deleted.`), if one has at least 3 rows; else it
+lists the first 10 (`B100: 120 instead of 91; …; and 20 more`). A single changed row keeps its own message
+(`Incident number at B20 differs from the template. …`).
 
 Not checked (user decision): C6 comments, the reference-year value (any non-placeholder value passes),
 recoveries ≤ gross costs, the date against the reference period, anything cross-year.

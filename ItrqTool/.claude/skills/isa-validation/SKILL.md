@@ -76,7 +76,7 @@ QuestionText set to the column's header. QuestionNumber is always null.
 | `input-cell.name.missing` / `.duplicate` | Error | Missing / SanityCheck | B{n} of a used row; duplicate = trimmed, case-insensitive (`IsaNames`), at every later row |
 | `input-cell.validation-date.missing` / `.not-conformant` / `.dv-vocabulary-unresolvable` | Error | Missing / InputConformance | C{n} of a used row (vs template DV) |
 | `input-cell.cessation-date.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | D{n} when filled (optional: an ongoing membership has none) |
-| `sanity.cessation-date.before-validation-date` | Error | SanityCheck | D{n}; both cells native dates (DateTime or a date serial), else skipped |
+| `sanity.cessation-date.before-validation-date` | Error | SanityCheck | D{n}; both cells native dates (DateTime or a date serial), else skipped; only the day counts, not a time of day |
 | `input-cell.scope.missing` | Error | MissingResponse | E{n} of a used row |
 | `structure.row-outside-table` | Warning | Structure | the populated cells of a row below lastRow (current only) |
 | `cross-year.agreement-not-listed` | **Warning** | MissingResponse | this year's name range (`B4:B535`) — see below |

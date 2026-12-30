@@ -54,7 +54,7 @@ risk-level-exposure.json), filling in the parameters.
 Each of these returns TaskResult(Succeeded: false, …) with an Error message — never a silent
 default:
 - any required parameter missing or blank (all missing ones surfaced together);
-- compareScope absent or unrecognised;
+- compareScope absent or unrecognised (a name in any letter case; a number is refused);
 - ranges empty after parsing, or any token failing the A1 shape;
 - file1Path / file2Path not found;
 - sheet missing (the reader throws -> surfaced as Error).

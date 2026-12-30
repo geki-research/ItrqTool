@@ -194,7 +194,11 @@ locale-safe CLR value — a `double` for numbers — used for typed inject write
 comparisons; never re-stringify it into the text). Inject tasks write through
 `IExcelTemplateWriter.Populate` (or `PopulateSheets` for several sheets in one save), which preserves the
 template's effective cell formatting.
-A missing sheet throws `ArgumentException` (the task converts it to `Succeeded:false`).
+A missing sheet throws `ArgumentException` (the task converts it to `Succeeded:false`). A workbook that another program has
+open is an `IOException` that says so; a damaged one an `InvalidOperationException` with the cause (`RobustWorkbookLoader`).
+
+**Values are written as they are** (`Infrastructure/Excel/ExcelStyleHelper`): a time stays a time, a leading apostrophe is kept,
+and an empty text leaves a blank cell.
 
 **Never reference ClosedXML in `ItrqTool.Tasks`.** This will be caught by the architecture tests.
 See the diff skills for the DV/CF capture, display, and comparison rules.

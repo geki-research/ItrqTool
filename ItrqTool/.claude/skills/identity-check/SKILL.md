@@ -67,6 +67,11 @@ questions ≤ 0.74 similar, distinct RLQ questions up to 0.995 ("number 1/2/3 ma
   the parser's section-header mismatches, an empty header row included) → the comparison stops (`Halted`), the report lists only the problems.
 - Cells with two data-validation rules inside the sections of either template (`IIdentitySheet.SectionRows`, blank answer
   cells included) → one Warning each in the messages; the report doesn't list them. Not when the comparison stops.
+- **Answers over several rows whose cells are not merged** (`UnmergedAnswerCells`, GD, RLQ and RLQ-ED; user decision
+  2026-12-30 for GD question 37): only this year's template, only the columns with one cell per answer (previous answer,
+  answer, material change, how-explanation, provided by: `IIdentitySheet.AnswerCellColumns`; explanations belong to single
+  rows). One Warning per answer (`IdentitySheetContent.MultiRowAnswers`) names the columns; validation and inject read the
+  first row only. Not when the comparison stops.
 - Result messages: one count line (Warning when anything is flagged or unusable), "Report written to …".
 
 ## CLQ / RLQ structure files (`QuestionnaireStructure/`)

@@ -101,7 +101,8 @@ VCP contract — do not "correct" it:
 Gate steps:
 
 1. **Blank source → omit**, no message (checked before the guard). *CellRangeInject differs: a
-   blank source is written, clearing the target. So does StaticValueInject's `empty` entry.*
+   blank source is written, clearing the target. So does StaticValueInject's `empty` entry. The cleared cell is
+   really blank (`ISBLANK`, `COUNTA`), not an empty text.*
 2. Category pre-gate: numeric source → Date/Time target, or Date/Time source → numeric target →
    Skip, **Error**.
 3. `DvConformanceEvaluator` on the source **TextValue** (never a re-stringified native), with the
@@ -163,7 +164,7 @@ No config file, no alignment, no structure gate. Parameters: `sourceSheetName`, 
 `mappings`; inputs `source`, `targetTemplate`; output `output`. `mappings` is a `;`-separated list of
 `SRC->TGT` tokens where each side is a cell or an A1 range (whitespace around `->` allowed), e.g.
 `"B2:B4->G2:G4; D2->I2"`; source and target ranges must have the same dimensions
-(`CellMappingParser`; grammar or dimension errors fail before any IO). Each non-blank source value is
+(`CellMappingParser`; grammar or dimension errors, and two different sources for one target cell, fail before any IO). Each non-blank source value is
 guarded against its target cell's DV and written natively (`TypedValue`); a skip is reported as
 `<A1>: <reason>`. Missing sheets fail the task, with the available sheet names logged.
 

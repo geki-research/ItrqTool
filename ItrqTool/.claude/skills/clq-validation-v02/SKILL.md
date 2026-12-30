@@ -124,7 +124,7 @@ legacy file; strict via `ConfigLoader.Load`). Override-key validation happens la
 - **RecordFactory** reads the payload columns (incl. K/N/O); leaves all 8 DV fields null (DvPatcher fills them).
 - **DvRoles** (2): answer → **H**, answer-stability → **K**.
 - **RunBaseline** closes over a `ClqBaselineRoleMap` whose `AnswerDv*` selectors read the **answer** DV;
-  reproduces v01's 18 findings exactly (same ids/severities/gating). `previousXrefIdColumn` (the previous structure
+  (ids trimmed, see `clq-validation`) reproduces v01's 18 findings exactly (same ids/severities/gating). `previousXrefIdColumn` (the previous structure
   file's XrefId letter) addresses a malformed previous-response key; null = this year's column.
 - **Extensions** (2): `RequiredInputCell` + `FrozenConstraintCell`, both `role:"answer-stability"`,
   `allowed` from `config.AllowedStabilityAnswers`, DV from the answer-stability DV fields.

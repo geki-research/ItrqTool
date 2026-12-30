@@ -176,7 +176,8 @@ Comparison is on the **raw** captured fields, via the shared comparers:
   formatting-insensitive), not raw-formula string equality. **Items behind a reference** (range or defined name)
   are read by `DiffSheetReader.ReadLists` and count as part of the rule: the reference can stay the same while the
   list changes. They are compared as written, trailing spaces included. The diffs classify a source with
-  `DropdownSource`, not with the validators' `DvListParser` (an inline list can contain a `$`, a formula a comma). If they cannot be read, a Warning says that only the reference was compared. Date/Time DV detection
+  `DropdownSource`, which maps the kinds of the validators' `DvListParser.ClassifySource` (the rule is the same since
+  2026-12-30: one quoted literal is an inline list, whatever it contains; brackets outside a quoted sheet name are a formula). If they cannot be read, a Warning says that only the reference was compared. Date/Time DV detection
   runs on the **raw Excel serial** — display conversion does not affect detection.
 - **CF** (`CfComparer.IsCfChanged`): changed if **any** of type, operator, first
   value (`CfValue`), or second value (`CfValue2`) differs, in any format of the cell; one more, one less or another
@@ -196,7 +197,7 @@ Comparison is on the **raw** captured fields, via the shared comparers:
 | `DiffSheetReader` | rows incl. blank cells with a rule, dropdown items, notices, additional columns |
 | `DiffCells`, `DiffCell`, `DiffCellChange` | one cell of a question by role and row offset, and its comparison |
 | `QuestionCellsComparer` | the cells of all matched questions, merged ones once |
-| `DropdownSource` | kind of a dropdown source |
+| `DropdownSource` | kind of a dropdown source (via `DvListParser`) |
 | `CellRules` | DV rule with items plus all CFs of a cell: comparison and display |
 | `DiffText` | text equality |
 | `QuestionMatcher`, `TextSimilarity`, `HungarianAlgorithm` | matching (`QuestionnaireValidation.Alignment` has its own copy for the validators) |

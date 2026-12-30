@@ -61,7 +61,7 @@ doesn't know (letter case ignored, as in the workflow loader) stops it, naming t
 parameter must be added to that list.
 
 **Standard rule — unreadable dropdown lists** (user decision 2026-12-28, all validators): a List source that can't be read
-(missing sheet, `#REF!`, `INDIRECT`, broken name) leaves the list unresolved, so the check that needs it gives its
+(missing sheet, `#REF!`, a formula such as `OFFSET` or `INDIRECT`, broken name) leaves the list unresolved, so the check that needs it gives its
 `…dv-vocabulary-unresolvable` finding; the task doesn't fail (a locked or missing workbook still fails it). `DvRangeRefResolver` reads each distinct source once per
 workbook, and only for cells with a conformance check. The previous response's lists are not resolved.
 
@@ -82,7 +82,7 @@ on a second line; everything else (CLQ, RLE, findings not about one question) ca
 
 **Standard rule — answer deviation** (PO decision 2026-12-17, all validators, shipped versions included):
 `cross-year.answer-deviation` is Information by default. GD/RLQ (relative) quote both values plus the material-change
-answer (L) (`DeviationMessages`); CLQ (absolute) keeps its message. Details: `rlq-validation`, `gd-validation`, `clq-validation`.
+answer (L) (`DeviationMessages`) and share their arithmetic (`AnswerDeviation`); CLQ (absolute) keeps its message. Details: `rlq-validation`, `gd-validation`, `clq-validation`.
 
 **Standard rule — changed DV rule** (2026-12-17, all validators, shipped versions included): `…validation-rule-changed`
 names both rules (`DvRuleMessages.RuleChanged`).

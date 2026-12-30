@@ -209,11 +209,16 @@ Common to both (ids from `GdV01Profile` / `GdV02Profile`; cells use the answer a
 | `input-cell.answer.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `H` (native value used for numbers and dates — H118 `G-EN-12:A-01` is a Date DV ≥ 2000-01-01, and the reader renders a date in the machine's culture, e.g. de-AT `30.06.2025 00:00:00`, which the invariant text parse rejects; `GdV01DateAnswerLocalePerturbationTests`) |
 | `input-cell.material-change.not-conformant` / `.dv-vocabulary-unresolvable` | Error | InputConformance | `L` |
 | `constraint.answer-dv.validation-rule-changed` / `constraint.material-change-dv.validation-rule-changed` | Error | FrozenConstraint | `H` / `L` (current vs template DV, answers paired by AnswerId) |
-| `cross-year.answer-deviation` | Information | Deviation | `H` (template-joined + Agree only; WholeNumber/Decimal; previous ≠ 0; relative ≥ DeviationThreshold; max(|cur|, |prev|) ≥ DeviationMinimumValue; native-first per side) |
+| `cross-year.answer-deviation` | Information | Deviation | `H` (template-joined + Agree only; WholeNumber/Decimal; previous ≠ 0; relative ≥ DeviationThreshold; max(|cur|, |prev|) ≥ DeviationMinimumValue; native-first per side; arithmetic: `AnswerDeviation`, see `rlq-validation`) |
 | `input-cell.explanation.incomplete` | Error | MissingResponse | `K{row}` (I present in the TEMPLATE's row, K blank, see `rlq-validation`; not for an allowed-empty answer whose H is blank) |
 | `structure.question-removed` / `-added` / `-row-shifted` | Error | Structure | xref column |
 | `structure.answer-removed` / `-added` | Error | Structure | xref column (removed: the template's row); an answer only one of the two workbooks has, for questions both have (`GeneralData/GdAnswerStructureCheck<T>`) |
 | `static-cell.reference-text-altered` | Warning | FrozenValue | the changed cell: question text `D`, question number `C`, guidance `E`, requested format `F`, requested explanation `I` (core `QuestionTextAlteredCell<T>`) |
+
+The `…dv-vocabulary-unresolvable` message names the response, whose own rule is read (until 2026-12-30 the empty template).
+**Answers over several rows:** only the anchor row's G/H/L/M/P are read. If the template doesn't merge them (question 37,
+`G-EN-11:A-01`), an entry in the second row is not seen; that is a flaw of the template, which the identity check reports
+before validation (user decision 2026-12-30).
 
 Messages: `input-cell.answer.missing` says `Missing data.`; `input-cell.material-change.missing` says
 `Material change of definition: No answer provided.` (`InputCellMessages.MaterialChangeMissing`, shared with RLQ, since 2026-12-17). `…not-conformant` checks the value against the **response's own** DV

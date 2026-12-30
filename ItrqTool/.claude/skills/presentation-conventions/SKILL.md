@@ -134,9 +134,10 @@ AddItrqToolServices(this IServiceCollection services,
                     string workflowDataRoot)
 ```
 
-App.OnStartup builds IConfiguration from appsettings.json, resolves paths with
-`Environment.ExpandEnvironmentVariables`, configures `Log.Logger` (Serilog), and
-calls `AddItrqToolServices`. Integration tests also call AddItrqToolServices with
+App.OnStartup gets the folders from `StartupSettings.Load` (reads appsettings.json, expands environment
+variables, creates the data folder), configures `Log.Logger` (Serilog), and
+calls `AddItrqToolServices`. A mistake in the file or a folder that can't be created is a `StartupException`: its message
+is shown and the app ends. So does a main window that can't be created (it would leave an invisible process). Integration tests also call AddItrqToolServices with
 a per-test temp workflows directory and a per-test workflowDataRoot.
 Treat `AddItrqToolServices` as the single source of truth for the production object
 graph — never duplicate registrations elsewhere.
@@ -161,12 +162,14 @@ reflects the current state of disk. On entering the run view, the shell calls
 `IWorkflowLoader.LoadAll()`. Failures are projected into bindable
 `WorkflowLoadFailureItem` records (file name only, error message verbatim from
 `WorkflowLoadFailure.ErrorMessage`). The list view shows a banner above the workflow
-list whenever `Failures.Count > 0`; the banner is collapsible via `ShowFailureDetails`
+list whenever `Failures.Count > 0`, or when the workflows folder can't be read: then the list is empty and
+`FailureSummary` names the folder (`HasFailureDetails` = false hides **Details**). The banner is collapsible via `ShowFailureDetails`
 (toggled by `ToggleFailureDetailsCommand`). `ShowFailureDetails` resets to false on
 every `Load()` call. Each failure row has an **Edit** button (`WorkflowLoadFailureItem.FilePath`);
 the bottom bar has **Edit workflow file** next to **Open**. When the JSON editor saves a known
 workflow file, or any `.json` directly in the workflows folder, the list reloads and reselects the
-previous identity; `WorkflowListView.xaml.cs` mirrors a view-model selection into the tree.
+previous identity; `WorkflowListView.xaml.cs` mirrors a view-model selection into the tree. A double click opens the
+workflow under the mouse only, not the selected one when it was on the scroll bar.
 
 **Grouping in the tree.** `JsonWorkflowLoader` derives `Group` from `hierarchicalPath` when the JSON `"group"`
 field is absent or `null`:

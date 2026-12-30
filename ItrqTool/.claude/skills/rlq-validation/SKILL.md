@@ -247,6 +247,11 @@ change compared to the previous value (4). The question 'material change of defi
 A blank L gives `… is not answered.`; the percentage and threshold are not shown. Pairs whose larger absolute
 value is below `deviationMinimumValue` are not checked.
 
+**Arithmetic** (`QuestionnaireValidation/Checks/AnswerDeviation`, shared with GD since 2026-12-30): each side is the cell's own
+number, else its text. In a text a single comma that can't separate thousands is a decimal comma (`2,5` = 2.5, `0,125` =
+0.125); `1,234` and `1,713,402.75` are thousands. A change of exactly the threshold counts (a rounding error of the double
+doesn't decide), and an unchanged answer never does, also with threshold 0.
+
 `static-cell.reference-text-altered` (user decision 2026-12-21; until then an edited question text was not reported):
 the response's question text differs from the empty template's (exact, so a trailing space counts). CLQ's id, severity
 and sentence, plus both texts with whitespace as glyphs (`WhitespaceGlyphs`): `Frozen reference text differs from the

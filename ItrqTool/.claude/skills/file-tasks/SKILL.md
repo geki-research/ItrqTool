@@ -13,7 +13,8 @@ description: The file tasks and output-name placeholders of ItrqTool. StaticFile
 | `SelectFileFromFolderSource` | — → `output` | `sourceFolder` (abs. or rel. to BaseDirectory), `extension` (`xlsx` / `.xlsx`, ci), `sortOrder` (`ascending` \| `descending`), optional `rank` (1-based, default 1) |
 | `StaticFileSink` | `input` → — | `destinationFolder` (abs. or rel. to BaseDirectory; created), `destinationFileName` |
 
-All three copy bytes (async `FileStream`, `FileMode.Create`); none checks content. `SelectFileFromFolderSource` refuses a
+All three copy bytes (async `FileStream`); none checks content. The sink copies to `~….tmp` in the destination folder and
+then replaces the destination, so a copy that fails midway leaves the delivered file as it was. `SelectFileFromFolderSource` refuses a
 picked name that an earlier task's file already has (`TakenOutputPaths`), before it writes; `StaticFileSink` refuses such a
 destination (possible only when it points into the workflow's own working folder).
 

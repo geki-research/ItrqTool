@@ -29,7 +29,7 @@ Presentation never references Tasks for the editor; nothing in Tasks knows about
 - **Check** (debounced ~300 ms via `ICheckScheduler`; tests call `CheckNow()`): `JsonSyntax.Check` (RFC 8259, no
   comments/trailing commas) → for a **workflow** tab `IWorkflowLoader.Check` (same messages as a `LoadAll` failure,
   minus duplicate identity) → for **every** tab `JsonDuplicateKeys.Find` (a repeated property silently loses its
-  earlier value when read). "Checked as": `Workflow (loader check)` or `JSON syntax only` (+ "opened from parameter
+  earlier value when read; names that differ only in letter case count as repeated, because the files are read that way). "Checked as": `Workflow (loader check)` or `JSON syntax only` (+ "opened from parameter
   X" when opened from a run-view parameter). Status bar colours: green ok, amber check problem, red syntax error.
 - **Save** (Ctrl+S): a syntax error blocks; a check problem asks "Save anyway?"; a file changed on disk since read
   or last save asks before overwriting. Writes keep BOM and CRLF/LF style. **Save as** (Ctrl+Shift+S): same checks,

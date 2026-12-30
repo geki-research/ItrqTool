@@ -70,6 +70,9 @@ sections. `ClqStructure.ToV01Config(settings)` maps a file plus the settings to 
   reported as absent and its answer not checked): `ValidationPipelineProfile.QuestionIdColumn` →
   `QuestionParser.Parse(…, idColumn)`, set by the CLQ validation profiles only (inject doesn't use it). It is reported as
   a changed question text and named by the template's number and text; all other checks run.
+- **Spaces around an XrefId are ignored** (`ClqV0xProfile.NormalizeXref`, since 2026-12-30, as in RLQ and GD), in all three
+  workbooks: `"Q001 "` joins with `Q001`, and both in one workbook are a duplicate. The identity check still compares the ids
+  as they are written, so it names such an id of a template.
 
 **Legacy, inject-only:** `configs/clq-v01-validation-config.json` and `schemas/clq-v01.structure.json` are no longer
 read by CLQ validation; CLQ inject still reads them (see `inject-tasks`) — do not delete or edit them.

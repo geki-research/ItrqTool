@@ -26,7 +26,8 @@ Moved from CLAUDE.md; loads when Claude reads or edits a matching file. The hard
 
 Files live in `/workflows/*.json`. The loader reads all files in that directory at startup. A file that isn't saved as
 UTF-8 is a load failure (`JsonTextFile`, see "JSON files" in `.claude/rules/tasks.md`); its working folder still counts in
-the check for folders inside another one's.
+the check for folders inside another one's. A field the loader doesn't know, in the workflow or in a task, is a load failure
+that names it (user decision 2026-12-30: a misspelt `paramters` would drop the whole block); so there is no comment field.
 
 ```json
 {
@@ -47,7 +48,8 @@ the check for folders inside another one's.
 ```
 
 `inputs`/`outputs` are required (may be `{}`); `parameters` is optional, string-valued, and
-case-insensitively keyed. Output values are plain file names placed in the working directory (rules below). Relative
+case-insensitively keyed (two names that differ only in case, a `null` task, input or output, and a repeated task id are load
+failures that name the task). Output values are plain file names placed in the working directory (rules below). Relative
 structure-file and config paths, `StaticFileSource.sourcePath` and
 `SelectFileFromFolderSource.sourceFolder` resolve against `AppContext.BaseDirectory`; diff-task workbook paths
 are used verbatim.
@@ -125,9 +127,9 @@ Files persist between tasks within a session. The first task execution of a fres
 directory's contents first (stale files never bleed into a new run); later executions do NOT wipe. The
 app never cleans working directories on close or startup — users collect deliverables when they choose.
 
-If the wipe fails (e.g. a file locked by Excel), the session sets `Status = Failed` and returns one
-`Error` message; the "first execution" flag flips only on a successful wipe, so the user can close
-Excel and re-run.
+If the wipe fails (e.g. a file locked by Excel), the session returns one `Error` message and stays at
+`ReadyToRun`; the "first execution" flag flips only on a successful wipe, so the user can close
+Excel and click Run again.
 
 ### Adding a new workflow
 1. Create `{name}.json` in `/workflows/`.
