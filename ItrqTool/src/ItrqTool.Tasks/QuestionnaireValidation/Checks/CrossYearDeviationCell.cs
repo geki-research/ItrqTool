@@ -1,6 +1,5 @@
 namespace ItrqTool.Tasks.QuestionnaireValidation.Checks;
 
-using System.Globalization;
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Findings;
@@ -26,10 +25,7 @@ using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 // Present-gate + resolve-gate: a blank current or previous answer is skipped (missing-answer is
 // finding 1's territory); a side that resolves to no number at all is skipped (cannot compute a
 // deviation — never a false positive). Each side resolves INDEPENDENTLY: the cell's native double
-// when one is present and finite, else the LOCAL invariant text parse (mirroring the evaluator's
-// invariant-numeric convention; DvConformanceEvaluator is NOT imported — its Date branch stays
-// untouched). Native precedence is what keeps a comma-decimal answer from being silently consumed
-// as a thousands separator; see TryResolve.
+// when one is present and finite, else its text; see AnswerDeviation, which GD shares.
 //
 // Zero-base gate: a previous-year answer of 0 is skipped — a relative change has no percentage base.
 //
@@ -37,7 +33,8 @@ using ItrqTool.Tasks.QuestionnaireValidation.Messages;
 // |previous| is below minimumValue (node parameter deviationMinimumValue), so small numbers (2 → 4) do not flag.
 //
 // Emits ONLY when both sides parse, prev != 0, and |cur - prev| / |prev| >= threshold (the threshold
-// is a FRACTION; >= is inclusive). Id: cross-year.answer-deviation (ValidationCheck.Deviation),
+// is a FRACTION; >= is inclusive, a rounding error of the double doesn't decide; an unchanged answer never
+// flags, also with threshold 0). Id: cross-year.answer-deviation (ValidationCheck.Deviation),
 // Information by default (PO decision 2026-12-17). Each instantiated role must produce ids unique
 // across the catalogue.
 //
@@ -133,15 +130,11 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
             if (string.IsNullOrWhiteSpace(curS) || string.IsNullOrWhiteSpace(prevS))
                 continue;
 
-            // Resolve-gate, PER SIDE: prefer the cell's own native double; fall back to the
-            // invariant text parse. Cannot compute a deviation unless BOTH sides resolve.
-            //
-            // Per-side (not all-or-nothing) is deliberate: requiring both sides to carry a native
-            // before trusting either would revert a correct native operand to a corrupt text one
-            // in exactly the mixed-rendering case that does the most damage. Native is the
-            // workbook's own typed value; text is a lossy rendering of it — so per-side is
-            // strictly more correct and never less.
-            if (!TryResolve(cur, curS, out var curVal) || !TryResolve(prev, prevS, out var prevVal))
+            // Resolve-gate, PER SIDE: prefer the cell's own native double; fall back to its text. Cannot compute a
+            // deviation unless BOTH sides resolve. Per-side (not all-or-nothing) is deliberate: a correct native
+            // operand is never given up because the other side has none.
+            if (!AnswerDeviation.TryResolve(_native?.Invoke(cur), curS, out var curVal)
+                || !AnswerDeviation.TryResolve(_native?.Invoke(prev), prevS, out var prevVal))
                 continue;
 
             // Minimum-value gate (deviationMinimumValue): below the configured magnitude the relative change is
@@ -156,11 +149,7 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
             if (prevVal == 0)
                 continue;
 
-            // RELATIVE deviation: |cur - prev| / |prev|. The threshold is a FRACTION (0.25 = 25%);
-            // the comparison is inclusive (>=), so exactly-threshold flags. The |prev| denominator
-            // handles a negative previous value.
-            var relChange = Math.Abs(curVal - prevVal) / Math.Abs(prevVal);
-            if (relChange >= _threshold)
+            if (AnswerDeviation.Reaches(curVal, prevVal, _threshold))
             {
                 int row = cur.RowNumber;
                 findings.Add(emitter.Emit(_deviationId,
@@ -179,33 +168,4 @@ public sealed class CrossYearDeviationCell<T> : IExtensionCheck<T> where T : cla
     private static bool IsNumericType(string? dvType) =>
         string.Equals(dvType, "WholeNumber", StringComparison.OrdinalIgnoreCase)
         || string.Equals(dvType, "Decimal", StringComparison.OrdinalIgnoreCase);
-
-    // Resolves ONE side to a comparable double: the cell's native value when it is a finite double,
-    // else the invariant text parse. Returns false only when NEITHER yields a number.
-    //
-    // Why native takes precedence: TryParseInvariant below carries AllowThousands, and under
-    // invariant culture the group separator is ',' — so a European decimal comma is not rejected but
-    // SILENTLY CONSUMED ("9,1" → 91). That corrupts the operands of a relative-change computation
-    // rather than failing it, which is why the native is preferred wherever the workbook supplies one.
-    //
-    // The IsFinite guard is mandatory: a NaN/∞ native must fall through to the text parse rather
-    // than poison relChange (mirrors DvConformanceEvaluator's native branches).
-    private bool TryResolve(T record, string? text, out double value)
-    {
-        if (_native?.Invoke(record) is double n && double.IsFinite(n))
-        {
-            value = n;
-            return true;
-        }
-        return TryParseInvariant(text, out value);
-    }
-
-    // LOCAL invariant numeric parse (no DvConformanceEvaluator dependency). Float + thousands,
-    // invariant culture — the same invariant-numeric convention the evaluator uses for bounds.
-    // DELIBERATELY left byte-identical, AllowThousands included: dropping the flag would reject
-    // legitimately grouped invariant input ("1,713,402.75") that parses today — a separate decision
-    // with its own blast radius. This is the unchanged fallback; native merely takes precedence.
-    private static bool TryParseInvariant(string? raw, out double value) =>
-        double.TryParse(raw, NumberStyles.Float | NumberStyles.AllowThousands,
-            CultureInfo.InvariantCulture, out value);
 }

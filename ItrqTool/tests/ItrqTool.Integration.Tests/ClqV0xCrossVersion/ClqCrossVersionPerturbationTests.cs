@@ -169,4 +169,40 @@ public sealed class ClqCrossVersionPerturbationTests
 
         (await t.Run()).Findings.Should().BeEmpty();
     });
+
+    // Spaces around an id are ignored, as in RLQ and GD.
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task PaddedIdLastYear_IsStillMatched(string version) =>
+        ClqCrossVersionFixture.With(version, async t =>
+        {
+            t.SetPreviousAnswer("4", 6);
+            ClqCrossVersionFixture.Edit(t.PreviousPath, ws => ws.Cell(6, t.PreviousXref).Value = "Q001 ");
+
+            GdV01Assert.Exactly((await t.Run()).Findings,
+                new GdV01ExpectedFinding(ValidationCheck.Deviation, FindingEvaluation.Information, "H6", "4 → 2"));
+        });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task PaddedIdInTheResponse_IsStillMatched(string version) =>
+        ClqCrossVersionFixture.With(version, async t =>
+        {
+            ClqCrossVersionFixture.Edit(t.CurrentPath, ws => ws.Cell(6, t.Xref).Value = " Q001 ");
+
+            (await t.Run()).Findings.Should().BeEmpty();
+        });
+
+    [Theory]
+    [InlineData("v01")]
+    [InlineData("v02")]
+    public Task IdsThatDifferOnlyInASpace_AreADuplicate(string version) =>
+        ClqCrossVersionFixture.With(version, async t =>
+        {
+            ClqCrossVersionFixture.Edit(t.CurrentPath, ws => ws.Cell(7, t.Xref).Value = "Q001 ");
+
+            (await t.Run()).Findings.Should().Contain(f => f.Evaluation == FindingEvaluation.Fatal && f.CheckResult.Contains("Q001"));
+        });
 }

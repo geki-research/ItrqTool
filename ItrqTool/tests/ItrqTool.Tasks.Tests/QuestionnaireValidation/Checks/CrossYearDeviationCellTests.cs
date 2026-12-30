@@ -399,4 +399,23 @@ public sealed class CrossYearDeviationCellTests
         var act = () => WithMinimum(minimum);
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
+
+    // Exactly +25 %, which a double computes as 0.2499999…; the threshold is inclusive.
+    [Theory]
+    [InlineData("0.4", "0.5", true)]
+    [InlineData("4.4", "5.5", true)]
+    [InlineData("4.4", "5.49", false)]
+    [InlineData("-0.4", "-0.5", true)]
+    public void DecimalChangeOfExactlyTheThreshold_IsReported(string previous, string current, bool reported) =>
+        Findings(Primitive(), Aq(Q(6, current, "Decimal"), Q(6, previous, "Decimal"))).Should().HaveCount(reported ? 1 : 0);
+
+    [Theory]
+    [InlineData("4", "4", false)]
+    [InlineData("4", "4.0001", true)]
+    [InlineData("4", "3", true)]
+    public void ThresholdZero_ReportsEveryChange_ButNoUnchangedAnswer(string previous, string current, bool reported) =>
+        Findings(Primitive(0), Aq(Q(6, current, "Decimal"), Q(6, previous, "Decimal"))).Should().HaveCount(reported ? 1 : 0);
+
+    private static IReadOnlyList<ValidationFinding> Findings(
+        CrossYearDeviationCell<RlqV01Question> check, AlignedQuestion<RlqV01Question> row) => check.Run(Result(row), Emitter(check));
 }

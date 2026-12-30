@@ -1,4 +1,3 @@
-using System.Globalization;
 using ItrqTool.Domain.Validation;
 using ItrqTool.Tasks.QuestionnaireValidation.Alignment;
 using ItrqTool.Tasks.QuestionnaireValidation.Checks;
@@ -111,8 +110,8 @@ public sealed class GdV02AnswerDeviationCell : IExtensionCheck<GdV02Question>
                 // deviation unless BOTH sides resolve. Per-side (not all-or-nothing) mirrors
                 // CrossYearDeviationCell<T>: native is the workbook's own typed value, text a lossy
                 // rendering of it, so per-side is strictly more correct in the mixed-rendering case.
-                if (!TryResolve(_currentNative, answer, curS, out var curVal)
-                    || !TryResolve(_previousNative, prevAnswer, prevS, out var prevVal))
+                if (!AnswerDeviation.TryResolve(_currentNative?.Invoke(answer), curS, out var curVal)
+                    || !AnswerDeviation.TryResolve(_previousNative?.Invoke(prevAnswer), prevS, out var prevVal))
                     continue;
 
                 // Minimum-value gate (deviationMinimumValue): below the configured magnitude the relative change is
@@ -125,9 +124,7 @@ public sealed class GdV02AnswerDeviationCell : IExtensionCheck<GdV02Question>
                 if (prevVal == 0)
                     continue;
 
-                // RELATIVE deviation: |cur - prev| / |prev|. >= is inclusive.
-                var relChange = Math.Abs(curVal - prevVal) / Math.Abs(prevVal);
-                if (relChange >= _threshold)
+                if (AnswerDeviation.Reaches(curVal, prevVal, _threshold))
                 {
                     var cell = GdV02PerAnswerEmit.CellAddress(_column, answer);
                     findings.Add(emitter.Emit(_deviationId,
@@ -148,27 +145,4 @@ public sealed class GdV02AnswerDeviationCell : IExtensionCheck<GdV02Question>
     private static bool IsNumericType(string? dvType) =>
         string.Equals(dvType, "WholeNumber", StringComparison.OrdinalIgnoreCase)
         || string.Equals(dvType, "Decimal", StringComparison.OrdinalIgnoreCase);
-
-    // Resolves ONE side to a comparable double: the cell's native value (via the side's paired
-    // selector) when it is a finite double, else the invariant text parse. Returns false only when
-    // NEITHER yields a number. This wrapper is the ONLY intended divergence from
-    // CrossYearDeviationCell<T>: RLQ threads a single _native selector for both sides, GD passes the
-    // matching paired selector per side. The IsFinite guard is mandatory — a NaN/∞ native must fall
-    // through to the text parse rather than poison relChange.
-    private static bool TryResolve(Func<GdV02Answer, object?>? native, GdV02Answer record, string? text, out double value)
-    {
-        if (native?.Invoke(record) is double n && double.IsFinite(n))
-        {
-            value = n;
-            return true;
-        }
-        return TryParseInvariant(text, out value);
-    }
-
-    // LOCAL invariant numeric parse (no DvConformanceEvaluator dependency). Float + thousands,
-    // invariant culture — the same invariant-numeric convention the evaluator uses for bounds.
-    // Duplicated verbatim from CrossYearDeviationCell<T> — do NOT extract (lesson B2).
-    private static bool TryParseInvariant(string? raw, out double value) =>
-        double.TryParse(raw, NumberStyles.Float | NumberStyles.AllowThousands,
-            CultureInfo.InvariantCulture, out value);
 }

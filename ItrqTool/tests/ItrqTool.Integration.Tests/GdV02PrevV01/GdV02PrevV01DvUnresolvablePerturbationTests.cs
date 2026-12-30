@@ -27,7 +27,7 @@ public sealed class GdV02PrevV01DvUnresolvablePerturbationTests
 
     // Substring present in every dv-vocabulary-unresolvable CheckResult from GdAnswerConformanceCell,
     // absent from the not-conformant CheckResult.
-    private const string UnresolvableSubstring = "could not be resolved from the empty template";
+    private const string UnresolvableSubstring = "could not be resolved from the response";
 
     // Undefined name that DvRangeRefResolver cannot find in the workbook → null list → unresolvable.
     private const string UndefinedName = "=NonExistentGdListName";

@@ -74,4 +74,20 @@ public sealed class GdAnswerStructureTests
         report.Findings.Should().ContainSingle(Dump(report.Findings))
             .Which.CheckResult.Should().StartWith("Template question (identity key 'Q1'");
     }
+
+    // Last year's cell holds the text "2,5", this year's the number 2.5: no change, and never 25.
+    [Theory]
+    [InlineData(V01)]
+    [InlineData(V02PrevV01)]
+    public async Task ADecimalCommaInAText_IsNotReadAsThousands(string version)
+    {
+        static void DecimalRule(IXLWorksheet ws) => ws.Cell("H12").CreateDataValidation().Decimal.EqualOrGreaterThan(0);
+
+        var report = await Gd(version,
+            current:  ws => { DecimalRule(ws); ws.Cell("H12").Value = 2.5; },
+            template: DecimalRule,
+            previous: ws => ws.Cell("H12").Value = "2,5");
+
+        report.Findings.Should().NotContain(f => f.Check == ValidationCheck.Deviation, Dump(report.Findings));
+    }
 }

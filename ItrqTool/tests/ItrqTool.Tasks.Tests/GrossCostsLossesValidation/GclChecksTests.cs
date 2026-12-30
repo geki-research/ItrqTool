@@ -200,15 +200,14 @@ public sealed class GclChecksTests
     }
 
     [Fact]
-    public void RenumberedOrEmptiedIncidentNumbers_AreFrozenValueErrors()
+    public void RenumberedOrEmptiedIncidentNumbers_AreOneFrozenValueErrorPerBlock()
     {
         var findings = Run(CleanRows().With(Incident(12, number: "7"), Incident(13, number: "")));
 
-        Set(findings).Should().Equal(
-            (ValidationCheck.FrozenValue, Error, "B12"), (ValidationCheck.FrozenValue, Error, "B13"));
+        Set(findings).Should().Equal((ValidationCheck.FrozenValue, Error, "B12:B13"));
+        findings[0].QuestionNumber.Should().Be("3–4");
         findings[0].CheckResult.Should().Be(
-            "Incident number at B12 differs from the template. Expected (template): 3. Actual (response): 7.");
-        findings[1].CheckResult.Should().EndWith("Actual (response): (empty).");
+            "The incident numbers in B12:B13 (2 rows) differ from the template. B12: 7 instead of 3; B13: (empty) instead of 4.");
     }
 
     [Fact]

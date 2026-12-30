@@ -69,6 +69,7 @@ public sealed class GclTotalSumCheck : IExtensionCheck<GclRow>
             return [];
 
         double sum = 0;
+        decimal? exactSum = 0;
         foreach (var row in alignment.Aligned.Select(a => a.Current)
                      .Where(r => r.Kind == GclRowKind.Incident && r.IsUsed))
         {
@@ -76,9 +77,14 @@ public sealed class GclTotalSumCheck : IExtensionCheck<GclRow>
             if (amount is null)
                 return [];
             sum += amount.Value;
+            exactSum += Exact(amount.Value);
         }
 
-        if (Math.Abs(total.Value - sum) <= Tolerance)
+        // In decimals, because 120.51 - 120.505 is a little more than 0.005 for a double.
+        var within = Exact(total.Value) - exactSum is { } difference
+            ? Math.Abs(difference) <= (decimal)Tolerance
+            : Math.Abs(total.Value - sum) <= Tolerance;
+        if (within)
             return [];
 
         var address = totalCell!.Address;
@@ -91,6 +97,9 @@ public sealed class GclTotalSumCheck : IExtensionCheck<GclRow>
                 $"incident rows {_rangeText} ({GclNumberCell.Format(Math.Round(sum, 10))})."),
         ];
     }
+
+    // Null for an amount a decimal can't hold with its decimals; then the doubles are compared.
+    private static decimal? Exact(double value) => Math.Abs(value) < 1e15 ? (decimal)value : null;
 
     // A placeholder or blank cell has no value.
     private static GclCell? Valued(GclCell? cell) => cell?.Value is null ? null : cell;

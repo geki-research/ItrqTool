@@ -71,7 +71,7 @@ public sealed class GdAnswerConformanceCell : IExtensionCheck<GdV01Question>
             new FindingDescriptor(_notConformantId, notConformantDefault, ValidationCheck.InputConformance,
                 "The provided value does not conform to the data-validation rule defined on the empty template."),
             new FindingDescriptor(_unresolvableId, unresolvableDefault, ValidationCheck.InputConformance,
-                "The data-validation controlled vocabulary defined on the empty template could not be resolved; conformance was not checked."),
+                "The data-validation controlled vocabulary of the response's cell could not be resolved; conformance was not checked."),
         };
     }
 
@@ -120,7 +120,7 @@ public sealed class GdAnswerConformanceCell : IExtensionCheck<GdV01Question>
                     findings.Add(emitter.Emit(_unresolvableId,
                         cell, cur.QuestionNumber, cur.QuestionText,
                         requestedData: answer.RequestedType, providedBy: _providedBy(answer),
-                        $"The data-validation controlled vocabulary for {cell} could not be resolved from the empty template; conformance was not checked."));
+                        $"The data-validation controlled vocabulary for {cell} could not be resolved from the response; conformance was not checked."));
                 }
             }
         }

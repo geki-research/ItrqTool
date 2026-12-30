@@ -9,7 +9,8 @@ namespace ItrqTool.Tasks.InformationSharingAgreementsValidation;
 // ── IsaDateOrderCheck — a membership ends before it was validated ──
 //
 // sanity.cessation-date.before-validation-date (SanityCheck, Error; user decision 2026-12-18): in a
-// row the check sees, the date of cessation is earlier than the date of validation of membership. The
+// row the check sees, the date of cessation is earlier than the date of validation of membership (days only; a
+// time of day is ignored). The
 // finding is at the cessation cell and quotes both dates. Both cells must hold a NATIVE date (a date
 // cell, or a date serial stored as a number — what the Date DV conformance accepts); otherwise the
 // check is skipped: a missing or text date is reported by the required / conformance checks.
@@ -48,7 +49,7 @@ public sealed class IsaDateOrderCheck : IExtensionCheck<IsaRow>
         {
             if (!TryDate(cur.Cell(_validationColumn), out var validated) ||
                 !TryDate(cur.Cell(_cessationColumn), out var ceased) ||
-                ceased >= validated)
+                ceased.Date >= validated.Date)   // the same day is not earlier, whatever the time
                 continue;
 
             var address = $"{_cessationColumn}{cur.RowNumber}";

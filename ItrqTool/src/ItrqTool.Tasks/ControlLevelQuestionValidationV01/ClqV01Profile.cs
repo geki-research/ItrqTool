@@ -57,7 +57,7 @@ public static class ClqV01Profile
                 var originalText = GetCellText(ctx.Row, config.TextColumn) ?? "";
                 return new ClqV01Question(
                     RowNumber:                  ctx.RowNumber,
-                    XrefId:                     GetCellText(ctx.Row, config.XrefIdColumn),
+                    XrefId:                     NormalizeXref(GetCellText(ctx.Row, config.XrefIdColumn)),
                     QuestionNumber:             QuestionNumberParser.ExtractNumber(originalText),
                     QuestionText:               QuestionNumberParser.StripPrefix(originalText),
                     OriginalText:               originalText,
@@ -93,6 +93,13 @@ public static class ClqV01Profile
             Extensions: [],
             CrossYearByXrefIdOnly: true,
             QuestionIdColumn: config.XrefIdColumn);
+    }
+
+    // Spaces around an id are ignored, as in RLQ and GD.
+    private static string? NormalizeXref(string? raw)
+    {
+        var trimmed = raw?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
 
     private static string? GetCellText(ExcelRowStructure row, string column)
